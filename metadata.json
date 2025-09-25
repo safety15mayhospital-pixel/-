@@ -1,0 +1,7 @@
+{
+  "name": "AI Data Entry Assistant",
+  "description": "An intelligent assistant that automatically extracts and organizes data from ID card images to streamline data entry processes.",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}

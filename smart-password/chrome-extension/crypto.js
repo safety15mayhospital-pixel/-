@@ -59,8 +59,34 @@ const SmartCrypto = (() => {
       key?.fill(0); salt.fill(0); nonce.fill(0); plaintext?.fill(0); ciphertext?.fill(0);
     }
   }
+  async function decryptLegacyPbkdf2(passphrase, envelope) {
+    if (envelope.version !== 1 || envelope.kdf !== "PBKDF2-SHA256" || envelope.iterations !== 600000) {
+      throw new Error("صيغة الخزنة القديمة غير مدعومة.");
+    }
+    let salt, iv, ciphertext, plaintext;
+    try {
+      salt = unb64(envelope.salt, 16, 16);
+      iv = unb64(envelope.iv, 12, 12);
+      ciphertext = unb64(envelope.ciphertext, undefined, MAX_CIPHERTEXT_BYTES);
+      const material = await crypto.subtle.importKey("raw", encoder.encode(passphrase), "PBKDF2", false, ["deriveKey"]);
+      const legacyKey = await crypto.subtle.deriveKey(
+        { name: "PBKDF2", salt, iterations: 600000, hash: "SHA-256" },
+        material, { name: "AES-GCM", length: 256 }, false, ["decrypt"]
+      );
+      plaintext = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv }, legacyKey, ciphertext));
+      const parsed = JSON.parse(decoder.decode(plaintext));
+      validateRecords(parsed);
+      return parsed.map(item => ({ ...item, url: item.url || "" }));
+    } catch (_) {
+      throw new Error("كلمة المرور الرئيسية غير صحيحة أو ملف الخزنة القديمة تالف.");
+    } finally {
+      salt?.fill(0); iv?.fill(0); ciphertext?.fill(0); plaintext?.fill(0);
+    }
+  }
+
   async function decrypt(passphrase, envelope) {
     if (typeof passphrase !== "string" || passphrase.length < 12) throw new Error("كلمة المرور الرئيسية غير صالحة.");
+    if (envelope?.kdf === "PBKDF2-SHA256") return decryptLegacyPbkdf2(passphrase, envelope);
     if (!envelope || envelope.version !== 1 || envelope.kdf !== "Argon2id") throw new Error("صيغة الخزنة غير مدعومة.");
     let salt, nonce, ciphertext, key, plaintext;
     try {

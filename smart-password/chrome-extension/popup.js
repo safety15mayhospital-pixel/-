@@ -117,7 +117,9 @@ async function saveEntry() {
   } catch (_) { showStatus("تعذر حفظ الخزنة المشفرة."); }
 }
 async function init() {
-  $("supabase-url").value = SmartPasswordSupabase.DEFAULT_URL;
+  const savedConfig = await chrome.storage.local.get("smartPasswordSupabaseConfig");
+  $("supabase-url").value = savedConfig.smartPasswordSupabaseConfig?.url || SmartPasswordSupabase.DEFAULT_URL;
+  $("supabase-key").value = savedConfig.smartPasswordSupabaseConfig?.anonKey || "";
   await showSyncSession();
   const tab=await activeTab();
   currentTabId=tab?.id ?? null;
@@ -140,6 +142,14 @@ $("lock").addEventListener("click",async()=>{
   showStatus("");
 });
 
+async function saveSupabaseConfig() {
+  await chrome.storage.local.set({ smartPasswordSupabaseConfig: {
+    url: $("supabase-url").value.trim(),
+    anonKey: $("supabase-key").value.trim()
+  }});
+}
+$("supabase-url").addEventListener("change",saveSupabaseConfig);
+$("supabase-key").addEventListener("change",saveSupabaseConfig);
 $("send-otp").addEventListener("click",async()=>{
   const button=$("send-otp"); button.disabled=true;
   try {

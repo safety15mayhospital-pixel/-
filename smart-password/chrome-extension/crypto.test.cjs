@@ -12,6 +12,14 @@ const SmartCrypto = vm.runInContext("SmartCrypto", context);
 const passphrase = "correct horse battery staple";
 const sample = [{ title: "Example", url: "https://example.com/", username: "user@example.com", password: "not-a-real-password" }];
 
+test("Argon2id matches the shared Android Bouncy Castle v1.3 test vector", async () => {
+  const salt = new Uint8Array(Array.from({ length: 16 }, (_, index) => index));
+  const key = await context.SmartPasswordArgon2id("SmartPassword shared vector", salt);
+  assert.equal(Buffer.from(key).toString("hex"), "fb69c9fa00139c782effb3dae77b8640c95ade72d3bba65f4e902fd3cac8933a");
+  key.fill(0);
+  salt.fill(0);
+});
+
 test("creates Android-compatible Argon2id/AES-GCM envelope and round-trips", async () => {
   const envelope = await SmartCrypto.encrypt(passphrase, sample);
   assert.equal(envelope.version, 1);

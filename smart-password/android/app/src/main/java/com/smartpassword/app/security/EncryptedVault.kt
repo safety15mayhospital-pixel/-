@@ -107,6 +107,39 @@ class EncryptedVault(context: Context) {
         }
     }
 
+
+    @Synchronized
+    fun copySessionKey(): ByteArray =
+        sessionKey?.copyOf() ?: throw IllegalStateException("Vault is locked.")
+
+    /** Activates a key released by Android Keystore after biometric authentication. */
+    @Synchronized
+    fun unlockWithBiometricKey(unlockedKey: ByteArray): List<VaultEntry> {
+        require(unlockedKey.size == KEY_BYTES) { "Invalid biometric key." }
+        val envelope = JSONObject(vaultFile.readText(Charsets.UTF_8))
+        val salt = decode(envelope.getString("salt"))
+        val nonce = decode(envelope.getString("nonce"))
+        val ciphertext = decode(envelope.getString("ciphertext"))
+        val plaintext = try {
+            decrypt(unlockedKey, nonce, ciphertext)
+        } catch (e: AEADBadTagException) {
+            salt.fill(0)
+            throw IllegalArgumentException("Biometric key does not match this vault.")
+        } finally {
+            nonce.fill(0)
+            ciphertext.fill(0)
+        }
+        sessionKey?.fill(0)
+        sessionKey = unlockedKey.copyOf()
+        activeSalt?.fill(0)
+        activeSalt = salt
+        return try {
+            decodeEntries(plaintext)
+        } finally {
+            plaintext.fill(0)
+        }
+    }
+
     /** Generates a recovery key. The key is displayed once; only its encrypted wrapper is stored. */
     @Synchronized
     fun createRecoveryKey(): String {

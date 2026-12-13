@@ -17,7 +17,8 @@ import javax.crypto.spec.SecretKeySpec
 data class VaultEntry(
     val title: String,
     val username: String,
-    val password: String
+    val password: String,
+    val url: String = ""
 )
 
 /**
@@ -351,6 +352,7 @@ class EncryptedVault(context: Context) {
                     .put("title", entry.title)
                     .put("username", entry.username)
                     .put("password", entry.password)
+                    .put("url", entry.url)
             )
         }
         return array.toString().toByteArray(Charsets.UTF_8)
@@ -363,7 +365,8 @@ class EncryptedVault(context: Context) {
             VaultEntry(
                 title = item.getString("title"),
                 username = item.optString("username"),
-                password = item.getString("password")
+                password = item.getString("password"),
+                url = item.optString("url")
             )
         }
     }

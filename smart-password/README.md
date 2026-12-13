@@ -1,13 +1,13 @@
-# Smart Password
+# Smart Password — Android Preview
 
-Early-development Android preview and security-engineering workspace.
+This upload contains the Android UI preview source and its GitHub Actions build workflow.
 
-## Status
-This is a UI prototype only. Vault entries are held in process memory and are not encrypted, persisted, or synchronized. Do not enter real credentials. The browser extension, backend, OTP login, autofill, and production key management are not implemented.
-
-## Android
-- Kotlin, Jetpack Compose, Material 3
+## Build
+- Kotlin + Jetpack Compose + Material 3
 - minSdk 26, compileSdk 35
 - Build command: `gradle :android:app:assembleDebug`
 
-The GitHub Actions workflow builds a debug APK and uploads it as an artifact. A successful build does not mean the app is production-secure.
+## Important security status
+This is a preview only, not a usable password manager. The vault is in-memory and not encrypted or persisted. Do not enter real passwords or other secrets. OTP phone login, secure key derivation and storage integration, sync/backend, browser extension, and autofill are not part of this uploaded preview source.
+
+The Android debug APK build succeeded in GitHub Actions. A successful build does not constitute security testing or production readiness.

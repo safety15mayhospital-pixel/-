@@ -52,8 +52,11 @@ begin
     select s.envelope, s.revision, s.updated_at
       from public.vault_sync as s
      where s.user_id = v_user_id;
+exception
+  when unique_violation then
+    raise exception 'vault_conflict' using errcode = '40001';
 end;
-$$;
+$;
 
 revoke all on function public.save_vault_sync(bigint, jsonb) from public, anon;
 grant execute on function public.save_vault_sync(bigint, jsonb) to authenticated;

@@ -30,7 +30,7 @@ The Argon2id input password is UTF-8 encoded. The AES-GCM AAD is the UTF-8 byte 
 
 ## Supabase status
 - The SQL migration creates a per-user encrypted-vault snapshot table and row-level security policies.
-- Android and Chrome/Brave now include manual Supabase phone-OTP sign-in and revision-checked encrypted snapshot sync. Both require the project's HTTPS URL, publishable/anon key, configured SMS provider, and both SQL migrations applied.
+- Android and Chrome/Brave now include manual Supabase phone-OTP sign-in and revision-checked encrypted snapshot sync. Both require the project's HTTPS URL, publishable/anon key, configured SMS provider, and all three SQL migrations applied.
 - Never send the master password, derived vault key, recovery key, or plaintext entries to Supabase.
 
 ## Build and CI
@@ -42,7 +42,7 @@ The Argon2id input password is UTF-8 encoded. The AES-GCM AAD is the UTF-8 byte 
 
 ## Enable phone login and cloud sync
 
-1. In the Supabase Dashboard, open **SQL Editor** and run `supabase/migrations/001_vault_sync.sql`, then `supabase/migrations/002_vault_sync_optimistic_lock.sql`.
+1. In the Supabase Dashboard, open **SQL Editor** and run `supabase/migrations/001_vault_sync.sql`, then `002_vault_sync_optimistic_lock.sql`, then `003_vault_envelope_schema_guard.sql`.
 2. Under **Authentication → Providers**, enable **Phone** and configure a supported SMS provider. Supabase does not send SMS until this provider is configured.
 3. Under **Project Settings → API**, copy the **Project URL** and the public **publishable/anon key**. Never use or paste the `service_role` key into either client.
 4. In Android or the Chrome/Brave extension, paste the public key. The project URL is prefilled for the existing Supabase project.

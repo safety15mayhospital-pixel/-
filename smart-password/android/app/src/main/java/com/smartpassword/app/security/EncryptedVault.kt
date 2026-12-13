@@ -109,6 +109,54 @@ class EncryptedVault(context: Context) {
     }
 
 
+    /** Returns only the encrypted on-disk envelope for cloud synchronization. */
+    @Synchronized
+    fun exportEncryptedEnvelope(): JSONObject {
+        check(isInitialized()) { "Vault has not been created." }
+        return JSONObject(vaultFile.readText(Charsets.UTF_8))
+    }
+
+    /**
+     * Replaces the local snapshot only after the supplied master password authenticates
+     * the downloaded envelope and its entries parse successfully.
+     */
+    @Synchronized
+    fun importEncryptedEnvelope(envelope: JSONObject, masterPassword: CharArray): List<VaultEntry> {
+        require(envelope.optInt("version") == FORMAT_VERSION &&
+            envelope.optString("kdf") == "Argon2id") { "Unsupported encrypted vault format." }
+        val salt = decode(envelope.getString("salt"))
+        val nonce = decode(envelope.getString("nonce"))
+        val ciphertext = decode(envelope.getString("ciphertext"))
+        require(salt.size == SALT_BYTES && nonce.size == NONCE_BYTES && ciphertext.size >= TAG_BYTES) {
+            "Invalid encrypted vault envelope."
+        }
+        var key: ByteArray? = null
+        var plaintext: ByteArray? = null
+        try {
+            key = deriveKey(masterPassword, salt)
+            plaintext = decrypt(key, nonce, ciphertext)
+            val decodedEntries = decodeEntries(plaintext)
+            val bytes = envelope.toString().toByteArray(Charsets.UTF_8)
+            try {
+                writeAtomicallyTo(vaultFile, bytes)
+            } finally {
+                bytes.fill(0)
+            }
+            sessionKey?.fill(0)
+            sessionKey = key
+            key = null
+            activeSalt?.fill(0)
+            activeSalt = salt.copyOf()
+            return decodedEntries
+        } finally {
+            salt.fill(0)
+            nonce.fill(0)
+            ciphertext.fill(0)
+            key?.fill(0)
+            plaintext?.fill(0)
+        }
+    }
+
     @Synchronized
     fun copySessionKey(): ByteArray =
         sessionKey?.copyOf() ?: throw IllegalStateException("Vault is locked.")

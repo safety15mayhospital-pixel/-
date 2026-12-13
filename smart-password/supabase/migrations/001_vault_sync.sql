@@ -12,7 +12,9 @@ create table if not exists public.vault_sync (
 alter table public.vault_sync enable row level security;
 
 revoke all on table public.vault_sync from anon, public;
-grant select, insert, update, delete on table public.vault_sync to authenticated;
+grant select on table public.vault_sync to authenticated;
+-- Writes must go through the revision-checked RPC; direct table writes bypass conflict checks.
+revoke insert, update, delete on table public.vault_sync from authenticated;
 
 drop policy if exists "Users can read their own encrypted vault" on public.vault_sync;
 create policy "Users can read their own encrypted vault"

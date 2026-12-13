@@ -566,14 +566,14 @@ fun SmartPasswordApp() {
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
                 title,
-                { title = it },
+                { title = it.take(80) },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("الموقع أو التطبيق") },
                 singleLine = true
             )
             OutlinedTextField(
                 url,
-                { url = it },
+                { url = it.take(2048) },
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 label = { Text("رابط الموقع (https://example.com)") },
                 singleLine = true,
@@ -581,14 +581,14 @@ fun SmartPasswordApp() {
             )
             OutlinedTextField(
                 username,
-                { username = it },
+                { username = it.take(254) },
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 label = { Text("اسم المستخدم أو البريد الإلكتروني") },
                 singleLine = true
             )
             OutlinedTextField(
                 password,
-                { password = it },
+                { password = it.take(1024) },
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 label = { Text("كلمة المرور") },
                 visualTransformation = PasswordVisualTransformation(),

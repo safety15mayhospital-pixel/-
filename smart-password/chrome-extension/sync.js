@@ -7,7 +7,7 @@
     const anonKey = $("supabase-key").value.trim();
     let parsed;
     try { parsed = new URL(base); } catch (_) { throw new Error("رابط Supabase غير صالح."); }
-    if (parsed.protocol !== "https:" || !parsed.hostname.endsWith(".supabase.co")) {
+    if (parsed.protocol !== "https:" || parsed.hostname !== "bracuojgylhqhmajkqiu.supabase.co") {
       throw new Error("استخدم رابط مشروع Supabase الرسمي عبر HTTPS.");
     }
     if (!anonKey) throw new Error("أدخل مفتاح Supabase publishable/anon.");

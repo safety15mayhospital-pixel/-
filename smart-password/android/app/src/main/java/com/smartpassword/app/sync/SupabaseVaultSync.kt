@@ -34,11 +34,12 @@ class SupabaseVaultSync(
 
     init {
         val parsed = URI(baseUrl.trim().trimEnd('/'))
-        require(parsed.scheme == "https" && !parsed.host.isNullOrBlank()) {
-            "Supabase URL must be a valid HTTPS URL."
-        }
-        require(parsed.host.endsWith(".supabase.co") || parsed.host.contains(".")) {
-            "Invalid Supabase host."
+        require(parsed.scheme == "https" &&
+            parsed.host?.endsWith(".supabase.co") == true &&
+            parsed.userInfo == null &&
+            (parsed.path.isNullOrEmpty() || parsed.path == "/") &&
+            parsed.query == null && parsed.fragment == null) {
+            "Use the official Supabase project URL over HTTPS."
         }
         require(anonKey.isNotBlank()) { "Supabase publishable/anon key is required." }
         base = parsed.toString().trimEnd('/')

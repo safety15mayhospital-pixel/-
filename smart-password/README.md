@@ -53,7 +53,7 @@ The cloud database receives only the Argon2id/AES-256-GCM envelope. A revision-c
 
 ## Not production-ready
 - CI passing confirms compilation, packaging, and the tests included in the workflow; it is not a security certification.
-- Android and Chrome now serialize the same entry fields, including website URL. Cross-client opening of the same vault still needs a dedicated interoperability test using a fixed Argon2id test vector and real devices.
+- Android and Chrome now serialize the same entry fields, including website URL. A shared Argon2id v1.3 known-answer test passes in both implementations; opening the same complete encrypted snapshot across physical devices still needs a final hands-on interoperability test.
 - Argon2id memory cost and latency must be profiled on supported low-end Android devices and desktop browsers.
 - Android sync sessions are currently held in memory and end when the vault is locked; persistent refresh-token storage is not implemented. Chrome keeps its access session in `chrome.storage.session` until the browser session ends.
 - No independent cryptographic review, penetration test, or release signing process has been completed.

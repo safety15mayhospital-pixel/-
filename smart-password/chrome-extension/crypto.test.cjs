@@ -21,6 +21,21 @@ test("creates Android-compatible Argon2id/AES-GCM envelope and round-trips", asy
   assert.equal(JSON.stringify(envelope).includes(sample[0].password), false);
   assert.equal(JSON.stringify(await SmartCrypto.decrypt(passphrase, envelope)), JSON.stringify(sample));
 });
+test("migrates legacy browser PBKDF2 envelopes by decrypting them for re-encryption", async () => {
+  const salt = webcrypto.getRandomValues(new Uint8Array(16));
+  const iv = webcrypto.getRandomValues(new Uint8Array(12));
+  const material = await webcrypto.subtle.importKey("raw", new TextEncoder().encode(passphrase), "PBKDF2", false, ["deriveKey"]);
+  const legacyKey = await webcrypto.subtle.deriveKey(
+    { name: "PBKDF2", salt, iterations: 600000, hash: "SHA-256" },
+    material, { name: "AES-GCM", length: 256 }, false, ["encrypt"]
+  );
+  const plaintext = new TextEncoder().encode(JSON.stringify(sample));
+  const ciphertext = new Uint8Array(await webcrypto.subtle.encrypt({ name: "AES-GCM", iv }, legacyKey, plaintext));
+  const encode = bytes => Buffer.from(bytes).toString("base64");
+  const legacy = { version: 1, kdf: "PBKDF2-SHA256", iterations: 600000, salt: encode(salt), iv: encode(iv), ciphertext: encode(ciphertext) };
+  assert.equal(JSON.stringify(await SmartCrypto.decrypt(passphrase, legacy)), JSON.stringify(sample));
+});
+
 test("rejects a wrong master passphrase", async () => {
   const envelope = await SmartCrypto.encrypt(passphrase, sample);
   await assert.rejects(SmartCrypto.decrypt("this is a different password", envelope), /غير صحيحة أو ملف الخزنة تالف/);

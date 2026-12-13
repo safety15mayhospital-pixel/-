@@ -716,7 +716,7 @@ fun SmartPasswordApp() {
                             } catch (e: Exception) {
                                 syncStatus = "لم تُستبدل الخزنة المحلية: كلمة المرور غير صحيحة أو النسخة تالفة."
                             } finally {
-                                supplied.fill('\\u0000')
+                                supplied.fill('\u0000')
                                 remoteMasterPassword = ""
                                 busy = false
                             }

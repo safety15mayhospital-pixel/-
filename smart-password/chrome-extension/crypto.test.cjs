@@ -28,7 +28,7 @@ test("encrypts and decrypts a vault without storing plaintext in the envelope", 
   assert.equal(envelope.version, 1);
   assert.equal(envelope.kdf, "PBKDF2-SHA256");
   assert.equal(JSON.stringify(envelope).includes(sample[0].password), false);
-  assert.deepEqual(await SmartCrypto.decrypt(passphrase, envelope), sample);
+  assert.equal(JSON.stringify(await SmartCrypto.decrypt(passphrase, envelope)), JSON.stringify(sample));
 });
 
 test("rejects a wrong master passphrase", async () => {

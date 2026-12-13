@@ -76,7 +76,7 @@ class SupabaseVaultSync(
     fun fetchVault(session: SupabaseSession): RemoteVault? {
         val path = "/rest/v1/vault_sync?select=envelope,revision,updated_at&user_id=eq." +
             URLEncoder.encode(session.userId, "UTF-8")
-        val rows = request("GET", path, session = session)
+        val rows = requestArray("GET", path, session)
         if (rows.length() == 0) return null
         val row = rows.getJSONObject(0)
         return RemoteVault(
@@ -101,7 +101,7 @@ class SupabaseVaultSync(
         val body = JSONObject()
             .put("p_expected_revision", expectedRevision ?: JSONObject.NULL)
             .put("p_envelope", encryptedEnvelope)
-        val rows = request("POST", "/rest/v1/rpc/save_vault_sync", body, session)
+        val rows = requestArray("POST", "/rest/v1/rpc/save_vault_sync", session, body)
         require(rows.length() > 0) { "لم يؤكد الخادم حفظ الخزنة." }
         val row = rows.getJSONObject(0)
         return RemoteVault(
@@ -118,11 +118,12 @@ class SupabaseVaultSync(
         session: SupabaseSession? = null
     ): JSONObject = requestRaw(method, path, body, session).let { JSONObject(it) }
 
-    private fun request(
+    private fun requestArray(
         method: String,
         path: String,
-        session: SupabaseSession
-    ): JSONArray = JSONArray(requestRaw(method, path, null, session))
+        session: SupabaseSession,
+        body: JSONObject? = null
+    ): JSONArray = JSONArray(requestRaw(method, path, body, session))
 
     private fun requestRaw(
         method: String,

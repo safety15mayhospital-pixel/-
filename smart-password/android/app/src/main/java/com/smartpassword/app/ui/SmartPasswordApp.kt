@@ -1,5 +1,9 @@
 package com.smartpassword.app.ui
 
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.smartpassword.app.security.BiometricVaultKey
 import com.smartpassword.app.security.EncryptedVault
 import com.smartpassword.app.security.VaultEntry
 import java.security.SecureRandom
@@ -48,7 +53,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun SmartPasswordApp() {
     val context = LocalContext.current
-    val vault = remember { EncryptedVault(context) }
+    val vault = remember { EncryptedVault(context) }\n    val biometricVault = remember { BiometricVaultKey(context) }\n    val hostActivity = context as? FragmentActivity
     val scope = rememberCoroutineScope()
     var isVaultOpen by remember { mutableStateOf(false) }
     var isFirstRun by remember { mutableStateOf(!vault.isInitialized()) }
@@ -130,6 +135,95 @@ fun SmartPasswordApp() {
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(if (busy) "جارٍ تجهيز الخزنة..." else if (isFirstRun) "إنشاء خزنة مشفّرة" else "فتح الخزنة")
+            }
+
+
+            if (biometricVault.isEnabled()) {
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(
+                    enabled = !busy,
+                    onClick = {
+                        val activity = hostActivity
+                        if (activity == null) {
+                            error = "تعذر تشغيل نافذة البصمة على هذا الجهاز."
+                        } else {
+                            busy = true
+                            scope.launch {
+                                var pending: com.smartpassword.app.security.PendingBiometricUnlock? = null
+                                try {
+                                    val capability = BiometricManager.from(context)
+                                        .canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                                    check(capability == BiometricManager.BIOMETRIC_SUCCESS) {
+                                        "البصمة القوية غير متاحة. استخدم كلمة المرور الرئيسية."
+                                    }
+                                    pending = withContext(Dispatchers.IO) {
+                                        biometricVault.prepareDecryption()
+                                    }
+                                    val prepared = pending
+                                    val prompt = BiometricPrompt(
+                                        activity,
+                                        ContextCompat.getMainExecutor(activity),
+                                        object : BiometricPrompt.AuthenticationCallback() {
+                                            override fun onAuthenticationSucceeded(
+                                                result: BiometricPrompt.AuthenticationResult
+                                            ) {
+                                                val authenticatedCipher = result.cryptoObject?.cipher
+                                                if (authenticatedCipher == null) {
+                                                    prepared.wrappedKey.fill(0)
+                                                    error = "تعذر إكمال فتح الخزنة بالبصمة."
+                                                    busy = false
+                                                    return
+                                                }
+                                                scope.launch {
+                                                    var restoredKey: ByteArray? = null
+                                                    try {
+                                                        restoredKey = withContext(Dispatchers.IO) {
+                                                            biometricVault.unwrapKey(authenticatedCipher, prepared.wrappedKey)
+                                                        }
+                                                        val loaded = withContext(Dispatchers.IO) {
+                                                            vault.unlockWithBiometricKey(restoredKey!!)
+                                                        }
+                                                        entries.clear()
+                                                        entries.addAll(loaded)
+                                                        isFirstRun = false
+                                                        isVaultOpen = true
+                                                        error = null
+                                                    } catch (e: Exception) {
+                                                        error = "تعذر فتح الخزنة بالبصمة. استخدم كلمة المرور الرئيسية."
+                                                    } finally {
+                                                        restoredKey?.fill(0)
+                                                        prepared.wrappedKey.fill(0)
+                                                        busy = false
+                                                    }
+                                                }
+                                            }
+
+                                            override fun onAuthenticationError(
+                                                errorCode: Int,
+                                                errString: CharSequence
+                                            ) {
+                                                prepared.wrappedKey.fill(0)
+                                                error = "لم يتم فتح الخزنة: $errString"
+                                                busy = false
+                                            }
+                                        }
+                                    )
+                                    prompt.authenticate(
+                                        biometricPromptInfo("فتح خزنة Smart Password"),
+                                        BiometricPrompt.CryptoObject(prepared.cipher)
+                                    )
+                                } catch (e: Exception) {
+                                    pending?.wrappedKey?.fill(0)
+                                    error = e.message ?: "البصمة غير متاحة. استخدم كلمة المرور الرئيسية."
+                                    busy = false
+                                }
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("فتح الخزنة بالبصمة")
+                }
             }
 
             if (vault.hasRecoveryKey()) {
@@ -448,3 +542,11 @@ private fun generatePassword(length: Int = 20): String {
         repeat(length) { append(alphabet[random.nextInt(alphabet.length)]) }
     }
 }
+
+
+private fun biometricPromptInfo(title: String): BiometricPrompt.PromptInfo =
+    BiometricPrompt.PromptInfo.Builder()
+        .setTitle(title)
+        .setSubtitle("استخدم البصمة للتحقق من هويتك")
+        .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+        .build()

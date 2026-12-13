@@ -30,6 +30,7 @@ data class VaultEntry(
 class EncryptedVault(context: Context) {
     private val vaultFile = File(context.applicationContext.noBackupFilesDir, "smart-password-vault.json")
     private var sessionKey: ByteArray? = null
+    private var activeSalt: ByteArray? = null
     private val random = SecureRandom()
 
     fun isInitialized(): Boolean = vaultFile.exists() && vaultFile.length() > 0L
@@ -47,6 +48,8 @@ class EncryptedVault(context: Context) {
             salt = decode(envelope.getString("salt"))
             require(salt.size == SALT_BYTES) { "Invalid vault salt." }
             key = deriveKey(masterPassword, salt)
+            activeSalt?.fill(0)
+            activeSalt = salt.copyOf()
             val nonce = decode(envelope.getString("nonce"))
             val ciphertext = decode(envelope.getString("ciphertext"))
             require(nonce.size == NONCE_BYTES && ciphertext.size >= TAG_BYTES) { "Invalid vault data." }
@@ -67,6 +70,8 @@ class EncryptedVault(context: Context) {
 
         salt = ByteArray(SALT_BYTES).also(random::nextBytes)
         key = deriveKey(masterPassword, salt)
+        activeSalt?.fill(0)
+        activeSalt = salt.copyOf()
         sessionKey?.fill(0)
         sessionKey = key
         save(emptyList())
@@ -86,7 +91,7 @@ class EncryptedVault(context: Context) {
         val envelope = JSONObject()
             .put("version", FORMAT_VERSION)
             .put("kdf", "Argon2id")
-            .put("salt", encode(readSalt()))
+            .put("salt", encode(activeSalt ?: throw IllegalStateException("Vault salt is unavailable.")))
             .put("nonce", encode(nonce))
             .put("ciphertext", encode(ciphertext))
         writeAtomically(envelope.toString().toByteArray(Charsets.UTF_8))
@@ -100,11 +105,9 @@ class EncryptedVault(context: Context) {
         sessionKey = null
     }
 
-    private fun readSalt(): ByteArray =
-        decode(JSONObject(vaultFile.readText(Charsets.UTF_8)).getString("salt"))
-
     private fun deriveKey(password: CharArray, salt: ByteArray): ByteArray {
-        val passwordBytes = String(password).toByteArray(StandardCharsets.UTF_8)
+        val encodedPassword = StandardCharsets.UTF_8.encode(java.nio.CharBuffer.wrap(password))
+        val passwordBytes = ByteArray(encodedPassword.remaining()).also { encodedPassword.get(it) }
         val output = ByteArray(KEY_BYTES)
         try {
             val parameters = Argon2Parameters.Builder(Argon2Parameters.ARGON2_id)

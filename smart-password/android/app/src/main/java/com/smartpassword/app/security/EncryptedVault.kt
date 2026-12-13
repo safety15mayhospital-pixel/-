@@ -88,15 +88,18 @@ class EncryptedVault(context: Context) {
         } finally {
             plaintext.fill(0)
         }
-        val envelope = JSONObject()
-            .put("version", FORMAT_VERSION)
-            .put("kdf", "Argon2id")
-            .put("salt", encode(activeSalt ?: throw IllegalStateException("Vault salt is unavailable.")))
-            .put("nonce", encode(nonce))
-            .put("ciphertext", encode(ciphertext))
-        writeAtomically(envelope.toString().toByteArray(Charsets.UTF_8))
-        ciphertext.fill(0)
-        nonce.fill(0)
+        try {
+            val envelope = JSONObject()
+                .put("version", FORMAT_VERSION)
+                .put("kdf", "Argon2id")
+                .put("salt", encode(activeSalt ?: throw IllegalStateException("Vault salt is unavailable.")))
+                .put("nonce", encode(nonce))
+                .put("ciphertext", encode(ciphertext))
+            writeAtomically(envelope.toString().toByteArray(Charsets.UTF_8))
+        } finally {
+            ciphertext.fill(0)
+            nonce.fill(0)
+        }
     }
 
     @Synchronized
@@ -167,13 +170,21 @@ class EncryptedVault(context: Context) {
     private fun writeAtomically(bytes: ByteArray) {
         val temporary = File(vaultFile.parentFile, vaultFile.name + ".tmp")
         temporary.writeBytes(bytes)
-        if (vaultFile.exists() && !vaultFile.delete()) {
-            temporary.delete()
-            throw IllegalStateException("Could not replace encrypted vault.")
-        }
-        if (!temporary.renameTo(vaultFile)) {
-            temporary.delete()
-            throw IllegalStateException("Could not commit encrypted vault.")
+        try {
+            java.nio.file.Files.move(
+                temporary.toPath(),
+                vaultFile.toPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                java.nio.file.StandardCopyOption.ATOMIC_MOVE
+            )
+        } catch (e: java.nio.file.AtomicMoveNotSupportedException) {
+            java.nio.file.Files.move(
+                temporary.toPath(),
+                vaultFile.toPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING
+            )
+        } finally {
+            if (temporary.exists()) temporary.delete()
         }
     }
 

@@ -10,7 +10,7 @@ returns table (
   updated_at timestamptz
 )
 language plpgsql
-security invoker
+security definer
 set search_path = ''
 as $$
 declare

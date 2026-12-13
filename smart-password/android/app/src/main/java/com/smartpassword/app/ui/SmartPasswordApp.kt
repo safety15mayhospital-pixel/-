@@ -79,6 +79,7 @@ fun SmartPasswordApp() {
     var syncPhone by remember { mutableStateOf("") }
     var syncOtp by remember { mutableStateOf("") }
     var syncSession by remember { mutableStateOf<SupabaseSession?>(null) }
+    var showSyncPanel by remember { mutableStateOf(false) }
     var syncStatus by remember { mutableStateOf("لم يتم تسجيل الدخول للمزامنة.") }
     var pendingRemote by remember { mutableStateOf<RemoteVault?>(null) }
     var syncChoiceDialog by remember { mutableStateOf(false) }
@@ -118,110 +119,6 @@ fun SmartPasswordApp() {
                 singleLine = true,
                 enabled = !busy
             )
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(14.dp)) {
-                    Text("المزامنة السحابية المشفّرة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text("تسجيل برقم الهاتف ثم مزامنة نسخة مشفّرة فقط. لن تُرسل كلمات المرور مكشوفة.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
-                    OutlinedTextField(
-                        value = supabaseUrl,
-                        onValueChange = { supabaseUrl = it },
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                        label = { Text("Supabase Project URL") },
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = supabaseAnonKey,
-                        onValueChange = { supabaseAnonKey = it },
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                        label = { Text("Supabase publishable / anon key") },
-                        visualTransformation = PasswordVisualTransformation(),
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = syncPhone,
-                        onValueChange = { syncPhone = it },
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                        label = { Text("رقم الهاتف الدولي مثل +2010xxxxxxxx") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                        singleLine = true
-                    )
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            enabled = !busy && supabaseAnonKey.isNotBlank() && syncPhone.isNotBlank(),
-                            onClick = {
-                                busy = true
-                                scope.launch {
-                                    try {
-                                        withContext(Dispatchers.IO) {
-                                            SupabaseVaultSync(supabaseUrl, supabaseAnonKey).sendPhoneOtp(syncPhone.trim())
-                                        }
-                                        syncStatus = "تم طلب رمز التحقق. راجع رسائل الهاتف."
-                                    } catch (e: Exception) {
-                                        syncStatus = e.message ?: "تعذر إرسال رمز التحقق."
-                                    } finally { busy = false }
-                                }
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) { Text("إرسال الرمز") }
-                        OutlinedTextField(
-                            value = syncOtp,
-                            onValueChange = { syncOtp = it.filter(Char::isDigit).take(10) },
-                            modifier = Modifier.weight(1f),
-                            label = { Text("رمز SMS") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true
-                        )
-                    }
-                    Button(
-                        enabled = !busy && syncOtp.length >= 4 && supabaseAnonKey.isNotBlank(),
-                        onClick = {
-                            busy = true
-                            scope.launch {
-                                try {
-                                    syncSession = withContext(Dispatchers.IO) {
-                                        SupabaseVaultSync(supabaseUrl, supabaseAnonKey)
-                                            .verifyPhoneOtp(syncPhone.trim(), syncOtp.trim())
-                                    }
-                                    syncOtp = ""
-                                    syncStatus = "تم تسجيل الدخول برقم الهاتف. يمكنك بدء المزامنة."
-                                } catch (e: Exception) {
-                                    syncStatus = e.message ?: "تعذر التحقق من الرمز."
-                                } finally { busy = false }
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(if (syncSession == null) "تأكيد الرمز وتسجيل الدخول" else "تحديث جلسة الهاتف") }
-                    Button(
-                        enabled = !busy && syncSession != null,
-                        onClick = {
-                            busy = true
-                            scope.launch {
-                                try {
-                                    val client = SupabaseVaultSync(supabaseUrl, supabaseAnonKey)
-                                    val activeSession = syncSession ?: error("سجّل الدخول أولًا.")
-                                    val remote = withContext(Dispatchers.IO) { client.fetchVault(activeSession) }
-                                    if (remote == null) {
-                                        val local = withContext(Dispatchers.IO) { vault.exportEncryptedEnvelope() }
-                                        withContext(Dispatchers.IO) { client.saveVault(activeSession, null, local) }
-                                        syncStatus = "تم رفع أول نسخة مشفّرة إلى السحابة."
-                                    } else {
-                                        pendingRemote = remote
-                                        remoteMasterPassword = ""
-                                        syncChoiceDialog = true
-                                        syncStatus = "توجد نسخة سحابية (مراجعة ${remote.revision}). اختر اتجاه المزامنة."
-                                    }
-                                } catch (e: Exception) {
-                                    syncStatus = e.message ?: "تعذرت المزامنة."
-                                } finally { busy = false }
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(if (busy) "جارٍ الاتصال..." else "مزامنة الخزنة") }
-                    Text(syncStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
-                    Text("يلزم تشغيل ملفي SQL من مجلد supabase/migrations في لوحة مشروعك قبل أول مزامنة. جلسة الدخول تبقى في ذاكرة التطبيق حتى قفل الخزنة.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
-                }
-            }
-
             error?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
             }
@@ -556,6 +453,114 @@ fun SmartPasswordApp() {
                 }
             }
 
+            TextButton(onClick = { showSyncPanel = !showSyncPanel }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (showSyncPanel) "إخفاء المزامنة السحابية" else "إعداد مزامنة الهاتف والكمبيوتر")
+            }
+            if (showSyncPanel) {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp)) {
+                    Text("المزامنة السحابية المشفّرة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("تسجيل برقم الهاتف ثم مزامنة نسخة مشفّرة فقط. لن تُرسل كلمات المرور مكشوفة.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                    OutlinedTextField(
+                        value = supabaseUrl,
+                        onValueChange = { supabaseUrl = it },
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        label = { Text("Supabase Project URL") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = supabaseAnonKey,
+                        onValueChange = { supabaseAnonKey = it },
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        label = { Text("Supabase publishable / anon key") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = syncPhone,
+                        onValueChange = { syncPhone = it },
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        label = { Text("رقم الهاتف الدولي مثل +2010xxxxxxxx") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        singleLine = true
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            enabled = !busy && supabaseAnonKey.isNotBlank() && syncPhone.isNotBlank(),
+                            onClick = {
+                                busy = true
+                                scope.launch {
+                                    try {
+                                        withContext(Dispatchers.IO) {
+                                            SupabaseVaultSync(supabaseUrl, supabaseAnonKey).sendPhoneOtp(syncPhone.trim())
+                                        }
+                                        syncStatus = "تم طلب رمز التحقق. راجع رسائل الهاتف."
+                                    } catch (e: Exception) {
+                                        syncStatus = e.message ?: "تعذر إرسال رمز التحقق."
+                                    } finally { busy = false }
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("إرسال الرمز") }
+                        OutlinedTextField(
+                            value = syncOtp,
+                            onValueChange = { syncOtp = it.filter(Char::isDigit).take(10) },
+                            modifier = Modifier.weight(1f),
+                            label = { Text("رمز SMS") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true
+                        )
+                    }
+                    Button(
+                        enabled = !busy && syncOtp.length >= 4 && supabaseAnonKey.isNotBlank(),
+                        onClick = {
+                            busy = true
+                            scope.launch {
+                                try {
+                                    syncSession = withContext(Dispatchers.IO) {
+                                        SupabaseVaultSync(supabaseUrl, supabaseAnonKey)
+                                            .verifyPhoneOtp(syncPhone.trim(), syncOtp.trim())
+                                    }
+                                    syncOtp = ""
+                                    syncStatus = "تم تسجيل الدخول برقم الهاتف. يمكنك بدء المزامنة."
+                                } catch (e: Exception) {
+                                    syncStatus = e.message ?: "تعذر التحقق من الرمز."
+                                } finally { busy = false }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (syncSession == null) "تأكيد الرمز وتسجيل الدخول" else "تحديث جلسة الهاتف") }
+                    Button(
+                        enabled = !busy && syncSession != null,
+                        onClick = {
+                            busy = true
+                            scope.launch {
+                                try {
+                                    val client = SupabaseVaultSync(supabaseUrl, supabaseAnonKey)
+                                    val activeSession = syncSession ?: error("سجّل الدخول أولًا.")
+                                    val remote = withContext(Dispatchers.IO) { client.fetchVault(activeSession) }
+                                    if (remote == null) {
+                                        val local = withContext(Dispatchers.IO) { vault.exportEncryptedEnvelope() }
+                                        withContext(Dispatchers.IO) { client.saveVault(activeSession, null, local) }
+                                        syncStatus = "تم رفع أول نسخة مشفّرة إلى السحابة."
+                                    } else {
+                                        pendingRemote = remote
+                                        remoteMasterPassword = ""
+                                        syncChoiceDialog = true
+                                        syncStatus = "توجد نسخة سحابية (مراجعة ${remote.revision}). اختر اتجاه المزامنة."
+                                    }
+                                } catch (e: Exception) {
+                                    syncStatus = e.message ?: "تعذرت المزامنة."
+                                } finally { busy = false }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (busy) "جارٍ الاتصال..." else "مزامنة الخزنة") }
+                    Text(syncStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                    Text("يلزم تشغيل ملفي SQL من مجلد supabase/migrations في لوحة مشروعك قبل أول مزامنة. جلسة الدخول تبقى في ذاكرة التطبيق حتى قفل الخزنة.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                }
+            }
+            }
             Spacer(Modifier.height(18.dp))
             Text("إضافة كلمة مرور", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
@@ -710,6 +715,8 @@ fun SmartPasswordApp() {
                                 }
                                 entries.clear()
                                 entries.addAll(loaded)
+                                isFirstRun = false
+                                isVaultOpen = true
                                 syncStatus = "تم تنزيل الخزنة السحابية وفك تشفيرها بنجاح."
                                 syncChoiceDialog = false
                                 pendingRemote = null

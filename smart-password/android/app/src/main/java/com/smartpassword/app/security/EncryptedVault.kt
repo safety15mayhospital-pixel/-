@@ -393,6 +393,7 @@ class EncryptedVault(context: Context) {
     }
 
     private fun encodeEntries(entries: List<VaultEntry>): ByteArray {
+        validateEntries(entries)
         val array = JSONArray()
         entries.forEach { entry ->
             array.put(
@@ -408,7 +409,8 @@ class EncryptedVault(context: Context) {
 
     private fun decodeEntries(plaintext: ByteArray): List<VaultEntry> {
         val array = JSONArray(String(plaintext, Charsets.UTF_8))
-        return List(array.length()) { index ->
+        require(array.length() <= MAX_ENTRIES) { "Too many vault entries." }
+        val entries = List(array.length()) { index ->
             val item = array.getJSONObject(index)
             VaultEntry(
                 title = item.getString("title"),
@@ -416,6 +418,23 @@ class EncryptedVault(context: Context) {
                 password = item.getString("password"),
                 url = item.optString("url")
             )
+        }
+        validateEntries(entries)
+        return entries
+    }
+
+    private fun validateEntries(entries: List<VaultEntry>) {
+        require(entries.size <= MAX_ENTRIES) { "Too many vault entries." }
+        entries.forEach { entry ->
+            require(entry.title.length <= MAX_TITLE_LENGTH) { "Vault entry title is too long." }
+            require(entry.username.length <= MAX_USERNAME_LENGTH) { "Vault username is too long." }
+            require(entry.password.length <= MAX_PASSWORD_LENGTH) { "Vault password is too long." }
+            require(entry.url.length <= MAX_URL_LENGTH) { "Vault website URL is too long." }
+            if (entry.url.isNotBlank()) {
+                val parsed = java.net.URI(entry.url)
+                require(parsed.scheme in listOf("https", "http") && !parsed.host.isNullOrBlank() &&
+                    parsed.userInfo == null) { "Vault website URL is invalid." }
+            }
         }
     }
 
@@ -450,6 +469,11 @@ class EncryptedVault(context: Context) {
         private const val SALT_BYTES = 16
         private const val NONCE_BYTES = 12
         private const val TAG_BYTES = 16
+        private const val MAX_ENTRIES = 1000
+        private const val MAX_TITLE_LENGTH = 80
+        private const val MAX_URL_LENGTH = 2048
+        private const val MAX_USERNAME_LENGTH = 254
+        private const val MAX_PASSWORD_LENGTH = 1024
         private const val ARGON2_MEMORY_KIB = 65536
         private const val ARGON2_ITERATIONS = 3
         private const val ARGON2_PARALLELISM = 1

@@ -30,7 +30,7 @@ The Argon2id input password is UTF-8 encoded. The AES-GCM AAD is the UTF-8 byte 
 
 ## Supabase status
 - The SQL migration creates a per-user encrypted-vault snapshot table and row-level security policies.
-- Android now includes a manual Supabase phone-OTP sign-in and encrypted snapshot sync client. It requires the project's HTTPS URL, publishable/anon key, configured SMS provider, and both SQL migrations applied. Browser-extension sync is not implemented yet.
+- Android and Chrome/Brave now include manual Supabase phone-OTP sign-in and revision-checked encrypted snapshot sync. Both require the project's HTTPS URL, publishable/anon key, configured SMS provider, and both SQL migrations applied.
 - Never send the master password, derived vault key, recovery key, or plaintext entries to Supabase.
 
 ## Build and CI
@@ -55,7 +55,7 @@ The cloud database receives only the Argon2id/AES-256-GCM envelope. A revision-c
 - CI passing confirms compilation, packaging, and the tests included in the workflow; it is not a security certification.
 - Android and Chrome now serialize the same entry fields, including website URL. Cross-client opening of the same vault still needs a dedicated interoperability test using a fixed Argon2id test vector and real devices.
 - Argon2id memory cost and latency must be profiled on supported low-end Android devices and desktop browsers.
-- Android sync sessions are currently held in memory and end when the vault is locked; persistent refresh-token storage is not implemented. The browser extension does not yet sync to Supabase.
+- Android sync sessions are currently held in memory and end when the vault is locked; persistent refresh-token storage is not implemented. Chrome keeps its access session in `chrome.storage.session` until the browser session ends.
 - No independent cryptographic review, penetration test, or release signing process has been completed.
-- Supabase phone OTP and revision-checked encrypted sync are implemented in the Android preview; real-provider testing, browser sync, refresh-token lifecycle, backup/export UX, and account recovery remain future work.
+- Supabase phone OTP and revision-checked encrypted sync are implemented in both preview clients; real-provider testing, refresh-token lifecycle, backup/export UX, and account recovery remain future work.
 - Do not store irreplaceable or high-value credentials in this preview before the remaining security work and testing are complete.

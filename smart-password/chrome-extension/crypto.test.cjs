@@ -14,7 +14,7 @@ const context = {
   atob: value => Buffer.from(value, "base64").toString("binary")
 };
 vm.runInNewContext(source, context);
-const SmartCrypto = context.SmartCrypto;
+const SmartCrypto = vm.runInContext("SmartCrypto", context);
 const passphrase = "correct horse battery staple";
 const sample = [{
   title: "Example",

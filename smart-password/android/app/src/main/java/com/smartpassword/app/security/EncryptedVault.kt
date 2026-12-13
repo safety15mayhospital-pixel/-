@@ -29,6 +29,7 @@ data class VaultEntry(
  */
 class EncryptedVault(context: Context) {
     private val vaultFile = File(context.applicationContext.noBackupFilesDir, "smart-password-vault.json")
+    private val recoveryFile = File(context.applicationContext.noBackupFilesDir, "smart-password-recovery.json")
     private var sessionKey: ByteArray? = null
     private var activeSalt: ByteArray? = null
     private val random = SecureRandom()
@@ -131,7 +132,7 @@ class EncryptedVault(context: Context) {
         }
     }
 
-    private fun encrypt(key: ByteArray, nonce: ByteArray, plaintext: ByteArray): ByteArray {
+    private fun encryptWithAad(key: ByteArray, nonce: ByteArray, plaintext: ByteArray, aad: ByteArray): ByteArray {\n        val cipher = Cipher.getInstance("AES/GCM/NoPadding")\n        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, nonce))\n        cipher.updateAAD(aad)\n        return cipher.doFinal(plaintext)\n    }\n\n    private fun decryptWithAad(key: ByteArray, nonce: ByteArray, ciphertext: ByteArray, aad: ByteArray): ByteArray {\n        val cipher = Cipher.getInstance("AES/GCM/NoPadding")\n        cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, nonce))\n        cipher.updateAAD(aad)\n        return cipher.doFinal(ciphertext)\n    }\n\n    private fun encrypt(key: ByteArray, nonce: ByteArray, plaintext: ByteArray): ByteArray {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, nonce))
         cipher.updateAAD(AAD)
@@ -174,14 +175,14 @@ class EncryptedVault(context: Context) {
         try {
             java.nio.file.Files.move(
                 temporary.toPath(),
-                vaultFile.toPath(),
+                destination.toPath(),
                 java.nio.file.StandardCopyOption.REPLACE_EXISTING,
                 java.nio.file.StandardCopyOption.ATOMIC_MOVE
             )
         } catch (e: java.nio.file.AtomicMoveNotSupportedException) {
             java.nio.file.Files.move(
                 temporary.toPath(),
-                vaultFile.toPath(),
+                destination.toPath(),
                 java.nio.file.StandardCopyOption.REPLACE_EXISTING
             )
         } finally {
@@ -202,6 +203,6 @@ class EncryptedVault(context: Context) {
         private const val ARGON2_MEMORY_KIB = 65536
         private const val ARGON2_ITERATIONS = 3
         private const val ARGON2_PARALLELISM = 1
-        private val AAD = "SmartPasswordVault|v1".toByteArray(Charsets.UTF_8)
+        private val AAD = "SmartPasswordVault|v1".toByteArray(Charsets.UTF_8)\n        private val RECOVERY_AAD = "SmartPasswordRecovery|v1".toByteArray(Charsets.UTF_8)
     }
 }

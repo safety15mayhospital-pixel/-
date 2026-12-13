@@ -30,7 +30,7 @@ The Argon2id input password is UTF-8 encoded. The AES-GCM AAD is the UTF-8 byte 
 
 ## Supabase status
 - The SQL migration creates a per-user encrypted-vault snapshot table and row-level security policies.
-- Android and Chrome/Brave now include manual Supabase phone-OTP sign-in and revision-checked encrypted snapshot sync. Both require the project's HTTPS URL, publishable/anon key, configured SMS provider, and all three SQL migrations applied.
+- Android and Chrome/Brave now include manual Supabase phone-OTP sign-in and revision-checked encrypted snapshot sync. Both require the project's HTTPS URL, publishable/anon key, configured SMS provider, and all four SQL migrations applied.
 - Never send the master password, derived vault key, recovery key, or plaintext entries to Supabase.
 
 ## Build and CI
@@ -42,14 +42,14 @@ The Argon2id input password is UTF-8 encoded. The AES-GCM AAD is the UTF-8 byte 
 
 ## Enable phone login and cloud sync
 
-1. In the Supabase Dashboard, open **SQL Editor** and run `supabase/migrations/001_vault_sync.sql`, then `002_vault_sync_optimistic_lock.sql`, then `003_vault_envelope_schema_guard.sql`.
+1. In the Supabase Dashboard, open **SQL Editor** and run `supabase/migrations/001_vault_sync.sql`, then `002_vault_sync_optimistic_lock.sql`, then `003_vault_envelope_schema_guard.sql`, and finally `004_lock_down_direct_vault_writes.sql`.
 2. Under **Authentication → Providers**, enable **Phone** and configure a supported SMS provider. Supabase does not send SMS until this provider is configured.
 3. Under **Project Settings → API**, copy the **Project URL** and the public **publishable/anon key**. Never use or paste the `service_role` key into either client.
 4. In Android or the Chrome/Brave extension, paste the public key. The project URL is prefilled for the existing Supabase project.
 5. Enter the phone number in international format, e.g. `+2010xxxxxxxx`, request the SMS code, and verify it.
 6. Unlock the same vault on both clients with the same master passphrase. Start sync. If a cloud copy exists, explicitly choose whether to download it or replace it with the current device's encrypted snapshot.
 
-The cloud database receives only the Argon2id/AES-256-GCM envelope. A revision-checked SQL RPC prevents silent overwrite when another device changes the cloud snapshot between reading and saving. Android keeps the access session only in memory until the vault is locked; Chrome keeps it in `chrome.storage.session` until the browser session ends.
+Migration 004 also removes direct table-write permissions for projects that had already applied an earlier migration version. The cloud database receives only the Argon2id/AES-256-GCM envelope. A revision-checked SQL RPC prevents silent overwrite when another device changes the cloud snapshot between reading and saving. Android keeps the access session only in memory until the vault is locked; Chrome keeps it in `chrome.storage.session` until the browser session ends.
 
 ## Not production-ready
 - CI passing confirms compilation, packaging, and the tests included in the workflow; it is not a security certification.

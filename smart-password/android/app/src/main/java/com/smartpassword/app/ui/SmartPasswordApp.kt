@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -51,7 +52,7 @@ fun SmartPasswordApp() {
     val scope = rememberCoroutineScope()
     var isVaultOpen by remember { mutableStateOf(false) }
     var isFirstRun by remember { mutableStateOf(!vault.isInitialized()) }
-    var masterPassword by remember { mutableStateOf("") }
+    var masterPassword by remember { mutableStateOf("") }\n    var recoveryInput by remember { mutableStateOf("") }\n    var recoveryDialog by remember { mutableStateOf<String?>(null) }\n    var changeDialog by remember { mutableStateOf(false) }\n    var newMasterPassword by remember { mutableStateOf("") }\n    var confirmMasterPassword by remember { mutableStateOf("") }
     var title by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }

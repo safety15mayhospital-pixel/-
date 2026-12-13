@@ -638,4 +638,5 @@ private fun biometricPromptInfo(title: String): BiometricPrompt.PromptInfo =
         .setTitle(title)
         .setSubtitle("استخدم البصمة للتحقق من هويتك")
         .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+        .setNegativeButtonText("إلغاء")
         .build()

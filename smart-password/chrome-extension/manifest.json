@@ -22,5 +22,8 @@
       ],
       "run_at": "document_idle"
     }
+  ],
+  "host_permissions": [
+    "https://bracuojgylhqhmajkqiu.supabase.co/*"
   ]
 }

@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "Smart Password",
+  "version": "0.1.0",
+  "description": "مدير كلمات مرور محلي مشفر مع ملء يدوي بموافقة المستخدم.",
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Smart Password"
+  },
+  "permissions": [
+    "storage",
+    "activeTab"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

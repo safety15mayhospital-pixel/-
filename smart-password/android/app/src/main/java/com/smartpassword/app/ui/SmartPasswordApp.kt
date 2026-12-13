@@ -557,7 +557,7 @@ fun SmartPasswordApp() {
                         modifier = Modifier.fillMaxWidth()
                     ) { Text(if (busy) "جارٍ الاتصال..." else "مزامنة الخزنة") }
                     Text(syncStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
-                    Text("يلزم تشغيل ملفي SQL من مجلد supabase/migrations في لوحة مشروعك قبل أول مزامنة. جلسة الدخول تبقى في ذاكرة التطبيق حتى قفل الخزنة.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                    Text("يلزم تشغيل ملفات SQL الثلاثة من مجلد supabase/migrations في لوحة مشروعك قبل أول مزامنة. جلسة الدخول تبقى في ذاكرة التطبيق حتى قفل الخزنة.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                 }
             }
             }

@@ -64,7 +64,12 @@ async function unlock() {
   try {
     const stored=await chrome.storage.local.get("smartPasswordVault");
     if (stored.smartPasswordVault) {
-      records=await SmartCrypto.decrypt(pass,stored.smartPasswordVault);
+      const legacyEnvelope = stored.smartPasswordVault;
+      records=await SmartCrypto.decrypt(pass,legacyEnvelope);
+      masterPassphrase=pass;
+      if (legacyEnvelope.kdf === "PBKDF2-SHA256") {
+        await persist(); // Replace the old browser-only format only after new encryption succeeds.
+      }
     } else {
       records=[];
       const envelope=await SmartCrypto.encrypt(pass,records);

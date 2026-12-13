@@ -16,6 +16,27 @@
       <p class="hint">في أول استخدام، أدخل كلمة مرور جديدة لإنشاء خزنتك.</p>
     </section>
     <section id="vault" hidden>
+      <details id="cloud-sync">
+        <summary>مزامنة الهاتف والكمبيوتر</summary>
+        <label for="supabase-url">Supabase Project URL</label>
+        <input id="supabase-url" type="url" value="https://bracuojgylhqhmajkqiu.supabase.co" autocomplete="off">
+        <label for="supabase-key">Supabase publishable / anon key</label>
+        <input id="supabase-key" type="password" autocomplete="off" placeholder="الصق المفتاح العام للمشروع">
+        <label for="sync-phone">رقم الهاتف الدولي</label>
+        <input id="sync-phone" type="tel" placeholder="+2010xxxxxxxx" autocomplete="tel">
+        <div class="sync-row">
+          <button id="send-otp" class="secondary">إرسال رمز SMS</button>
+          <input id="sync-otp" inputmode="numeric" maxlength="10" placeholder="رمز التحقق">
+        </div>
+        <button id="verify-otp">تأكيد الرمز</button>
+        <button id="sync-now">فحص / مزامنة الخزنة</button>
+        <div id="sync-choices" hidden>
+          <button id="download-remote" class="secondary">تنزيل نسخة السحابة</button>
+          <button id="upload-local" class="secondary">رفع نسخة هذا الجهاز</button>
+        </div>
+        <p id="sync-status" role="status">الجلسة السحابية غير مفعّلة.</p>
+        <p class="hint">يجب تطبيق ملفي SQL من مجلد supabase/migrations. الجلسة تبقى مؤقتة حتى إغلاق المتصفح.</p>
+      </details>
       <div class="site"><span>الموقع الحالي</span><strong id="hostname">—</strong></div>
       <p id="status" role="status"></p>
       <h2>بيانات الدخول لهذا الموقع</h2>
@@ -32,6 +53,7 @@
   </main>
   <script src="argon2.bundle.js"></script>
   <script src="crypto.js"></script>
+  <script src="sync.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

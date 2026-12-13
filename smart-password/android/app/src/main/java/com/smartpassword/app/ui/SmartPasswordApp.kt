@@ -608,22 +608,22 @@ fun SmartPasswordApp() {
                         if (!validUrl) {
                             error = "رابط الموقع غير صالح. استخدم https:// أو http://"
                             busy = false
-                            return@launch
-                        }
-                        val next = entries.toList() + VaultEntry(title.trim(), username.trim(), password, normalizedUrl)
-                        scope.launch {
-                            try {
-                                withContext(Dispatchers.IO) { vault.save(next) }
-                                entries.add(next.last())
-                                title = ""
-                                url = ""
-                                username = ""
-                                password = ""
-                                error = null
-                            } catch (e: Exception) {
-                                error = "تعذر حفظ العنصر المشفّر."
-                            } finally {
-                                busy = false
+                        } else {
+                            val next = entries.toList() + VaultEntry(title.trim(), username.trim(), password, normalizedUrl)
+                            scope.launch {
+                                try {
+                                    withContext(Dispatchers.IO) { vault.save(next) }
+                                    entries.add(next.last())
+                                    title = ""
+                                    url = ""
+                                    username = ""
+                                    password = ""
+                                    error = null
+                                } catch (e: Exception) {
+                                    error = "تعذر حفظ العنصر المشفّر."
+                                } finally {
+                                    busy = false
+                                }
                             }
                         }
                     },

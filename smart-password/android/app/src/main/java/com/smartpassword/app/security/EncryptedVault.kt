@@ -127,6 +127,7 @@ class EncryptedVault(context: Context) {
             throw e
         } finally {
             passwordBytes.fill(0)
+            if (encodedPassword.hasArray()) encodedPassword.array().fill(0)
         }
     }
 

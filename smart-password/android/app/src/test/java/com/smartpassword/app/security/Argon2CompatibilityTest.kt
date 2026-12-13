@@ -21,7 +21,7 @@ class Argon2CompatibilityTest {
 
         Argon2BytesGenerator().apply { init(parameters) }.generateBytes(password, output)
 
-        val actual = output.joinToString("") { "%02x".format(it) }
+        val actual = output.joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
         assertEquals(
             "fb69c9fa00139c782effb3dae77b8640c95ade72d3bba65f4e902fd3cac8933a",
             actual

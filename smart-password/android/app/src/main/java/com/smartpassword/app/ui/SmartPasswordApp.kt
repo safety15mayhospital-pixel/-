@@ -53,7 +53,9 @@ import kotlinx.coroutines.withContext
 @Composable
 fun SmartPasswordApp() {
     val context = LocalContext.current
-    val vault = remember { EncryptedVault(context) }\n    val biometricVault = remember { BiometricVaultKey(context) }\n    val hostActivity = context as? FragmentActivity
+    val vault = remember { EncryptedVault(context) }
+    val biometricVault = remember { BiometricVaultKey(context) }
+    val hostActivity = context as? FragmentActivity
     val scope = rememberCoroutineScope()
     var isVaultOpen by remember { mutableStateOf(false) }
     var isFirstRun by remember { mutableStateOf(!vault.isInitialized()) }
@@ -159,7 +161,7 @@ fun SmartPasswordApp() {
                                     pending = withContext(Dispatchers.IO) {
                                         biometricVault.prepareDecryption()
                                     }
-                                    val prepared = pending
+                                    val prepared = pending ?: error("Biometric unlock data is unavailable.")
                                     val prompt = BiometricPrompt(
                                         activity,
                                         ContextCompat.getMainExecutor(activity),
@@ -319,6 +321,93 @@ fun SmartPasswordApp() {
 
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    enabled = !busy,
+                    onClick = {
+                        if (biometricVault.isEnabled()) {
+                            scope.launch {
+                                try {
+                                    withContext(Dispatchers.IO) { biometricVault.disable() }
+                                    error = "تم إلغاء فتح الخزنة بالبصمة."
+                                } catch (e: Exception) {
+                                    error = "تعذر إلغاء إعداد البصمة."
+                                }
+                            }
+                        } else {
+                            val activity = hostActivity
+                            if (activity == null) {
+                                error = "تعذر تشغيل نافذة البصمة على هذا الجهاز."
+                            } else {
+                                busy = true
+                                scope.launch {
+                                    var keyToWrap: ByteArray? = null
+                                    try {
+                                        val capability = BiometricManager.from(context)
+                                            .canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                                        check(capability == BiometricManager.BIOMETRIC_SUCCESS) {
+                                            "فعّل بصمة قوية في إعدادات الهاتف أولًا."
+                                        }
+                                        keyToWrap = withContext(Dispatchers.IO) { vault.copySessionKey() }
+                                        val cipher = withContext(Dispatchers.IO) {
+                                            biometricVault.prepareEncryptionCipher()
+                                        }
+                                        val capturedKey = keyToWrap
+                                        val prompt = BiometricPrompt(
+                                            activity,
+                                            ContextCompat.getMainExecutor(activity),
+                                            object : BiometricPrompt.AuthenticationCallback() {
+                                                override fun onAuthenticationSucceeded(
+                                                    result: BiometricPrompt.AuthenticationResult
+                                                ) {
+                                                    val authenticatedCipher = result.cryptoObject?.cipher
+                                                    if (authenticatedCipher == null) {
+                                                        capturedKey?.fill(0)
+                                                        error = "تعذر إكمال تفعيل البصمة."
+                                                        busy = false
+                                                        return
+                                                    }
+                                                    scope.launch {
+                                                        try {
+                                                            withContext(Dispatchers.IO) {
+                                                                biometricVault.saveWrappedKey(authenticatedCipher, capturedKey!!)
+                                                            }
+                                                            error = "تم تفعيل فتح الخزنة بالبصمة."
+                                                        } catch (e: Exception) {
+                                                            error = "تعذر حفظ إعداد البصمة."
+                                                        } finally {
+                                                            capturedKey?.fill(0)
+                                                            busy = false
+                                                        }
+                                                    }
+                                                }
+
+                                                override fun onAuthenticationError(
+                                                    errorCode: Int,
+                                                    errString: CharSequence
+                                                ) {
+                                                    capturedKey?.fill(0)
+                                                    error = "لم يتم تفعيل البصمة: $errString"
+                                                    busy = false
+                                                }
+                                            }
+                                        )
+                                        prompt.authenticate(
+                                            biometricPromptInfo("تفعيل بصمة Smart Password"),
+                                            BiometricPrompt.CryptoObject(cipher)
+                                        )
+                                    } catch (e: Exception) {
+                                        keyToWrap?.fill(0)
+                                        error = e.message ?: "تعذر تفعيل البصمة."
+                                        busy = false
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(if (biometricVault.isEnabled()) "إلغاء البصمة" else "تفعيل البصمة")
+                }
                 OutlinedButton(
                     enabled = !busy,
                     onClick = {

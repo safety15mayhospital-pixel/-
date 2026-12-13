@@ -62,6 +62,7 @@ fun SmartPasswordApp() {
     var masterPassword by remember { mutableStateOf("") }
     var recoveryInput by remember { mutableStateOf("") }
     var title by remember { mutableStateOf("") }
+    var url by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
@@ -294,6 +295,7 @@ fun SmartPasswordApp() {
                     vault.lock()
                     entries.clear()
                     title = ""
+                    url = ""
                     username = ""
                     password = ""
                     isVaultOpen = false
@@ -447,6 +449,14 @@ fun SmartPasswordApp() {
                 singleLine = true
             )
             OutlinedTextField(
+                url,
+                { url = it },
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                label = { Text("رابط الموقع (https://example.com)") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
+            )
+            OutlinedTextField(
                 username,
                 { username = it },
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -472,12 +482,23 @@ fun SmartPasswordApp() {
                     enabled = title.isNotBlank() && password.isNotBlank() && !busy,
                     onClick = {
                         busy = true
-                        val next = entries.toList() + VaultEntry(title.trim(), username.trim(), password)
+                        val normalizedUrl = url.trim()
+                        val validUrl = normalizedUrl.isEmpty() || runCatching {
+                            val parsed = java.net.URI(normalizedUrl)
+                            parsed.scheme in listOf("https", "http") && !parsed.host.isNullOrBlank()
+                        }.getOrDefault(false)
+                        if (!validUrl) {
+                            error = "رابط الموقع غير صالح. استخدم https:// أو http://"
+                            busy = false
+                            return@launch
+                        }
+                        val next = entries.toList() + VaultEntry(title.trim(), username.trim(), password, normalizedUrl)
                         scope.launch {
                             try {
                                 withContext(Dispatchers.IO) { vault.save(next) }
                                 entries.add(next.last())
                                 title = ""
+                                url = ""
                                 username = ""
                                 password = ""
                                 error = null
@@ -515,6 +536,9 @@ fun SmartPasswordApp() {
                         Card(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(14.dp)) {
                                 Text(entry.title, fontWeight = FontWeight.SemiBold)
+                                if (entry.url.isNotBlank()) {
+                                    Text(entry.url, style = MaterialTheme.typography.bodySmall)
+                                }
                                 Text(
                                     entry.username,
                                     color = MaterialTheme.colorScheme.secondary,
@@ -527,7 +551,7 @@ fun SmartPasswordApp() {
                 }
             }
             Text(
-                "تُحفظ الخزنة مشفّرة على هذا الجهاز فقط. المزامنة والاختبارات الأمنية المستقلة لم تُنفذ بعد.",
+                "تُحفظ الخزنة مشفّرة محليًا. أضف رابط الموقع لتفعيل مطابقة الحسابات مع إضافة المتصفح.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.secondary
             )

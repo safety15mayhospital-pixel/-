@@ -39,6 +39,18 @@ The Argon2id input password is UTF-8 encoded. The AES-GCM AAD is the UTF-8 byte 
 - Browser extension: `npm install && npm run build` inside `chrome-extension`.
 - GitHub Actions validates scripts, builds the Argon2id bundle, runs browser crypto regression tests, and packages the extension and Android debug APK.
 
+
+## Enable phone login and cloud sync
+
+1. In the Supabase Dashboard, open **SQL Editor** and run `supabase/migrations/001_vault_sync.sql`, then `supabase/migrations/002_vault_sync_optimistic_lock.sql`.
+2. Under **Authentication → Providers**, enable **Phone** and configure a supported SMS provider. Supabase does not send SMS until this provider is configured.
+3. Under **Project Settings → API**, copy the **Project URL** and the public **publishable/anon key**. Never use or paste the `service_role` key into either client.
+4. In Android or the Chrome/Brave extension, paste the public key. The project URL is prefilled for the existing Supabase project.
+5. Enter the phone number in international format, e.g. `+2010xxxxxxxx`, request the SMS code, and verify it.
+6. Unlock the same vault on both clients with the same master passphrase. Start sync. If a cloud copy exists, explicitly choose whether to download it or replace it with the current device's encrypted snapshot.
+
+The cloud database receives only the Argon2id/AES-256-GCM envelope. A revision-checked SQL RPC prevents silent overwrite when another device changes the cloud snapshot between reading and saving. Android keeps the access session only in memory until the vault is locked; Chrome keeps it in `chrome.storage.session` until the browser session ends.
+
 ## Not production-ready
 - CI passing confirms compilation, packaging, and the tests included in the workflow; it is not a security certification.
 - Android and Chrome now serialize the same entry fields, including website URL. Cross-client opening of the same vault still needs a dedicated interoperability test using a fixed Argon2id test vector and real devices.

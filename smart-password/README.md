@@ -4,7 +4,7 @@
 
 ### Android
 - Kotlin and Jetpack Compose application.
-- Local vault stored in the app's private no-backup directory.
+- Local vault stored in the app's private no-backup directory. Each entry stores title, website URL, username, and password; old entries without a URL remain readable.
 - Argon2id v1.3 key derivation: 64 MiB memory, 3 iterations, 1 lane, 32-byte output.
 - AES-256-GCM with a fresh 96-bit nonce and authenticated additional data `SmartPasswordVault|v1`.
 - Biometric key wrapping through Android Keystore, recovery-key wrapping, master-password change, and explicit lock.
@@ -41,7 +41,7 @@ The Argon2id input password is UTF-8 encoded. The AES-GCM AAD is the UTF-8 byte 
 
 ## Not production-ready
 - CI passing confirms compilation, packaging, and the tests included in the workflow; it is not a security certification.
-- Cross-client opening of the same vault still needs a dedicated Android/Chrome interoperability test using a fixed Argon2id test vector and real devices.
+- Android and Chrome now serialize the same entry fields, including website URL. Cross-client opening of the same vault still needs a dedicated interoperability test using a fixed Argon2id test vector and real devices.
 - Argon2id memory cost and latency must be profiled on supported low-end Android devices and desktop browsers.
 - No independent cryptographic review, penetration test, or release signing process has been completed.
 - Supabase phone OTP, encrypted sync conflict handling, backup/export, and account recovery remain future work.

@@ -35,7 +35,7 @@ class SupabaseVaultSync(
     init {
         val parsed = URI(baseUrl.trim().trimEnd('/'))
         require(parsed.scheme == "https" &&
-            parsed.host?.endsWith(".supabase.co") == true &&
+            parsed.host == "bracuojgylhqhmajkqiu.supabase.co" &&
             parsed.userInfo == null &&
             (parsed.path.isNullOrEmpty() || parsed.path == "/") &&
             parsed.query == null && parsed.fragment == null) {

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Smart Password</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header><h1>Smart Password</h1><p>خزنة كلمات مرور محلية مشفرة</p></header>
+  <main>
+    <section id="locked">
+      <label for="master">كلمة المرور الرئيسية</label>
+      <input id="master" type="password" autocomplete="current-password" placeholder="12 حرفًا على الأقل">
+      <button id="unlock">فتح الخزنة</button>
+      <p class="hint">في أول استخدام، أدخل كلمة مرور جديدة لإنشاء خزنتك.</p>
+    </section>
+    <section id="vault" hidden>
+      <details id="cloud-sync">
+        <summary>مزامنة الهاتف والكمبيوتر</summary>
+        <label for="supabase-url">Supabase Project URL</label>
+        <input id="supabase-url" type="url" value="https://bracuojgylhqhmajkqiu.supabase.co" autocomplete="off">
+        <label for="supabase-key">Supabase publishable / anon key</label>
+        <input id="supabase-key" type="password" autocomplete="off" placeholder="الصق المفتاح العام للمشروع">
+        <label for="sync-phone">رقم الهاتف الدولي</label>
+        <input id="sync-phone" type="tel" placeholder="+2010xxxxxxxx" autocomplete="tel">
+        <div class="sync-row">
+          <button id="send-otp" class="secondary">إرسال رمز SMS</button>
+          <input id="sync-otp" inputmode="numeric" maxlength="10" placeholder="رمز التحقق">
+        </div>
+        <button id="verify-otp">تأكيد الرمز</button>
+        <button id="sync-now">فحص / مزامنة الخزنة</button>
+        <div id="sync-choices" hidden>
+          <button id="download-remote" class="secondary">تنزيل نسخة السحابة</button>
+          <button id="upload-local" class="secondary">رفع نسخة هذا الجهاز</button>
+        </div>
+        <p id="sync-status" role="status">الجلسة السحابية غير مفعّلة.</p>
+        <p class="hint">يجب تطبيق ملفات SQL الثلاثة من مجلد supabase/migrations. الجلسة تبقى مؤقتة حتى إغلاق المتصفح.</p>
+      </details>
+      <div class="site"><span>الموقع الحالي</span><strong id="hostname">—</strong></div>
+      <p id="status" role="status"></p>
+      <h2>بيانات الدخول لهذا الموقع</h2>
+      <div id="entries" class="entries"></div>
+      <details>
+        <summary>إضافة كلمة مرور</summary>
+        <label for="title">اسم الموقع</label><input id="title" maxlength="80" placeholder="مثال: البريد الإلكتروني">
+        <label for="username">اسم المستخدم / البريد</label><input id="username" maxlength="254" autocomplete="off">
+        <label for="password">كلمة المرور</label><input id="password" type="password" maxlength="1024" autocomplete="new-password">
+        <button id="save">حفظ مشفر</button>
+      </details>
+      <button id="lock" class="secondary">قفل الخزنة</button>
+    </section>
+  </main>
+  <script src="argon2.bundle.js"></script>
+  <script src="crypto.js"></script>
+  <script src="sync.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

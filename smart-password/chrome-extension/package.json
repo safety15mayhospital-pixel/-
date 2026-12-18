@@ -1,0 +1,15 @@
+{
+  "name": "smart-password-extension",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Smart Password browser extension crypto bundle",
+  "scripts": {
+    "build": "esbuild crypto-argon2-entry.js --bundle --format=iife --outfile=argon2.bundle.js"
+  },
+  "dependencies": {
+    "hash-wasm": "4.13.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}

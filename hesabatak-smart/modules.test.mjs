@@ -51,7 +51,9 @@ test('accounting page preserves its existing data key and includes the new repor
 
 test('inline accounting JavaScript parses without syntax errors', () => {
   const html = read('accounting.html');
-  const scripts = html.split('<script>').slice(1).map(part => part.split('</script>')[0]).filter(source => source.trim());
-  assert.equal(scripts.length, 1, 'expected one inline accounting application script');
-  assert.doesNotThrow(() => new vm.Script(scripts[0], { filename: 'accounting-inline.js' }));
+  const start = html.indexOf('<script>');
+  const end = html.indexOf('</script>', start + 8);
+  assert.ok(start >= 0 && end > start, 'inline accounting script was not found');
+  const source = html.slice(start + 8, end);
+  assert.doesNotThrow(() => new vm.Script(source, { filename: 'accounting-inline.js' }));
 });

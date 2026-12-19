@@ -178,13 +178,13 @@ test('failed invoice posting restores the complete pre-invoice ledger and invent
 
 test('failed stock count adjustment restores inventory and ledger snapshot', () => {
   const html = read('operations.html');
-  assert.ok(html.includes("document.getElementById('saveCount').onclick=()=>{const beforeState=JSON.stringify(db);try{"), 'stock count must snapshot data before posting');
+  assert.ok(html.includes("document.getElementById('saveCount').onclick=async()=>{const beforeState=JSON.stringify(db);try{"), 'stock count must snapshot data before posting');
   assert.ok(html.includes("db=JSON.parse(beforeState);try{localStorage.setItem(KEY,beforeState)}catch{}render();renderWarehouseTools();alert(e.message)}};"), 'failed stock count must restore in-memory and persisted data');
 });
 
 test('failed warehouse transfer restores both warehouse balances and ledger snapshot', () => {
   const html = read('operations.html');
-  assert.ok(html.includes("document.getElementById('saveTransfer').onclick=()=>{const beforeState=JSON.stringify(db);try{"), 'warehouse transfer must snapshot data before changing stock');
+  assert.ok(html.includes("document.getElementById('saveTransfer').onclick=async()=>{const beforeState=JSON.stringify(db);try{"), 'warehouse transfer must snapshot data before changing stock');
   assert.ok(html.includes("db=JSON.parse(beforeState);try{localStorage.setItem(KEY,beforeState)}catch{}render();renderWarehouseTools();alert(e.message)}};"), 'failed warehouse transfer must restore in-memory and persisted data');
 });
 
@@ -206,8 +206,8 @@ test('failed POS checkout restores inventory, shift totals, and ledger snapshot'
 
 test('failed voucher and treasury transfer postings restore the shared ledger snapshot', () => {
   const html = read('operations.html');
-  assert.ok(html.includes("document.getElementById('saveVoucher').onclick=()=>{const beforeState=JSON.stringify(db);try{"), 'voucher posting must snapshot data');
-  assert.ok(html.includes("document.getElementById('saveTreasuryTransfer').onclick=()=>{const beforeState=JSON.stringify(db);try{"), 'treasury transfer must snapshot data');
+  assert.ok(html.includes("document.getElementById('saveVoucher').onclick=async()=>{const beforeState=JSON.stringify(db);try{"), 'voucher posting must snapshot data');
+  assert.ok(html.includes("document.getElementById('saveTreasuryTransfer').onclick=async()=>{const beforeState=JSON.stringify(db);try{"), 'treasury transfer must snapshot data');
 });
 test('POS card-sale returns reverse into the original bank account', () => {
   const pos = read('pos.html');

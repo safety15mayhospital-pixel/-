@@ -1059,11 +1059,12 @@ test('all main app pages load the module cloud adapter before the legacy sync pa
 });
 
 
-function createModuleCloudHarness(fetchImpl, token = 'test-session-token') {
- const local = new Map([['hesabatak_cloud_api_v1', 'https://cloud.example']]);
+function createModuleCloudHarness(fetchImpl, token = 'test-session-token', apiUrl = 'https://cloud.example') {
+ const local = new Map([['hesabatak_cloud_api_v1', apiUrl]]);
  const session = new Map(token ? [['hesabatak_cloud_token_v1', token]] : []);
  const context = {
   TextEncoder,
+  URL,
   fetch: fetchImpl,
   localStorage: { getItem: key => local.has(key) ? local.get(key) : null },
   sessionStorage: { getItem: key => session.has(key) ? session.get(key) : null }
@@ -1144,4 +1145,26 @@ test('module cloud adapter preserves revision conflicts for the caller', async (
  await assert.rejects(client.write('sales',2,{documents:[]}), error =>
   error.status===409 && error.conflict===true && /تعديلات أحدث/.test(error.message)
  );
+});
+
+
+test('module cloud adapter refuses insecure non-local endpoints before exposing the session token', async () => {
+ let calls=0;
+ const fetchImpl=async()=>{calls++;return {ok:true,json:async()=>({module:'sales',revision:0,payload:{}})}};
+ const insecure=createModuleCloudHarness(fetchImpl,'sensitive-session-token','http://public.example');
+ await assert.rejects(insecure.read('sales'),/HTTPS/);
+ const credentialUrl=createModuleCloudHarness(fetchImpl,'sensitive-session-token','https://user:pass@cloud.example');
+ await assert.rejects(credentialUrl.read('sales'),/رابط خدمة السحابة/);
+ assert.equal(calls,0,'insecure or credential-bearing URLs must be rejected before fetch');
+});
+
+test('module cloud adapter permits HTTP only for local development endpoints', async () => {
+ let captured;
+ const local=createModuleCloudHarness(async (url,options)=>{
+  captured={url,options};
+  return {ok:true,json:async()=>({module:'sales',revision:0,payload:{}})};
+ },'local-token','http://localhost:8787/');
+ await local.read('sales');
+ assert.equal(captured.url,'http://localhost:8787/api/modules/sales/data');
+ assert.equal(captured.options.headers.Authorization,'Bearer local-token');
 });

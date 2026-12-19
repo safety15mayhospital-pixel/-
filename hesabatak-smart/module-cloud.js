@@ -6,7 +6,14 @@ const MODULES=Object.freeze(['accounting','parties','sales','purchases','invento
 const encoder=new TextEncoder();
 function assertModule(module){if(typeof module!=='string'||!MODULES.includes(module))throw new TypeError('وحدة غير معتمدة.');return module}
 function assertPayload(payload){if(!payload||typeof payload!=='object'||Array.isArray(payload))throw new TypeError('بيانات الوحدة يجب أن تكون كائنًا.');return payload}
-function apiBase(){const configured=localStorage.getItem(API_KEY)||DEFAULT_API;return configured.replace(/\/$/,'')}
+function apiBase(){
+ const configured=String(localStorage.getItem(API_KEY)||DEFAULT_API).trim();
+ let parsed;try{parsed=new URL(configured)}catch{throw new TypeError('رابط خدمة السحابة غير صالح.')}
+ const localHost=['localhost','127.0.0.1','[::1]'].includes(parsed.hostname);
+ if(parsed.protocol!=='https:'&&!(parsed.protocol==='http:'&&localHost))throw new Error('اتصال السحابة يتطلب HTTPS؛ يسمح بـ HTTP على localhost للتطوير فقط.');
+ if(parsed.username||parsed.password||parsed.search||parsed.hash)throw new Error('رابط خدمة السحابة لا يجب أن يحتوي بيانات دخول أو معاملات URL.');
+ return parsed.origin+parsed.pathname.replace(/\/+$/,'');
+}
 function sessionToken(){const value=sessionStorage.getItem(TOKEN_KEY);if(!value)throw new Error('سجّل الدخول إلى حساب الشركة أولًا.');return value}
 async function request(path,method='GET',body){
  const headers={Authorization:'Bearer '+sessionToken()};

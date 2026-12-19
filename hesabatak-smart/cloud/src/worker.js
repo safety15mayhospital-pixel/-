@@ -35,7 +35,7 @@ async function route(req,env){
  if(req.method==="POST"&&path==="/api/login"){
   const body=await req.json().catch(()=>null);if(!body)return reply({error:"Invalid JSON."},400);
   const email=String(body.email||"").trim().toLowerCase(),password=String(body.password||"");
-  const row=await env.DB.prepare("SELECT u.id,u.tenant_id,u.password_salt,u.password_hash,u.role,t.name AS company_name FROM users u JOIN tenants t ON t.id=u.tenant_id WHERE u.email=?").bind(email).first();
+  const row=await env.DB.prepare("SELECT u.id,u.tenant_id,u.password_salt,u.password_hash,u.role,t.name AS company_name FROM users u JOIN tenants t ON t.id=u.tenant_id WHERE u.email=? AND u.is_active=1").bind(email).first();
   if(!row)return reply({error:"بيانات الدخول غير صحيحة."},401);
   const digest=await passwordHash(password,unb64u(row.password_salt));if(digest!==row.password_hash)return reply({error:"بيانات الدخول غير صحيحة."},401);
   const token=await sign({sub:row.id,tenant:row.tenant_id,role:row.role,exp:Math.floor(Date.now()/1000)+28800},env.SESSION_SECRET);
@@ -52,10 +52,10 @@ async function route(req,env){
   const role=body.role===undefined?null:String(body.role),active=body.isActive===undefined?null:body.isActive;
   const allowedRoles=["admin","accountant","inventory","sales","cashier","viewer"];
   if((role!==null&&!allowedRoles.includes(role))||(active!==null&&typeof active!=="boolean")||(role===null&&active===null))return reply({error:"بيانات تعديل الموظف غير صالحة."},400);
-  const current=await env.DB.prepare("SELECT id,role FROM users WHERE id=? AND tenant_id=?").bind(employeeMatch[1],session.tenant).first();
+  const current=await env.DB.prepare("SELECT id,role,is_active FROM users WHERE id=? AND tenant_id=?").bind(employeeMatch[1],session.tenant).first();
   if(!current)return reply({error:"الموظف غير موجود داخل شركتك."},404);
   if(current.role==="owner")return reply({error:"لا يمكن تغيير حساب مالك الشركة من إدارة الموظفين."},403);
-  const nextRole=role??current.role,nextActive=active===null?1:Number(active);
+  const nextRole=role??current.role,nextActive=active===null?Number(current.is_active):Number(active);
   const result=await env.DB.prepare("UPDATE users SET role=?,is_active=? WHERE id=? AND tenant_id=? AND role!='owner'").bind(nextRole,nextActive,employeeMatch[1],session.tenant).run();
   if(!result.meta.changes)return reply({error:"لم يتم تعديل الموظف."},409);
   return reply({ok:true,user:{id:employeeMatch[1],role:nextRole,is_active:!!nextActive}});

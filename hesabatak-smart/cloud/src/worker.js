@@ -1,10 +1,6 @@
-const cors = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET,POST,PUT,OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type,Authorization",
-  "Access-Control-Max-Age": "86400"
-};
-const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{...cors,"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}});
+const allowedOrigin=origin=>!origin||origin==="https://safety15mayhospital-pixel.github.io"||/^https?:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(origin);
+const corsHeaders=req=>({"Access-Control-Allow-Origin":req.headers.get("Origin")||"https://safety15mayhospital-pixel.github.io","Vary":"Origin","Access-Control-Allow-Methods":"GET,POST,PUT,OPTIONS","Access-Control-Allow-Headers":"Content-Type,Authorization","Access-Control-Max-Age":"86400"});
+const json=(data,status=200,req)=>new Response(JSON.stringify(data),{status,headers:{...corsHeaders(req||new Request("https://localhost")),"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}});
 const b64u=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_");
 const unb64u=s=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")+"=".repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));
 const enc=new TextEncoder();
@@ -15,70 +11,70 @@ async function auth(req,env){const t=(req.headers.get("Authorization")||"").repl
 function validEmail(s){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)}
 export function validPayload(payload){if(!payload||typeof payload!=="object"||Array.isArray(payload))return false;const keys=Object.keys(payload);if(keys.length!==2||!keys.includes("simple")||!keys.includes("ledger"))return false;return ["simple","ledger"].every(k=>payload[k]===null||(typeof payload[k]==="object"&&!Array.isArray(payload[k])))}
 async function route(req,env){
- const url=new URL(req.url),path=url.pathname;
- if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
- if(!env.DB||!env.SESSION_SECRET)return json({error:"Cloudflare D1 or SESSION_SECRET is not configured."},503);
- if(req.method==="GET"&&path==="/api/health")return json({ok:true,service:"hesabatak-smart-db",version:1});
+ const origin=req.headers.get("Origin");if(origin&&!allowedOrigin(origin))return new Response("Origin not allowed",{status:403});\n const reply=(data,status=200)=>reply(data,status,req);\n const url=new URL(req.url),path=url.pathname;
+ if(req.method==="OPTIONS")return new Response(null,{status:204,headers:corsHeaders(req)});
+ if(!env.DB||!env.SESSION_SECRET)return reply({error:"Cloudflare D1 or SESSION_SECRET is not configured."},503);
+ if(req.method==="GET"&&path==="/api/health")return reply({ok:true,service:"hesabatak-smart-db",version:1});
  if(req.method==="POST"&&path==="/api/register"){
-  const body=await req.json().catch(()=>null);if(!body)return json({error:"Invalid JSON."},400);
+  const body=await req.reply().catch(()=>null);if(!body)return reply({error:"Invalid JSON."},400);
   const name=String(body.companyName||"").trim(),email=String(body.email||"").trim().toLowerCase(),password=String(body.password||"");
-  if(name.length<2||name.length>120||!validEmail(email)||password.length<10||password.length>200)return json({error:"أدخل اسم شركة وبريدًا صحيحًا وكلمة مرور من 10 أحرف على الأقل."},400);
-  const existing=await env.DB.prepare("SELECT id FROM users WHERE email=?").bind(email).first();if(existing)return json({error:"هذا البريد مسجل بالفعل. استخدم تسجيل الدخول."},409);
+  if(name.length<2||name.length>120||!validEmail(email)||password.length<10||password.length>200)return reply({error:"أدخل اسم شركة وبريدًا صحيحًا وكلمة مرور من 10 أحرف على الأقل."},400);
+  const existing=await env.DB.prepare("SELECT id FROM users WHERE email=?").bind(email).first();if(existing)return reply({error:"هذا البريد مسجل بالفعل. استخدم تسجيل الدخول."},409);
   const tenantId=crypto.randomUUID(),userId=crypto.randomUUID(),salt=crypto.getRandomValues(new Uint8Array(16)),hash=await passwordHash(password,salt);
   try{await env.DB.batch([
    env.DB.prepare("INSERT INTO tenants(id,name,created_at) VALUES(?,?,?)").bind(tenantId,name,new Date().toISOString()),
    env.DB.prepare("INSERT INTO users(id,tenant_id,email,password_salt,password_hash,role,created_at) VALUES(?,?,?,?,?,?,?)").bind(userId,tenantId,email,b64u(salt),hash,"owner",new Date().toISOString()),
    env.DB.prepare("INSERT INTO app_data(tenant_id,revision,payload,updated_at) VALUES(?,?,?,?)").bind(tenantId,0,JSON.stringify({simple:null,ledger:null}),new Date().toISOString())
-  ])}catch(e){return json({error:"تعذر إنشاء الشركة. قد يكون البريد مستخدمًا بالفعل."},409)}
+  ])}catch(e){return reply({error:"تعذر إنشاء الشركة. قد يكون البريد مستخدمًا بالفعل."},409)}
   const token=await sign({sub:userId,tenant:tenantId,role:"owner",exp:Math.floor(Date.now()/1000)+28800},env.SESSION_SECRET);
-  return json({token,company:{id:tenantId,name,email},expiresIn:28800},201);
+  return reply({token,company:{id:tenantId,name,email},expiresIn:28800},201);
  }
  if(req.method==="POST"&&path==="/api/login"){
-  const body=await req.json().catch(()=>null);if(!body)return json({error:"Invalid JSON."},400);
+  const body=await req.reply().catch(()=>null);if(!body)return reply({error:"Invalid JSON."},400);
   const email=String(body.email||"").trim().toLowerCase(),password=String(body.password||"");
   const row=await env.DB.prepare("SELECT u.id,u.tenant_id,u.password_salt,u.password_hash,u.role,t.name AS company_name FROM users u JOIN tenants t ON t.id=u.tenant_id WHERE u.email=?").bind(email).first();
-  if(!row)return json({error:"بيانات الدخول غير صحيحة."},401);
-  const digest=await passwordHash(password,unb64u(row.password_salt));if(digest!==row.password_hash)return json({error:"بيانات الدخول غير صحيحة."},401);
+  if(!row)return reply({error:"بيانات الدخول غير صحيحة."},401);
+  const digest=await passwordHash(password,unb64u(row.password_salt));if(digest!==row.password_hash)return reply({error:"بيانات الدخول غير صحيحة."},401);
   const token=await sign({sub:row.id,tenant:row.tenant_id,role:row.role,exp:Math.floor(Date.now()/1000)+28800},env.SESSION_SECRET);
-  return json({token,company:{id:row.tenant_id,name:row.company_name,email},expiresIn:28800});
+  return reply({token,company:{id:row.tenant_id,name:row.company_name,email},expiresIn:28800});
  }
- const session=await auth(req,env);if(!session)return json({error:"انتهت الجلسة أو يلزم تسجيل الدخول."},401);
+ const session=await auth(req,env);if(!session)return reply({error:"انتهت الجلسة أو يلزم تسجيل الدخول."},401);
  if(req.method==="GET"&&path==="/api/data"){
   const row=await env.DB.prepare("SELECT revision,payload,updated_at FROM app_data WHERE tenant_id=?").bind(session.tenant).first();
-  if(!row)return json({error:"لا توجد مساحة بيانات لهذه الشركة."},404);
-  let payload;try{payload=JSON.parse(row.payload)}catch{return json({error:"بيانات السحابة غير قابلة للقراءة."},500)}
-  return json({revision:row.revision,payload,updatedAt:row.updated_at,companyId:session.tenant});
+  if(!row)return reply({error:"لا توجد مساحة بيانات لهذه الشركة."},404);
+  let payload;try{payload=JSON.parse(row.payload)}catch{return reply({error:"بيانات السحابة غير قابلة للقراءة."},500)}
+  return reply({revision:row.revision,payload,updatedAt:row.updated_at,companyId:session.tenant});
  }
  if(req.method==="GET"&&path==="/api/versions"){
   const rows=await env.DB.prepare("SELECT revision,updated_at,archived_at FROM app_data_versions WHERE tenant_id=? ORDER BY revision DESC LIMIT 20").bind(session.tenant).all();
-  return json({versions:rows.results||[]});
+  return reply({versions:rows.results||[]});
  }
  if(req.method==="POST"&&path==="/api/restore"){
-  const body=await req.json().catch(()=>null);
-  if(!body||!Number.isInteger(body.expectedRevision)||!Number.isInteger(body.targetRevision)||body.targetRevision<0||body.targetRevision===body.expectedRevision)return json({error:"حدد إصدارًا سابقًا صالحًا للاستعادة."},400);
+  const body=await req.reply().catch(()=>null);
+  if(!body||!Number.isInteger(body.expectedRevision)||!Number.isInteger(body.targetRevision)||body.targetRevision<0||body.targetRevision===body.expectedRevision)return reply({error:"حدد إصدارًا سابقًا صالحًا للاستعادة."},400);
   const now=new Date().toISOString();
   const results=await env.DB.batch([
    env.DB.prepare("INSERT OR REPLACE INTO app_data_versions(tenant_id,revision,payload,updated_at,archived_at) SELECT tenant_id,revision,payload,updated_at,? FROM app_data WHERE tenant_id=? AND revision=?").bind(now,session.tenant,body.expectedRevision),
    env.DB.prepare("UPDATE app_data SET payload=(SELECT payload FROM app_data_versions WHERE tenant_id=? AND revision=?),revision=revision+1,updated_at=? WHERE tenant_id=? AND revision=? AND EXISTS(SELECT 1 FROM app_data_versions WHERE tenant_id=? AND revision=?)").bind(session.tenant,body.targetRevision,now,session.tenant,body.expectedRevision,session.tenant,body.targetRevision)
   ]);
-  if(!results[1].meta.changes)return json({error:"تعذر الاستعادة: الإصدار المطلوب غير موجود أو تغيرت بيانات الشركة على جهاز آخر. حدّث قائمة النسخ وحاول مجددًا.",conflict:true},409);
+  if(!results[1].meta.changes)return reply({error:"تعذر الاستعادة: الإصدار المطلوب غير موجود أو تغيرت بيانات الشركة على جهاز آخر. حدّث قائمة النسخ وحاول مجددًا.",conflict:true},409);
   await env.DB.prepare("DELETE FROM app_data_versions WHERE tenant_id=? AND revision NOT IN (SELECT revision FROM app_data_versions WHERE tenant_id=? ORDER BY revision DESC LIMIT 20)").bind(session.tenant,session.tenant).run();
   const row=await env.DB.prepare("SELECT revision FROM app_data WHERE tenant_id=?").bind(session.tenant).first();
-  return json({ok:true,revision:row.revision,restoredFrom:body.targetRevision,updatedAt:now});
+  return reply({ok:true,revision:row.revision,restoredFrom:body.targetRevision,updatedAt:now});
  }
  if(req.method==="PUT"&&path==="/api/data"){
-  const body=await req.json().catch(()=>null);if(!body||!Number.isInteger(body.expectedRevision)||!validPayload(body.payload))return json({error:"بيانات المزامنة غير مكتملة أو تحتوي على حقول غير معتمدة."},400);
-  const size=enc.encode(JSON.stringify(body.payload)).length;if(size>4_500_000)return json({error:"حجم البيانات أكبر من الحد المسموح."},413);
+  const body=await req.reply().catch(()=>null);if(!body||!Number.isInteger(body.expectedRevision)||!validPayload(body.payload))return reply({error:"بيانات المزامنة غير مكتملة أو تحتوي على حقول غير معتمدة."},400);
+  const size=enc.encode(JSON.stringify(body.payload)).length;if(size>4_500_000)return reply({error:"حجم البيانات أكبر من الحد المسموح."},413);
   const now=new Date().toISOString(),payload=JSON.stringify(body.payload);
   const results=await env.DB.batch([
    env.DB.prepare("INSERT INTO app_data_versions(tenant_id,revision,payload,updated_at,archived_at) SELECT tenant_id,revision,payload,updated_at,? FROM app_data WHERE tenant_id=? AND revision=?").bind(now,session.tenant,body.expectedRevision),
    env.DB.prepare("UPDATE app_data SET payload=?,revision=revision+1,updated_at=? WHERE tenant_id=? AND revision=?").bind(payload,now,session.tenant,body.expectedRevision),
    env.DB.prepare("DELETE FROM app_data_versions WHERE tenant_id=? AND revision NOT IN (SELECT revision FROM app_data_versions WHERE tenant_id=? ORDER BY revision DESC LIMIT 20)").bind(session.tenant,session.tenant)
   ]);
-  if(!results[1].meta.changes)return json({error:"حدث تحديث من جهاز آخر. أعد تحميل بيانات السحابة قبل الحفظ.",conflict:true},409);
+  if(!results[1].meta.changes)return reply({error:"حدث تحديث من جهاز آخر. أعد تحميل بيانات السحابة قبل الحفظ.",conflict:true},409);
   const row=await env.DB.prepare("SELECT revision FROM app_data WHERE tenant_id=?").bind(session.tenant).first();
-  return json({ok:true,revision:row.revision,updatedAt:now});
+  return reply({ok:true,revision:row.revision,updatedAt:now});
  }
- return json({error:"Not found."},404);
+ return reply({error:"Not found."},404);
 }
-export default {fetch(req,env){return route(req,env).catch(()=>json({error:"حدث خطأ داخلي في خدمة المزامنة."},500))}};
+export default {fetch(req,env){return route(req,env).catch(()=>json({error:"حدث خطأ داخلي في خدمة المزامنة."},500,req))}};

@@ -715,7 +715,7 @@ function moduleCloudDb(options={}) {
  const db={statements,prepare(sql){
   const statement={sql,args:[],bind(...args){this.args=args;return this;},
    async first(){
-    if(sql.includes("SELECT tenant_id,role,is_active FROM users WHERE id=?"))return {tenant_id:tenantId,role,is_active:isActive};
+    if(sql.includes("SELECT tenant_id,role,is_active FROM users WHERE id=?"))return {tenant_id:tenantId,role,is_active:1};
     if(sql.includes("SELECT id,role FROM users WHERE id=? AND tenant_id=?"))return this.args[0]===employeeId&&this.args[1]===employeeTenant?{id:employeeId,role:employeeRole}:null;
     if(sql.includes("SELECT can_read,can_write FROM tenant_module_permissions"))return permissions.find(row=>row.tenant_id===this.args[0]&&row.user_id===this.args[1]&&row.module_key===this.args[2])||null;
     if(sql.includes("SELECT revision,payload,updated_at FROM tenant_module_data"))return moduleRows[this.args[1]]||null;
@@ -816,7 +816,7 @@ function transactionCloudDb(options={}) {
  const db={statements,moduleRows,get batchCalls(){return batchCalls;},
   prepare(sql){const statement={sql,args:[],bind(...args){this.args=args;return this;},
    async first(){
-    if(sql.includes("SELECT tenant_id,role,is_active FROM users WHERE id=?"))return {tenant_id:tenantId,role,is_active:1};
+    if(sql.includes("SELECT tenant_id,role,is_active FROM users WHERE id=?"))return {tenant_id:tenantId,role,is_active:isActive};
     if(sql.includes("SELECT can_read,can_write FROM tenant_module_permissions"))return permissions.find(row=>row.tenant_id===this.args[0]&&row.user_id===this.args[1]&&row.module_key===this.args[2])||null;
     return null;
    }};statements.push(statement);return statement;},

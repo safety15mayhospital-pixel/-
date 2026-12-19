@@ -787,7 +787,7 @@ test('module writes enforce optimistic revisions, payload shape, module allowlis
  const stale=await worker.fetch(new Request("https://cloud.example/api/modules/sales/data",{method:"PUT",headers,body:JSON.stringify({expectedRevision:0,payload:{invoices:[2]}})}),{DB:db,SESSION_SECRET:"test-secret"});
  assert.equal(stale.status,409);
  const malformed=await worker.fetch(new Request("https://cloud.example/api/modules/sales/data",{method:"PUT",headers,body:JSON.stringify({expectedRevision:1,payload:[]})}),{DB:db,SESSION_SECRET:"test-secret"});
- assert.equal(malformed.status,401);
+ assert.equal(malformed.status,400);
  const unknown=await worker.fetch(new Request("https://cloud.example/api/modules/payroll/data",{headers}),{DB:db,SESSION_SECRET:"test-secret"});
  assert.equal(unknown.status,404);
  const oversized=await worker.fetch(new Request("https://cloud.example/api/modules/sales/data",{method:"PUT",headers,body:JSON.stringify({expectedRevision:1,payload:{blob:"x".repeat(1_500_001)}})}),{DB:db,SESSION_SECRET:"test-secret"});

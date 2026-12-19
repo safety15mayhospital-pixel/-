@@ -4,7 +4,7 @@ const panel=document.createElement('section');panel.className='panel';panel.id='
 panel.innerHTML='<h3>صلاحيات الوحدات السحابية</h3><p class="muted">الصلاحيات تُفحص على الخادم. كل موظف يبدأ بلا صلاحية، والتعديل يتطلب القراءة أيضًا.</p><div class="grid"><div class="field"><label for="modulePermissionEmployee">الموظف</label><select id="modulePermissionEmployee"><option value="">حمّل قائمة الموظفين أولًا</option></select></div></div><div class="row" style="margin:10px 0"><button type="button" id="modulePermissionRefresh">تحديث الموظفين</button><button type="button" class="primary" id="modulePermissionSave">حفظ الصلاحيات</button><span class="muted" id="modulePermissionStatus" role="status">سجّل دخول مالك الشركة ثم حدّث القائمة.</span></div><div style="overflow:auto"><table><thead><tr><th>الوحدة</th><th>قراءة</th><th>تعديل</th></tr></thead><tbody id="modulePermissionRows"></tbody></table></div>';
 host.insertAdjacentElement('afterend',panel);
 const $=id=>document.getElementById(id),modules=[['accounting','المحاسبة'],['parties','العملاء والموردون'],['sales','المبيعات'],['purchases','المشتريات'],['inventory','المخازن'],['treasury','الخزينة والبنوك'],['production','التصنيع والإنتاج'],['pos','نقاط البيع'],['reports','التقارير']];
-const status=value=>{$('modulePermissionStatus').textContent=value},accessToken=()=>sessionStorage.getItem('hesabat_cloud_token_v1')||'';
+const status=value=>{$('modulePermissionStatus').textContent=value},accessToken=()=>sessionStorage.getItem('hesabatak_cloud_token_v1')||'';
 function api(){const input=$('cloudStaffApi');return (input?.value||'').trim().replace(/\/$/,'')}
 async function request(path,method='GET',body){
  const token=accessToken();if(!token)throw Error('سجّل دخول مالك الشركة أولًا.');

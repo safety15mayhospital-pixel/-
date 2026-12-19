@@ -9,6 +9,14 @@ import { splitLegacyLedger, mergeLegacyLedger, splitLegacyCompanyPayload, mergeL
 const root = dirname(fileURLToPath(import.meta.url));
 const read = (name) => readFileSync(resolve(root, name), 'utf8');
 
+test('cloud module permissions UI uses the same session token key as team admin', () => {
+  const team = read('team.html');
+  const permissions = read('cloud-permissions.js');
+  assert.ok(team.includes("TOKEN_KEY='hesabatak_cloud_token_v1'"));
+  assert.ok(permissions.includes("sessionStorage.getItem('hesabatak_cloud_token_v1')"));
+  assert.ok(!permissions.includes("hesabat_cloud_token_v1"), 'permission UI must not use a different session key');
+});
+
 test('module directory links resolve to existing pages and section IDs', () => {
   const html = read('modules.html');
   const links = [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);

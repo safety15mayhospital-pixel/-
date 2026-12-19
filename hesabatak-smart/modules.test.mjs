@@ -300,7 +300,6 @@ test('cloud panel exposes backup history and restores only after explicit confir
 async function testCloudToken(sub, tenant) {
   const enc = new TextEncoder();
   const encode = (value) => btoa(String.fromCharCode(...(value instanceof Uint8Array ? value : enc.encode(value)))).replaceAll('=', '').replaceAll('+', '-').replaceAll('/', '_');
-    .replace(/=/g, '').replace(/\\+/g, '-').replace(/\\//g, '_');
   const header = encode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
   const payload = encode(JSON.stringify({ sub, tenant, exp: Math.floor(Date.now() / 1000) + 300 }));
   const data = header + '.' + payload;

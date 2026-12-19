@@ -291,7 +291,7 @@ test('cloud panel exposes backup history and restores only after explicit confir
   const cloud = read('cloud-sync.js');
   assert.ok(cloud.includes("request('/api/versions')"), 'cloud panel must load saved company versions');
   assert.ok(cloud.includes("request('/api/restore','POST',{expectedRevision:revision,targetRevision})"), 'cloud panel must submit the selected version with the current revision');
-  assert.ok(cloud.includes('سيتم استعادة الإصدار '+ " +targetRevision+ " + ' على مستوى الشركة'), 'restore must require an explicit confirmation');
+  assert.ok(cloud.includes("سيتم استعادة الإصدار '+targetRevision+' على مستوى الشركة"), 'restore must require an explicit confirmation');
   assert.ok(cloud.includes('const latest=await request(\'/api/data\');await pull(latest)'), 'restored company data must be downloaded with a local safety backup');
   assert.doesNotThrow(() => new Function(cloud), 'cloud sync UI must remain valid JavaScript');
 });

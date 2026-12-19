@@ -1168,3 +1168,69 @@ test('module cloud adapter permits HTTP only for local development endpoints', a
  assert.equal(captured.url,'http://localhost:8787/api/modules/sales/data');
  assert.equal(captured.options.headers.Authorization,'Bearer local-token');
 });
+
+function runModuleCloudMerge(local,remote){
+ const client=createModuleCloudHarness(async()=>{throw new Error('Unexpected network call')});
+ return client.mergeAppendOnlyParties(local,remote);
+}
+test('append-only party merge unions local and cloud records without losing order',()=>{
+ const local=[{name:'عميل أ',kind:'customer',phone:'0100'},{name:'مورد ب',kind:'supplier',phone:'0200'}];
+ const remote=[{name:'مورد ب',kind:'supplier',phone:'0200'},{name:'عميل ج',kind:'customer',phone:'0300'}];
+ const result=runModuleCloudMerge(local,remote);
+ assert.deepEqual(result.parties,[local[0],local[1],remote[1]]);
+ assert.equal(result.cloudAdded,1);
+ assert.equal(result.localAdded,1);
+});
+test('append-only party merge deduplicates identical rows and refuses conflicting edits',()=>{
+ const item={name:'عميل',kind:'customer',phone:'0100'};
+ const result=runModuleCloudMerge([item],[{...item}]);
+ assert.deepEqual(result.parties,[item]);
+ assert.equal(result.cloudAdded,0);
+ assert.equal(result.localAdded,0);
+ assert.throws(()=>runModuleCloudMerge([item],[{...item,phone:'9999'}]),/تعارض/);
+});
+test('append-only party merge validates rows and preserves additional fields',()=>{
+ const local={name:'عميل',kind:'both',phone:'0100',futureField:{x:1}};
+ assert.deepEqual(runModuleCloudMerge([local],[]).parties,[local]);
+ assert.throws(()=>runModuleCloudMerge([{kind:'customer'}],[]),/بلا اسم/);
+ assert.throws(()=>runModuleCloudMerge({},[]),/قوائم/);
+});
+test('manual parties sync uploads only missing local rows with the remote revision',async()=>{
+ const calls=[];
+ const client=createModuleCloudHarness(async(url,options)=>{
+  calls.push({url,options});
+  if(options.method==='GET')return {ok:true,json:async()=>({module:'parties',revision:5,payload:{parties:[{name:'Cloud',kind:'customer',phone:'1'}]}})};
+  return {ok:true,json:async()=>({ok:true,module:'parties',revision:6})};
+ });
+ const result=await client.syncParties([{name:'Local',kind:'supplier',phone:'2'}]);
+ assert.equal(calls.length,2);
+ assert.equal(calls[0].options.method,'GET');
+ assert.equal(calls[1].options.method,'PUT');
+ assert.deepEqual(JSON.parse(calls[1].options.body),{expectedRevision:5,payload:{parties:[
+  {name:'Local',kind:'supplier',phone:'2'},
+  {name:'Cloud',kind:'customer',phone:'1'}
+ ]}});
+ assert.equal(result.revision,6);
+ assert.equal(result.uploaded,1);
+ assert.equal(result.downloaded,1);
+});
+test('manual parties sync stops at a conflicting name without sending a write',async()=>{
+ let calls=0;
+ const client=createModuleCloudHarness(async()=>{
+  calls++;
+  return {ok:true,json:async()=>({module:'parties',revision:2,payload:{parties:[{name:'Client',kind:'customer',phone:'111'}]}})};
+ });
+ await assert.rejects(client.syncParties([{name:' client ',kind:'customer',phone:'222'}]),/تعارض/);
+ assert.equal(calls,1,'the conflicting party must not be uploaded');
+});
+test('parties page exposes the explicit safe sync action',()=>{
+ const html=read('operations.html');
+ assert.ok(html.includes('id="syncPartiesCloud"'));
+ assert.ok(html.includes('HesabatakModuleCloud.syncParties(db.parties)'));
+});
+test('Pages upload and deployment use one unique artifact name for each workflow attempt',()=>{
+ const workflow=read('../.github/workflows/deploy-hesabatak-pages.yml');
+ const uniqueName='github-pages-${{ github.run_id }}-${{ github.run_attempt }}';
+ assert.ok(workflow.includes('name: '+uniqueName));
+ assert.ok(workflow.includes('artifact_name: '+uniqueName));
+});

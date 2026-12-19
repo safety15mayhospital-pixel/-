@@ -32,5 +32,39 @@ async function transaction(updates){
  const normalized=updates.map(item=>{const module=assertModule(item?.module);if(seen.has(module))throw new TypeError('لا تكرر الوحدة داخل المعاملة.');seen.add(module);if(!Number.isSafeInteger(item.expectedRevision)||item.expectedRevision<0)throw new TypeError('رقم إصدار إحدى الوحدات غير صالح.');const payload=assertPayload(item.payload);if(encoder.encode(JSON.stringify(payload)).length>1500000)throw new RangeError('حجم بيانات إحدى الوحدات أكبر من الحد المسموح.');return {module,expectedRevision:item.expectedRevision,payload}});
  if(encoder.encode(JSON.stringify({updates:normalized})).length>4500000)throw new RangeError('حجم المعاملة أكبر من الحد المسموح.');return request('/api/modules/transaction','POST',{updates:normalized})
 }
-globalThis.HesabatakModuleCloud=Object.freeze({modules:MODULES,read,write,transaction});
+function canonical(value){
+ if(Array.isArray(value))return value.map(canonical);
+ if(value&&typeof value==='object'){
+  const result={};for(const key of Object.keys(value).sort())result[key]=canonical(value[key]);return result;
+ }
+ return value;
+}
+function partyKey(party){
+ if(!party||typeof party!=='object'||Array.isArray(party)||typeof party.name!=='string'||!party.name.trim())throw new TypeError('يوجد سجل عميل أو مورد بلا اسم صالح.');
+ return party.name.normalize('NFKC').trim().toLowerCase();
+}
+function mergeAppendOnlyParties(localParties,remoteParties){
+ if(!Array.isArray(localParties)||!Array.isArray(remoteParties))throw new TypeError('بيانات العملاء والموردين يجب أن تكون قوائم.');
+ const localByKey=new Map(),remoteByKey=new Map();
+ const add=(map,party)=>{const key=partyKey(party),serialized=JSON.stringify(canonical(party)),old=map.get(key);if(old&&old.serialized!==serialized)throw new Error('يوجد تعارض في سجل الطرف «'+party.name+'». لم يتم تغيير أي نسخة.');if(!old)map.set(key,{party:JSON.parse(JSON.stringify(party)),serialized})};
+ for(const party of localParties)add(localByKey,party);
+ for(const party of remoteParties)add(remoteByKey,party);
+ const merged=[],seen=new Set();
+ for(const [key,item] of localByKey){merged.push(item.party);seen.add(key)}
+ for(const [key,item] of remoteByKey)if(!seen.has(key)){merged.push(item.party);seen.add(key)}
+ const localAdded=[...remoteByKey.keys()].filter(key=>!localByKey.has(key)).length;
+ const cloudAdded=[...localByKey.keys()].filter(key=>!remoteByKey.has(key)).length;
+ return {parties:merged,localAdded,cloudAdded};
+}
+async function syncParties(localParties){
+ const remote=await read('parties'),remoteParties=remote.payload.parties===undefined?[]:remote.payload.parties;
+ const merged=mergeAppendOnlyParties(localParties,remoteParties);
+ let revision=remote.revision,uploaded=0;
+ if(merged.cloudAdded>0){
+  const result=await write('parties',remote.revision,{...remote.payload,parties:merged.parties});
+  revision=result.revision;uploaded=merged.cloudAdded;
+ }
+ return {parties:merged.parties,revision,uploaded,downloaded:merged.localAdded};
+}
+globalThis.HesabatakModuleCloud=Object.freeze({modules:MODULES,read,write,transaction,mergeAppendOnlyParties,syncParties});
 })();

@@ -172,7 +172,7 @@ test('cloud auto-sync polling starts after login and stops on logout or expired 
 
 test('failed invoice posting restores the complete pre-invoice ledger and inventory snapshot', () => {
   const html = read('operations.html');
-  assert.ok(html.includes("document.getElementById('saveDoc').onclick=()=>{const before=JSON.stringify(db);try{"), 'invoice save must snapshot existing data before posting');
+  assert.ok(html.includes("document.getElementById('saveDoc').onclick=async()=>{const before=JSON.stringify(db);try{"), 'invoice save must snapshot existing data before posting');
   assert.ok(html.includes("db=JSON.parse(before);try{localStorage.setItem(KEY,before)}catch{}render();alert(e.message)}};"), 'failed invoice save must restore in-memory and persisted data');
 });
 

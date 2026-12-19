@@ -100,14 +100,14 @@ db.documents.push(doc);
 const committed=JSON.parse(JSON.stringify(db));
 save();render();document.getElementById('extraItems').innerHTML='';document.getElementById('ref').value='';document.getElementById('discountPercent').value='0';
 let cloudMessage='';
-if(sessionStorage.getItem('hesabatak_cloud_token_v1')){
- try{
+try{
+ if(sessionStorage.getItem('hesabatak_cloud_token_v1')){
   const result=await window.HesabatakLedgerCloud.syncMutation(JSON.parse(before),committed);
   if(result.synced)cloudMessage=' وتمت مزامنتها سحابيًا في معاملة واحدة عبر '+result.modules.length+' وحدات.';
   else if(result.reason==='conflict')cloudMessage=' تم حفظها محليًا فقط؛ يوجد اختلاف في الوحدة '+result.module+' على السحابة، ولم يتم استبدال بياناتها.';
   else if(result.reason==='not-initialized')cloudMessage=' تم حفظها محليًا فقط؛ الوحدة '+result.module+' لم تُهيأ سحابيًا بعد.';
- }catch(syncError){cloudMessage=' تم حفظها محليًا، لكن تعذرت المزامنة السحابية: '+(syncError.message||'خطأ غير معروف')+'.'}
-}
+ }
+}catch(syncError){cloudMessage=' تم حفظها محليًا، لكن تعذرت المزامنة السحابية: '+(syncError.message||'خطأ غير معروف')+'.'}
 alert('تم حفظ الفاتورة متعددة الأصناف وإنشاء القيد '+entry.id+cloudMessage)
 }catch(e){db=JSON.parse(before);try{localStorage.setItem(KEY,before)}catch{}render();alert(e.message)}};
 document.getElementById('voucherDate').value=new Date().toISOString().slice(0,10);

@@ -119,3 +119,11 @@ test('sales and purchase returns validate quantities against the original invoic
     'return quantity validation must match the original invoice line and support legacy returns'
   );
 });
+
+test('purchase returns reverse the original invoice price and post weighted-cost differences separately', () => {
+  const html = read('operations.html');
+  assert.ok(html.includes("amountMinor=Math.round(qty*(item.netUnitPrice??item.unitPrice)*100)"), 'supplier balance reversal must use the original net invoice price');
+  assert.ok(html.includes("const varianceMinor=stockCostMinor-amountMinor"), 'inventory is removed at current weighted-average cost');
+  assert.ok(html.includes("accountCode:'5290'"), 'the difference must be posted to the purchase-return cost variance account');
+  assert.ok(html.includes("['5290','فروق تكلفة مرتجعات المشتريات','expense']"), 'the variance account must be available in the ledger');
+});

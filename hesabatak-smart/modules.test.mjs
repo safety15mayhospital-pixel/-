@@ -295,3 +295,71 @@ test('cloud panel exposes backup history and restores only after explicit confir
   assert.ok(cloud.includes('const latest=await request(\'/api/data\');await pull(latest)'), 'restored company data must be downloaded with a local safety backup');
   assert.doesNotThrow(() => new Function(cloud), 'cloud sync UI must remain valid JavaScript');
 });
+
+
+async function testCloudToken(sub, tenant) {
+  const enc = new TextEncoder();
+  const encode = (value) => btoa(String.fromCharCode(...(value instanceof Uint8Array ? value : enc.encode(value))))
+    .replace(/=/g, '').replace(/\\+/g, '-').replace(/\\//g, '_');
+  const header = encode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+  const payload = encode(JSON.stringify({ sub, tenant, exp: Math.floor(Date.now() / 1000) + 300 }));
+  const data = header + '.' + payload;
+  const key = await crypto.subtle.importKey('raw', enc.encode('test-secret'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const signature = await crypto.subtle.sign('HMAC', key, enc.encode(data));
+  return data + '.' + encode(new Uint8Array(signature));
+}
+
+function fakeCloudDb(tenantId, versions = []) {
+  const statements = [];
+  const db = {
+    statements,
+    prepare(sql) {
+      const statement = {
+        sql,
+        args: [],
+        bind(...args) { this.args = args; return this; },
+        async first() {
+          if (sql.includes('SELECT tenant_id,role FROM users')) return { tenant_id: tenantId, role: 'owner' };
+          if (sql.includes('SELECT revision FROM app_data WHERE tenant_id=?')) return { revision: 9 };
+          return null;
+        },
+        async all() { return { results: versions }; },
+      };
+      statements.push(statement);
+      return statement;
+    },
+    async batch(batchStatements) {
+      this.batchStatements = batchStatements;
+      return [{ meta: { changes: 1 } }, { meta: { changes: 1 } }];
+    },
+  };
+  return db;
+}
+
+test('cloud backup history requires authentication and scopes its query to the authenticated tenant', async () => {
+  const tenantId = 'tenant-safe-test';
+  const db = fakeCloudDb(tenantId, [{ revision: 3, updated_at: '2026-12-19T00:00:00.000Z', archived_at: '2026-12-19T01:00:00.000Z' }]);
+  const env = { DB: db, SESSION_SECRET: 'test-secret' };
+  const unauthorized = await worker.fetch(new Request('https://cloud.example/api/versions'), env);
+  assert.equal(unauthorized.status, 401);
+  const token = await testCloudToken('user-safe-test', tenantId);
+  const response = await worker.fetch(new Request('https://cloud.example/api/versions', { headers: { Authorization: 'Bearer ' + token } }), env);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).versions[0].revision, 3);
+  const query = db.statements.find((statement) => statement.sql.includes('FROM app_data_versions'));
+  assert.deepEqual(query.args, [tenantId], 'version query must bind only the authenticated tenant');
+});
+
+test('cloud restore requires a signed-in tenant and advances data only with the supplied expected revision', async () => {
+  const tenantId = 'tenant-restore-test';
+  const db = fakeCloudDb(tenantId);
+  const env = { DB: db, SESSION_SECRET: 'test-secret' };
+  const token = await testCloudToken('user-restore-test', tenantId);
+  const response = await worker.fetch(new Request('https://cloud.example/api/restore', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ expectedRevision: 8, targetRevision: 4 }),
+  }), env);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { ok: true, revision: 9, restoredFrom: 4, updatedAt: (await response.clone?.()) || undefined });
+});

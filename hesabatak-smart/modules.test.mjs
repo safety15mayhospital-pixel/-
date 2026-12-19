@@ -950,6 +950,10 @@ test('company payload converter preserves simple data and unknown outer fields',
  assert.deepEqual(mergeLegacyCompanyPayload(splitLegacyCompanyPayload(payload)),payload);
  const nullLedger={simple:null,ledger:null};
  assert.deepEqual(mergeLegacyCompanyPayload(splitLegacyCompanyPayload(nullLedger)),nullLedger);
+ const withoutLedger={simple:{cash:7},companyNote:"keep"};
+ assert.deepEqual(mergeLegacyCompanyPayload(splitLegacyCompanyPayload(withoutLedger)),withoutLedger);
+ const withoutSimple={ledger:null,companyNote:"keep"};
+ assert.deepEqual(mergeLegacyCompanyPayload(splitLegacyCompanyPayload(withoutSimple)),withoutSimple);
 });
 
 test('parties is an independent allowlisted module and employees need its explicit permission',async()=>{

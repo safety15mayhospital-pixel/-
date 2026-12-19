@@ -98,7 +98,7 @@ export function mergeLegacyCompanyPayload(split){
  if(!isObject(split))throw new TypeError("Split company payload must be an object or null.");
  const meta=isObject(split.__legacyCompanyMeta)?split.__legacyCompanyMeta:{},present=new Set(Array.isArray(meta.presentKeys)?meta.presentKeys:[]);
  const result=isObject(meta.extras)?clone(meta.extras):{};
- if(present.has("simple")||owns(split,"simple"))result.simple=clone(split.simple);
- if(present.has("ledger")||owns(split,"modules"))result.ledger=mergeLegacyLedger(split.modules);
+ if(present.has("simple")||split.simple!==undefined)result.simple=clone(split.simple);
+ if(present.has("ledger")||split.modules!==null)result.ledger=mergeLegacyLedger(split.modules);
  return result;
 }

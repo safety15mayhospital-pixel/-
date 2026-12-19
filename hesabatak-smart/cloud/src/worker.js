@@ -1,4 +1,4 @@
-const allowedOrigin=origin=>!origin||origin==="https://safety15mayhospital-pixel.github.io"||/^https?:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(origin);
+const allowedOrigin=origin=>!origin||origin==="https://safety15mayhospital-pixel.github.io"||/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
 const corsHeaders=req=>({"Access-Control-Allow-Origin":req.headers.get("Origin")||"https://safety15mayhospital-pixel.github.io","Vary":"Origin","Access-Control-Allow-Methods":"GET,POST,PUT,OPTIONS","Access-Control-Allow-Headers":"Content-Type,Authorization","Access-Control-Max-Age":"86400"});
 const json=(data,status=200,req)=>new Response(JSON.stringify(data),{status,headers:{...corsHeaders(req||new Request("https://localhost")),"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}});
 const b64u=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_");

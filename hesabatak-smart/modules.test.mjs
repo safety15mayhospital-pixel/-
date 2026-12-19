@@ -559,5 +559,5 @@ test('changing an inactive employee role does not reactivate the account', async
 
 test('cloud login query excludes deactivated employees', () => {
   const source = read('cloud/src/worker.js');
-  assert.match(source, /WHERE u\.email=\? AND u\.is_active=1/);
+  assert.ok(source.includes('WHERE u.email=? AND u.is_active=1'));
 });

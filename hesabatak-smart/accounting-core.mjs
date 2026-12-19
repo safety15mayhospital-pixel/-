@@ -67,7 +67,10 @@ export function trialBalance(ledger, { from, to } = {}) {
       row.creditMinor += line.creditMinor;
     }
   }
-  return rows.filter(r => r.debitMinor || r.creditMinor).map(r => ({ ...r, balanceMinor: NORMAL[r.type] === "debit" ? r.debitMinor - r.creditMinor : r.creditMinor - r.debitMinor }));
+  return rows.map(r => {
+    const balanceMinor = NORMAL[r.type] === "debit" ? r.debitMinor - r.creditMinor : r.creditMinor - r.debitMinor;
+    return { ...r, debitMinor: Math.max(balanceMinor, 0), creditMinor: Math.max(-balanceMinor, 0), balanceMinor };
+  }).filter(r => r.balanceMinor !== 0);
 }
 
 export function financialSummary(ledger, options = {}) {

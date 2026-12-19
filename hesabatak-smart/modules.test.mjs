@@ -330,7 +330,7 @@ async function testCloudToken(sub, tenant) {
   return data + '.' + encode(new Uint8Array(signature));
 }
 
-function fakeCloudDb(tenantId, versions = [], restoreChanges = 1, role = 'owner', isActive = 1, employeeActive = 1) {
+function fakeCloudDb(tenantId, versions = [], restoreChanges = 1, role = 'owner', isActive = 1, employeeActive = 1, employeeRole = 'accountant', employeeTenant = tenantId) {
   const statements = [];
   const db = {
     statements,
@@ -341,7 +341,7 @@ function fakeCloudDb(tenantId, versions = [], restoreChanges = 1, role = 'owner'
         bind(...args) { this.args = args; return this; },
         async first() {
           if (sql.includes('SELECT tenant_id,role,is_active FROM users')) return { tenant_id: tenantId, role, is_active: isActive };
-          if (sql.includes('SELECT id,role,is_active FROM users WHERE id=? AND tenant_id=?')) return { id: '11111111-1111-4111-8111-111111111111', role: 'accountant', is_active: employeeActive };
+          if (sql.includes('SELECT id,role,is_active FROM users WHERE id=? AND tenant_id=?')) return this.args[1] === employeeTenant ? { id: '11111111-1111-4111-8111-111111111111', role: employeeRole, is_active: employeeActive } : null;
           if (sql.includes('SELECT revision FROM app_data WHERE tenant_id=?')) return { revision: 9 };
           return null;
         },
@@ -555,6 +555,48 @@ test('changing an inactive employee role does not reactivate the account', async
   assert.equal(response.status, 200);
   const update = db.statements.find(statement => statement.sql.startsWith('UPDATE users SET role='));
   assert.equal(update.args[1], 0, 'role-only update must preserve inactive status');
+});
+
+test('employee management cannot edit an employee belonging to another tenant', async () => {
+  const tenantId = 'tenant-owner-isolated';
+  const db = fakeCloudDb(tenantId, [], 1, 'owner', 1, 1, 'accountant', 'different-tenant');
+  const token = await testCloudToken('user-owner-isolated', tenantId);
+  const response = await worker.fetch(new Request('https://cloud.example/api/users/11111111-1111-4111-8111-111111111111', {
+    method: 'PATCH',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ role: 'sales' }),
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(response.status, 404);
+  const update = db.statements.find(statement => statement.sql.startsWith('UPDATE users SET role='));
+  assert.equal(update, undefined, 'cross-tenant employee must never reach the update statement');
+});
+
+test('employee management refuses to modify the company owner account', async () => {
+  const tenantId = 'tenant-owner-protected';
+  const db = fakeCloudDb(tenantId, [], 1, 'owner', 1, 1, 'owner');
+  const token = await testCloudToken('user-owner-protected', tenantId);
+  const response = await worker.fetch(new Request('https://cloud.example/api/users/11111111-1111-4111-8111-111111111111', {
+    method: 'PATCH',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ isActive: false }),
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(response.status, 403);
+  const update = db.statements.find(statement => statement.sql.startsWith('UPDATE users SET role='));
+  assert.equal(update, undefined, 'owner account must not reach the update statement');
+});
+
+test('non-owner employees cannot change roles or deactivate other accounts', async () => {
+  const tenantId = 'tenant-staff-no-admin';
+  const db = fakeCloudDb(tenantId, [], 1, 'admin');
+  const token = await testCloudToken('user-staff-no-admin', tenantId);
+  const response = await worker.fetch(new Request('https://cloud.example/api/users/11111111-1111-4111-8111-111111111111', {
+    method: 'PATCH',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ role: 'viewer', isActive: false }),
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(response.status, 403);
+  const update = db.statements.find(statement => statement.sql.startsWith('UPDATE users SET role='));
+  assert.equal(update, undefined);
 });
 
 test('cloud login query excludes deactivated employees', () => {

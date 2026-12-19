@@ -96,3 +96,11 @@ test('accounting and operations share the existing ledger key and refresh across
   assert.ok(operations.includes("window.addEventListener('storage'"), 'operations must refresh when another tab saves');
   assert.ok(accounting.includes('renderGeneralLedger();renderStatement();renderIncome();renderBalanceSheet()'), 'accounting reports must refresh from shared data');
 });
+
+test('POS and production refresh from the shared ledger without changing its key', () => {
+  for (const page of ['pos.html', 'production.html']) {
+    const html = read(page);
+    assert.ok(html.includes("const KEY='hesabatak_double_entry_v1'"), `${page} must use the shared ledger`);
+    assert.ok(html.includes("window.addEventListener('storage'"), `${page} must refresh when another tab saves`);
+  }
+});

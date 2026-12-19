@@ -340,7 +340,8 @@ function fakeCloudDb(tenantId, versions = [], restoreChanges = 1, role = 'owner'
         args: [],
         bind(...args) { this.args = args; return this; },
         async first() {
-          if (sql.includes('SELECT tenant_id,role,is_active FROM users')) return { tenant_id: tenantId, role, is_active: isActive };\n          if (sql.includes('SELECT id,role FROM users WHERE id=? AND tenant_id=?')) return { id: '11111111-1111-4111-8111-111111111111', role: 'accountant' };
+          if (sql.includes('SELECT tenant_id,role,is_active FROM users')) return { tenant_id: tenantId, role, is_active: isActive };
+          if (sql.includes('SELECT id,role FROM users WHERE id=? AND tenant_id=?')) return { id: '11111111-1111-4111-8111-111111111111', role: 'accountant' };
           if (sql.includes('SELECT revision FROM app_data WHERE tenant_id=?')) return { revision: 9 };
           return null;
         },

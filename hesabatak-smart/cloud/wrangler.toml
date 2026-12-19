@@ -1,4 +1,4 @@
-name = "hesabatak-smart-cloud"
+name = "hesabatak-smart-db"
 main = "src/worker.js"
 compatibility_date = "2026-12-19"
 

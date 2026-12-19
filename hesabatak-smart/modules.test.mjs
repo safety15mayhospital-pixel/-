@@ -179,3 +179,9 @@ test('failed production and factory-cost postings restore inventory and ledger s
   ]) assert.ok(html.includes(handler), label + ' must snapshot data before posting');
   assert.ok((html.match(/db=JSON.parse\(beforeState\);try\{save\(\)\}catch\{\}render\(\);alert\(e\.message\)\}\};/g)||[]).length >= 3, 'all production posting failures must restore the saved database snapshot');
 });
+
+test('failed POS checkout restores inventory, shift totals, and ledger snapshot', () => {
+  const html = read('pos.html');
+  assert.ok(html.includes("function checkout(){const beforeState=JSON.stringify(db);try{"), 'POS checkout must snapshot shared data before posting');
+  assert.ok(html.includes("}catch(e){db=JSON.parse(beforeState);try{save()}catch{}fill();msg(e.message)}}\nfunction printReceipt"), 'failed POS checkout must restore persisted and in-memory data');
+});

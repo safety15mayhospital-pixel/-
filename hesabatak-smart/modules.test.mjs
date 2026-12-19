@@ -323,7 +323,9 @@ async function testCloudToken(sub, tenant, claimedRole) {
   const enc = new TextEncoder();
   const encode = (value) => btoa(String.fromCharCode(...(value instanceof Uint8Array ? value : enc.encode(value)))).replaceAll('=', '').replaceAll('+', '-').replaceAll('/', '_');
   const header = encode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
-  const claims = { sub, tenant, exp: Math.floor(Date.now() / 1000) + 300 };\n  if (claimedRole) claims.role = claimedRole;\n  const payload = encode(JSON.stringify(claims));
+  const claims = { sub, tenant, exp: Math.floor(Date.now() / 1000) + 300 };
+  if (claimedRole) claims.role = claimedRole;
+  const payload = encode(JSON.stringify(claims));
   const data = header + '.' + payload;
   const key = await crypto.subtle.importKey('raw', enc.encode('test-secret'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const signature = await crypto.subtle.sign('HMAC', key, enc.encode(data));

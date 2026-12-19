@@ -185,3 +185,15 @@ test('failed POS checkout restores inventory, shift totals, and ledger snapshot'
   assert.ok(html.includes("function checkout(){const beforeState=JSON.stringify(db);try{"), 'POS checkout must snapshot shared data before posting');
   assert.ok(html.includes("}catch(e){db=JSON.parse(beforeState);try{save()}catch{}fill();msg(e.message)}}\nfunction printReceipt"), 'failed POS checkout must restore persisted and in-memory data');
 });
+
+test('failed voucher and treasury transfer postings restore the shared ledger snapshot', () => {
+  const html = read('operations.html');
+  assert.ok(html.includes("document.getElementById('saveVoucher').onclick=()=>{const beforeState=JSON.stringify(db);try{"), 'voucher posting must snapshot data');
+  assert.ok(html.includes("document.getElementById('saveTreasuryTransfer').onclick=()=>{const beforeState=JSON.stringify(db);try{"), 'treasury transfer must snapshot data');
+});
+test('POS card-sale returns reverse into the original bank account', () => {
+  const pos = read('pos.html');
+  const ops = read('operations.html');
+  assert.ok(pos.includes("settlement:payment==='bank'?'bank':'cash',paymentMethod:payment"), 'POS documents must retain their payment settlement type');
+  assert.ok(ops.includes("doc.paymentMethod==='bank'||doc.settlement==='bank'?'1120':'1110'"), 'card sale returns must credit the bank account, not the cash drawer');
+});

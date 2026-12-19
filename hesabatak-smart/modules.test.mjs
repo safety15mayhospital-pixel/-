@@ -396,3 +396,13 @@ test('cloud restore returns a conflict and does not report success when the expe
   assert.equal(data.conflict, true);
   assert.equal(db.batchStatements.length, 2);
 });
+
+
+test('Cloud Worker deployment is manual, applies migrations before publishing, and reads its token only from Actions secrets', () => {
+  const workflow = readFileSync(resolve(root, '../.github/workflows/deploy-hesabatak-worker.yml'), 'utf8');
+  assert.match(workflow, /workflow_dispatch:/, 'Cloudflare deployment must require an explicit manual run');
+  assert.ok(workflow.includes('CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}'), 'Cloudflare token must come from a protected GitHub Actions secret');
+  assert.ok(workflow.indexOf('wrangler d1 migrations apply hesabatak-smart-db --remote') < workflow.indexOf('wrangler deploy'), 'D1 migrations must run before Worker deployment');
+  assert.ok(workflow.includes('CLOUDFLARE_ACCOUNT_ID:'), 'deployment must target the configured Cloudflare account');
+  assert.equal(JSON.parse(read('cloud/package.json')).type, 'module', 'Worker package must declare ES module mode');
+});

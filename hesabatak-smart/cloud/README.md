@@ -21,37 +21,36 @@
 - إنشاء قاعدة D1 وربطها بالـ Worker.
 - إعداد سر SESSION_SECRET كـ Worker Secret، وعدم وضعه في ملفات الواجهة أو GitHub.
 
-## نشر Windows PowerShell
-افتح PowerShell داخل مجلد `hesabatak-smart/cloud`:
+## النشر من GitHub Actions (الطريقة الأسهل لهذا المستودع)
+
+يوجد Workflow يدوي باسم **Deploy Hesabatak Smart Cloud Worker**. ينفّذ تثبيت Wrangler، ثم يطبّق ترحيلات D1 البعيدة، ثم ينشر Worker. لا يعمل تلقائيًا مع كل تعديل على صفحات الموقع.
+
+1. افتح إعدادات المستودع في GitHub: **Settings → Secrets and variables → Actions**.
+2. أضف Repository secret باسم `CLOUDFLARE_API_TOKEN`. استخدم Cloudflare API Token محدودًا على حساب الشركة، بصلاحيات **Workers Scripts: Edit** و**D1: Edit**. لا تضع قيمة التوكن في ملفات المستودع أو المحادثة.
+3. افتح **Actions → Deploy Hesabatak Smart Cloud Worker → Run workflow** وشغّل النشر من فرع التطوير `feat/hesabatak-smart-mvp`.
+4. راجع نتيجة الخطوات: **Apply D1 migrations** ثم **Deploy Worker**. لا تعتبر النشر ناجحًا إلا إذا انتهت الخطوتان بنجاح.
+
+معرّف قاعدة D1 الحالية مضبوط بالفعل في `wrangler.toml`. لا تنشئ قاعدة جديدة ولا تستبدل المعرّف الحالي أثناء هذا النشر.
+
+## النشر اليدوي من Windows PowerShell
+
+افتح PowerShell داخل مجلد `hesabatak-smart/cloud` ثم نفّذ:
 
 ```powershell
 npm install
 npx wrangler login
-npx wrangler d1 create hesabatak-smart-db
-```
-
-انسخ `database_id` الذي يظهر من Cloudflare إلى `database_id` في `wrangler.toml` بدل النص `REPLACE_WITH_D1_DATABASE_ID`.
-
-ثم نفّذ:
-
-```powershell
-npx wrangler secret put SESSION_SECRET
-```
-
-عند الطلب، أدخل قيمة عشوائية طويلة لا تقل عن 32 بايت. لا ترسلها في المحادثة ولا تحفظها في المستودع.
-
-طبّق الجداول وانشر الخدمة:
-
-```powershell
 npx wrangler d1 migrations apply hesabatak-smart-db --remote
+npx wrangler secret put SESSION_SECRET
 npx wrangler deploy
 ```
 
-سيظهر رابط Worker شبيهًا بـ `https://hesabatak-smart-cloud.<your-subdomain>.workers.dev`. افتح البرنامج، ثم افتح «سمارت كلاود»، أدخل الرابط، وأنشئ حساب الشركة.
+عند طلب `SESSION_SECRET` أدخل قيمة عشوائية طويلة لا تقل عن 32 بايت. لا ترسلها في المحادثة ولا تحفظها في المستودع. لا تنفذ `wrangler d1 create`؛ قاعدة البيانات الحالية موجودة ومربوطة في `wrangler.toml`.
+
+بعد النشر، يجب أن يجيب رابط Worker الحالي عن `/api/health` بحالة نجاح. افتح البرنامج، ثم «سمارت كلاود»، واستخدم رابط Worker الحالي. لا تختبر الاستعادة على بيانات الشركة الحقيقية قبل تجربة حساب تجريبي ونسخة احتياطية مستقلة.
 
 ## البيانات الحالية والحماية من فقدانها
 - مفاتيح المتصفح الحالية لا تتغير: `hesabatak_smart_v1` و`hesabatak_double_entry_v1`.
-- أول جهاز يسجل الدخول إلى مساحة سحابية فارغة يرفع بياناته الحالية.
+- إذا كانت مساحة السحابة فارغة والجهاز يحتوي بيانات محلية، يتوقف النظام ويطلب تأكيدًا صريحًا قبل أول رفع. إذا كان الجهاز فارغًا، يمكن بدء العمل وتُحفظ التغييرات اللاحقة.
 - إذا كانت السحابة تحتوي بيانات، والجهاز يحتوي بيانات محلية مختلفة، يتوقف النظام ويطلب اختيارًا صريحًا: تحميل السحابة بعد حفظ نسخة محلية، أو رفع بيانات الجهاز بعد تأكيد الاستبدال.
 - إذا تم تسجيل الدخول إلى شركة مختلفة على نفس المتصفح، لا يتم رفع البيانات المحلية تلقائيًا.
 - كل تحديث سحابي يحتفظ بنسخة سابقة، حتى آخر 20 إصدارًا.

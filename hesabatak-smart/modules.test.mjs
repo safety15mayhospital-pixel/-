@@ -330,7 +330,7 @@ async function testCloudToken(sub, tenant) {
   return data + '.' + encode(new Uint8Array(signature));
 }
 
-function fakeCloudDb(tenantId, versions = [], restoreChanges = 1, role = 'owner') {
+function fakeCloudDb(tenantId, versions = [], restoreChanges = 1, role = 'owner', isActive = 1) {
   const statements = [];
   const db = {
     statements,
@@ -340,7 +340,7 @@ function fakeCloudDb(tenantId, versions = [], restoreChanges = 1, role = 'owner'
         args: [],
         bind(...args) { this.args = args; return this; },
         async first() {
-          if (sql.includes('SELECT tenant_id,role FROM users')) return { tenant_id: tenantId, role };
+          if (sql.includes('SELECT tenant_id,role,is_active FROM users')) return { tenant_id: tenantId, role, is_active: isActive };
           if (sql.includes('SELECT revision FROM app_data WHERE tenant_id=?')) return { revision: 9 };
           return null;
         },
@@ -458,4 +458,68 @@ test('company owner retains permission to restore and synchronize company data',
   }), { DB: db, SESSION_SECRET: 'test-secret' });
   assert.equal(response.status, 200);
   assert.equal(db.batchStatements.length, 3);
+});
+
+test('cloud employee management is owner-only and scopes employee listing to the authenticated tenant', async () => {
+  const tenantId = 'tenant-staff-owner';
+  const db = fakeCloudDb(tenantId);
+  const ownerToken = await testCloudToken('user-staff-owner', tenantId);
+  const headers = { Authorization: 'Bearer ' + ownerToken, 'Content-Type': 'application/json' };
+  const list = await worker.fetch(new Request('https://cloud.example/api/users', { headers }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(list.status, 200);
+  const listQuery = db.statements.find(statement => statement.sql.includes('FROM users WHERE tenant_id=? ORDER BY created_at'));
+  assert.deepEqual(listQuery.args, [tenantId]);
+  const create = await worker.fetch(new Request('https://cloud.example/api/users', {
+    method: 'POST', headers,
+    body: JSON.stringify({ email: 'accountant@example.com', password: 'A-long-safe-password-2026', role: 'accountant' }),
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(create.status, 201);
+  const result = await create.json();
+  assert.equal(result.user.email, 'accountant@example.com');
+  assert.equal(result.user.role, 'accountant');
+  assert.equal(result.user.is_active, true);
+  assert.equal('password' in result.user, false);
+  const insert = db.statements.find(statement => statement.sql.includes('INSERT INTO users'));
+  assert.equal(insert.args[1], tenantId, 'new employee must be assigned to the authenticated tenant');
+  assert.equal(insert.args[5], 'accountant');
+});
+
+test('cloud employee creation rejects weak passwords and unsupported roles', async () => {
+  const tenantId = 'tenant-staff-validation';
+  const db = fakeCloudDb(tenantId);
+  const token = await testCloudToken('user-staff-validation', tenantId);
+  const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+  for (const body of [
+    { email: 'valid@example.com', password: 'short', role: 'accountant' },
+    { email: 'valid@example.com', password: 'A-long-safe-password-2026', role: 'owner' },
+    { email: 'not-an-email', password: 'A-long-safe-password-2026', role: 'cashier' },
+  ]) {
+    const response = await worker.fetch(new Request('https://cloud.example/api/users', { method: 'POST', headers, body: JSON.stringify(body) }), { DB: db, SESSION_SECRET: 'test-secret' });
+    assert.equal(response.status, 400);
+  }
+});
+
+test('inactive cloud employees cannot authenticate even with a previously valid signed token', async () => {
+  const tenantId = 'tenant-disabled-staff';
+  const db = fakeCloudDb(tenantId, [], 1, 'accountant', 0);
+  const token = await testCloudToken('user-disabled-staff', tenantId);
+  const response = await worker.fetch(new Request('https://cloud.example/api/versions', { headers: { Authorization: 'Bearer ' + token } }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(response.status, 401);
+});
+
+test('cloud employee management endpoints reject non-owner roles', async () => {
+  const tenantId = 'tenant-staff-forbidden';
+  const db = fakeCloudDb(tenantId, [], 1, 'accountant');
+  const token = await testCloudToken('user-staff-forbidden', tenantId);
+  const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+  const list = await worker.fetch(new Request('https://cloud.example/api/users', { headers }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(list.status, 403);
+  const create = await worker.fetch(new Request('https://cloud.example/api/users', { method: 'POST', headers, body: JSON.stringify({ email: 'x@example.com', password: 'A-long-safe-password-2026', role: 'cashier' }) }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(create.status, 403);
+});
+
+test('employee active-status migration is included in the cloud migration sequence', () => {
+  const migration = read('cloud/migrations/0003_user_status.sql');
+  assert.match(migration, /ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1/);
+  assert.match(migration, /idx_users_tenant_active/);
 });

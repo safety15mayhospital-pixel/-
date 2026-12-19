@@ -1295,3 +1295,14 @@ test('Pages upload and deployment use one unique artifact name for each workflow
  assert.ok(workflow.includes('name: '+uniqueName));
  assert.ok(workflow.includes('artifact_name: '+uniqueName));
 });
+
+test('team page clearly distinguishes local PIN from real cloud module authorization', () => {
+  const page = read('team.html');
+  assert.ok(page.includes("const KEY='hesabatak_team_v1'"), 'local PIN data key must remain unchanged');
+  assert.ok(page.includes('تسجيل الدخول برقم PIN هنا محلي لهذا المتصفح فقط'));
+  assert.ok(page.includes('لا يمنع فتح بقية صفحات البرنامج مباشرة'));
+  assert.ok(page.includes('حسابات الموظفين السحابية وصلاحيات كل وحدة منفصلة'));
+  assert.ok(page.includes('id="cloudStaffPanel"'));
+  assert.ok(page.includes("TOKEN_KEY='hesabatak_cloud_token_v1'"));
+  assert.ok(page.includes('<script src="cloud-permissions.js"></script>'));
+});

@@ -233,11 +233,33 @@ test('cloud bearer parsing accepts normal Authorization headers', () => {
 });
 
 
-test('cloud Worker answers preflight requests without touching the database', async () => {
-  const response = await worker.fetch(new Request('https://cloud.example/api/data', { method: 'OPTIONS' }), {});
+test('cloud Worker allows preflight only for the production app origin without touching the database', async () => {
+  const response = await worker.fetch(new Request('https://cloud.example/api/data', {
+    method: 'OPTIONS',
+    headers: { Origin: 'https://safety15mayhospital-pixel.github.io' },
+  }), {});
   assert.equal(response.status, 204);
-  assert.equal(response.headers.get('Access-Control-Allow-Origin'), '*');
+  assert.equal(response.headers.get('Access-Control-Allow-Origin'), 'https://safety15mayhospital-pixel.github.io');
+  assert.equal(response.headers.get('Vary'), 'Origin');
   assert.match(response.headers.get('Access-Control-Allow-Headers') || '', /Authorization/);
+});
+
+test('cloud Worker rejects browser requests from untrusted origins before database access', async () => {
+  const env = { DB: { prepare() { throw new Error('database must not be queried for a blocked origin'); } }, SESSION_SECRET: 'test-secret' };
+  const response = await worker.fetch(new Request('https://cloud.example/api/data', {
+    headers: { Origin: 'https://attacker.example' },
+  }), env);
+  assert.equal(response.status, 403);
+  assert.equal(response.headers.get('Access-Control-Allow-Origin'), null);
+});
+
+test('cloud Worker permits localhost development origins', async () => {
+  const response = await worker.fetch(new Request('https://cloud.example/api/data', {
+    method: 'OPTIONS',
+    headers: { Origin: 'http://localhost:5173' },
+  }), {});
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get('Access-Control-Allow-Origin'), 'http://localhost:5173');
 });
 
 test('cloud Worker refuses protected data requests without a bearer token', async () => {

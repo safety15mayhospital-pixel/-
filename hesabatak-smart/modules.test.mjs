@@ -157,3 +157,9 @@ test('failed invoice posting restores the complete pre-invoice ledger and invent
   assert.ok(html.includes("document.getElementById('saveDoc').onclick=()=>{const before=JSON.stringify(db);try{"), 'invoice save must snapshot existing data before posting');
   assert.ok(html.includes("db=JSON.parse(before);try{localStorage.setItem(KEY,before)}catch{}render();alert(e.message)}};"), 'failed invoice save must restore in-memory and persisted data');
 });
+
+test('failed stock count adjustment restores inventory and ledger snapshot', () => {
+  const html = read('operations.html');
+  assert.ok(html.includes("document.getElementById('saveCount').onclick=()=>{const beforeState=JSON.stringify(db);try{"), 'stock count must snapshot data before posting');
+  assert.ok(html.includes("db=JSON.parse(beforeState);try{localStorage.setItem(KEY,beforeState)}catch{}render();renderWarehouseTools();alert(e.message)}};"), 'failed stock count must restore in-memory and persisted data');
+});

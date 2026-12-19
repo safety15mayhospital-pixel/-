@@ -361,5 +361,13 @@ test('cloud restore requires a signed-in tenant and advances data only with the 
     body: JSON.stringify({ expectedRevision: 8, targetRevision: 4 }),
   }), env);
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { ok: true, revision: 9, restoredFrom: 4, updatedAt: (await response.clone?.()) || undefined });
+  const data = await response.json();
+  assert.equal(data.ok, true);
+  assert.equal(data.revision, 9);
+  assert.equal(data.restoredFrom, 4);
+  assert.equal(typeof data.updatedAt, 'string');
+  assert.match(data.updatedAt, /^\\d{4}-\\d{2}-\\d{2}T/);
+  assert.equal(db.batchStatements.length, 2, 'restore must archive the current version and update the company data atomically');
+  assert.deepEqual(db.batchStatements[0].args, [data.updatedAt, tenantId, 8]);
+  assert.deepEqual(db.batchStatements[1].args, [tenantId, 4, data.updatedAt, tenantId, 8, tenantId, 4]);
 });

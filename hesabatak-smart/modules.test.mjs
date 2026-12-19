@@ -1001,3 +1001,24 @@ test('legacy cloud sync stops polling and hides whole-company controls after emp
  assert.ok(source.includes("واجهات الوحدات بصلاحياتها المحددة"));
  assert.ok(!source.includes("e.status===403){token=''"),'a permission denial must not erase a valid employee session');
 });
+
+
+test('module endpoints reject oversized streamed request bodies before permission or payload database reads',async()=>{
+ const tenantId="tenant-module-request-cap",db=moduleCloudDb({tenantId,role:"owner"});
+ const token=await testCloudToken("owner-module-request-cap",tenantId),headers={Authorization:"Bearer "+token,"Content-Type":"application/json"};
+ const body=JSON.stringify({expectedRevision:0,payload:{blob:"x".repeat(1_650_000)}});
+ const response=await worker.fetch(new Request("https://cloud.example/api/modules/inventory/data",{method:"PUT",headers,body}),{DB:db,SESSION_SECRET:"test-secret"});
+ assert.equal(response.status,413);
+ assert.equal(db.statements.some(s=>s.sql.includes("tenant_module_permissions")),false);
+ assert.equal(db.statements.some(s=>s.sql.includes("tenant_module_data")),false);
+});
+
+test('atomic module endpoint caps the streamed JSON request before parsing or starting a D1 batch',async()=>{
+ const tenantId="tenant-atomic-request-cap",db=transactionCloudDb({tenantId,role:"owner"});
+ const token=await testCloudToken("owner-atomic-request-cap",tenantId),headers={Authorization:"Bearer "+token,"Content-Type":"application/json"};
+ const body=JSON.stringify({updates:[{module:"inventory",expectedRevision:0,payload:{blob:"x".repeat(4_600_000)}}]});
+ const response=await worker.fetch(new Request("https://cloud.example/api/modules/transaction",{method:"POST",headers,body}),{DB:db,SESSION_SECRET:"test-secret"});
+ assert.equal(response.status,413);
+ assert.equal(db.batchCalls,0);
+ assert.equal(db.statements.some(s=>s.sql.includes("tenant_module_permissions")),false);
+});

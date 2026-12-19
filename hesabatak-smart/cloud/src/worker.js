@@ -13,6 +13,17 @@ function validEmail(s){return typeof s==="string"&&s.length<=254&&/^[^\s@]+@[^\s
 
 const MODULE_KEYS=Object.freeze(["accounting","parties","sales","purchases","inventory","treasury","production","pos","reports"]);
 function isRecord(value){return !!value&&typeof value==="object"&&!Array.isArray(value)}
+async function readJsonLimited(req,maxBytes){
+ const declared=Number(req.headers.get("Content-Length")||0);
+ if(Number.isFinite(declared)&&declared>maxBytes)return {error:"too_large"};
+ const reader=req.body?.getReader();if(!reader)return {error:"invalid"};
+ const chunks=[];let size=0;
+ try{
+  while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>maxBytes){await reader.cancel();return {error:"too_large"}}chunks.push(value)}
+ }catch{return {error:"invalid"}}
+ const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength}
+ try{return {value:JSON.parse(new TextDecoder().decode(bytes))}}catch{return {error:"invalid"}}
+}
 function normalizeModulePermissions(raw){
  if(!isRecord(raw))return null;
  for(const [key,value] of Object.entries(raw)){
@@ -86,7 +97,7 @@ async function route(req,env){
  }
 
  if(req.method==="POST"&&path==="/api/modules/transaction"){
-  const body=await req.json().catch(()=>null),updates=body?.updates;
+  const parsed=await readJsonLimited(req,4_500_000);if(parsed.error)return reply({error:parsed.error==="too_large"?"حجم طلب الوحدات أكبر من الحد المسموح.":"صيغة JSON غير صالحة."},parsed.error==="too_large"?413:400);const body=parsed.value,updates=body?.updates;
   if(!Array.isArray(updates)||updates.length<1||updates.length>8)return reply({error:"أرسل من وحدة إلى ثماني وحدات في العملية الواحدة."},400);
   const seen=new Set(),normalized=[];
   for(const update of updates){
@@ -125,7 +136,7 @@ async function route(req,env){
    if(!isRecord(payload))return reply({error:"بنية بيانات الوحدة غير صالحة."},500);
    return reply({module:moduleKey,revision:row.revision,payload,updatedAt:row.updated_at});
   }
-  const body=await req.json().catch(()=>null);
+  const parsed=await readJsonLimited(req,1_600_000);if(parsed.error)return reply({error:parsed.error==="too_large"?"حجم طلب الوحدة أكبر من الحد المسموح.":"صيغة JSON غير صالحة."},parsed.error==="too_large"?413:400);const body=parsed.value;
   if(!body||!Number.isInteger(body.expectedRevision)||body.expectedRevision<0||!isRecord(body.payload))return reply({error:"بيانات الحفظ أو رقم الإصدار غير صالحة."},400);
   const payload=JSON.stringify(body.payload),size=enc.encode(payload).length;
   if(size>1_500_000)return reply({error:"حجم بيانات الوحدة أكبر من الحد المسموح."},413);

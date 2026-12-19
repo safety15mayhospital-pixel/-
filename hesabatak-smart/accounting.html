@@ -90,4 +90,18 @@ function renderBalanceSheet(){const date=document.getElementById('bsdate').value
 document.getElementById('refreshTb').onclick=renderTrial;document.getElementById('refreshGl').onclick=renderGeneralLedger;document.getElementById('refreshStatement').onclick=renderStatement;document.getElementById('refreshIncome').onclick=renderIncome;document.getElementById('refreshBalanceSheet').onclick=renderBalanceSheet;
 ['tbfrom','tbto'].forEach(id=>document.getElementById(id).addEventListener('change',renderTrial));
 addLine();addLine();render();
-</script><script src="cloud-sync.js"></script></div></body></html>
+</script><script src="cloud-sync.js"></script></div><script id="mizan-menu-navigation">
+(function(){
+ function openHashView(){
+  var id=decodeURIComponent(location.hash.slice(1));if(!id)return;
+  var target=document.getElementById(id);if(!target)return;
+  var view=target.closest('.view');
+  if(view){var vbtn=document.querySelector('[data-v="'+view.id+'"],[data-view="'+view.id+'"]');if(vbtn)vbtn.click();return;}
+  var section=target.closest('.section');
+  if(section){var tbtn=document.querySelector('[data-tab="'+section.id+'"]');if(tbtn)tbtn.click();return;}
+  var direct=document.querySelector('[data-v="'+id+'"],[data-view="'+id+'"],[data-tab="'+id+'"]');if(direct)direct.click();
+ }
+ window.addEventListener('hashchange',openHashView);
+ openHashView();
+})();
+</script></body></html>

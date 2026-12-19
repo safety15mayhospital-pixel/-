@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import worker from './cloud/src/worker.js';
+import worker, { validPayload } from './cloud/src/worker.js';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const read = (name) => readFileSync(resolve(root, name), 'utf8');
@@ -257,4 +257,21 @@ test('cloud Worker health endpoint reports service readiness when required bindi
 test('cloud Worker fails closed when required server configuration is missing', async () => {
   const response = await worker.fetch(new Request('https://cloud.example/api/health'), {});
   assert.equal(response.status, 503);
+});
+
+
+test('cloud payload validator accepts the two existing company stores and rejects unknown or malformed data', () => {
+  assert.equal(validPayload({ simple: null, ledger: null }), true);
+  assert.equal(validPayload({ simple: {}, ledger: {} }), true);
+  assert.equal(validPayload({ simple: [], ledger: {} }), false);
+  assert.equal(validPayload({ simple: {}, ledger: [], extra: {} }), false);
+  assert.equal(validPayload({ simple: {}, ledger: 'corrupt' }), false);
+  assert.equal(validPayload([]), false);
+  assert.equal(validPayload(null), false);
+});
+
+test('cloud restore rollback releases the temporary backup before restoring old local values', () => {
+  const cloud = read('cloud-sync.js');
+  assert.ok(cloud.includes("backupKey='hesabatak_cloud_backup_'+stamp"), 'cloud restore must track the temporary backup key');
+  assert.ok(cloud.includes('localStorage.removeItem(backupKey);for(const [k,v] of Object.entries(KEYS))'), 'rollback must free backup quota before restoring the original local stores');
 });

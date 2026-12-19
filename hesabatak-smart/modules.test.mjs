@@ -561,3 +561,14 @@ test('cloud login query excludes deactivated employees', () => {
   const source = read('cloud/src/worker.js');
   assert.ok(source.includes('WHERE u.email=? AND u.is_active=1'));
 });
+
+test('cloud team page provides its own owner login and keeps cloud employee administration outside local PIN-only panels', () => {
+  const page = read('team.html');
+  assert.ok(page.includes('id="cloudStaffLogin"'));
+  assert.ok(page.includes("fetch(api()+path"));
+  assert.ok(page.includes("'/api/login'"));
+  assert.ok(page.includes("'/api/users'"));
+  assert.ok(page.includes("'/api/users/'+encodeURIComponent(user.id)"));
+  assert.ok(!page.includes('<script src="cloud-sync.js"></script>'), 'team page must not start cloud-sync without its required sync controls');
+  assert.ok(page.indexOf('id="cloudStaffPanel"') < page.indexOf('id="adminArea"'), 'cloud employee administration must be available independently of the local PIN panel');
+});

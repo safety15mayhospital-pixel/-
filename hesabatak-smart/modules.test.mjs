@@ -1045,3 +1045,14 @@ test('module cloud client validates module names, revisions, and transaction uni
  assert.ok(source.includes('4500000'));
  assert.ok(source.includes('error.conflict=response.status===409'));
 });
+
+
+test('all main app pages load the module cloud adapter before the legacy sync panel', () => {
+ for(const page of ['index.html','accounting.html','operations.html','production.html','pos.html']){
+  const html=read(page);
+  const adapter=html.indexOf('<script src="module-cloud.js"></script>');
+  const legacy=html.indexOf('<script src="cloud-sync.js"></script>');
+  assert.ok(adapter>=0, page+' must load the module API adapter');
+  assert.ok(legacy>adapter, page+' must keep the adapter available before legacy sync initializes');
+ }
+});

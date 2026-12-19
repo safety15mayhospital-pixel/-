@@ -101,4 +101,18 @@ td,th{border-color:#eadcb7!important}
 <div class="tile planned"><b>مراكز التكلفة والمشروعات</b><p>توزيع المصروفات والإيرادات على الفروع والمشروعات.</p><span class="status">قيد التطوير</span></div>
 </div></section>
 <p class="footer">مهم: «متاح الآن» تعني وجود شاشة في النسخة الحالية، ولا تعني اعتماد البرنامج رسميًا أو اكتمال جميع الضوابط المحاسبية. احتفظ بنسخة احتياطية من بياناتك، ولا تستخدم النسخة التجريبية كسجل مالي وحيد.</p>
-</main></body></html>
+</main><script id="mizan-menu-navigation">
+(function(){
+ function openHashView(){
+  var id=decodeURIComponent(location.hash.slice(1));if(!id)return;
+  var target=document.getElementById(id);if(!target)return;
+  var view=target.closest('.view');
+  if(view){var vbtn=document.querySelector('[data-v="'+view.id+'"],[data-view="'+view.id+'"]');if(vbtn)vbtn.click();return;}
+  var section=target.closest('.section');
+  if(section){var tbtn=document.querySelector('[data-tab="'+section.id+'"]');if(tbtn)tbtn.click();return;}
+  var direct=document.querySelector('[data-v="'+id+'"],[data-view="'+id+'"],[data-tab="'+id+'"]');if(direct)direct.click();
+ }
+ window.addEventListener('hashchange',openHashView);
+ openHashView();
+})();
+</script></body></html>

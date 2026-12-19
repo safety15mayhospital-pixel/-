@@ -1,0 +1,11 @@
+{
+  "name": "hesabatak-smart-accounting-core",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test accounting-core.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

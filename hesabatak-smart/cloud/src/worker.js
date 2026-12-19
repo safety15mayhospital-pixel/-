@@ -7,7 +7,7 @@ const enc=new TextEncoder();
 async function passwordHash(password,salt){const key=await crypto.subtle.importKey("raw",enc.encode(password),"PBKDF2",false,["deriveBits"]);const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:210000,hash:"SHA-256"},key,256);return b64u(bits)}
 async function sign(payload,secret){const header=b64u(enc.encode(JSON.stringify({alg:"HS256",typ:"JWT"}))),body=b64u(enc.encode(JSON.stringify(payload))),data=header+"."+body,key=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]),sig=await crypto.subtle.sign("HMAC",key,enc.encode(data));return data+"."+b64u(sig)}
 async function verify(token,secret){try{const [h,p,s]=token.split("."),data=h+"."+p,key=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["verify"]),ok=await crypto.subtle.verify("HMAC",key,unb64u(s),enc.encode(data));if(!ok)return null;const v=JSON.parse(new TextDecoder().decode(unb64u(p)));return v.exp>Date.now()/1000?v:null}catch{return null}}
-async function auth(req,env){const t=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");if(!t)return null;const claims=await verify(t,env.SESSION_SECRET);if(!claims||typeof claims.sub!=="string"||typeof claims.tenant!=="string")return null;const user=await env.DB.prepare("SELECT tenant_id,role FROM users WHERE id=?").bind(claims.sub).first();if(!user||user.tenant_id!==claims.tenant)return null;return {...claims,role:user.role}}
+async function auth(req,env){const t=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");if(!t)return null;const claims=await verify(t,env.SESSION_SECRET);if(!claims||typeof claims.sub!=="string"||typeof claims.tenant!=="string")return null;const user=await env.DB.prepare("SELECT tenant_id,role,is_active FROM users WHERE id=?").bind(claims.sub).first();if(!user||user.tenant_id!==claims.tenant||user.is_active===0)return null;return {...claims,role:user.role}}
 function canManageCompanyData(session){return session?.role==="owner"}
 function validEmail(s){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)}
 export function validPayload(payload){if(!payload||typeof payload!=="object"||Array.isArray(payload))return false;const keys=Object.keys(payload);if(keys.length!==2||!keys.includes("simple")||!keys.includes("ledger"))return false;return ["simple","ledger"].every(k=>payload[k]===null||(typeof payload[k]==="object"&&!Array.isArray(payload[k])))}
@@ -41,7 +41,24 @@ async function route(req,env){
   const token=await sign({sub:row.id,tenant:row.tenant_id,role:row.role,exp:Math.floor(Date.now()/1000)+28800},env.SESSION_SECRET);
   return reply({token,company:{id:row.tenant_id,name:row.company_name,email},expiresIn:28800});
  }
+
  const session=await auth(req,env);if(!session)return reply({error:"انتهت الجلسة أو يلزم تسجيل الدخول."},401);
+ if(path==="/api/users"&&!canManageCompanyData(session))return reply({error:"إدارة الموظفين متاحة لمالك الشركة فقط."},403);
+ if(req.method==="GET"&&path==="/api/users"){
+  const rows=await env.DB.prepare("SELECT id,email,role,is_active,created_at FROM users WHERE tenant_id=? ORDER BY created_at ASC").bind(session.tenant).all();
+  return reply({users:(rows.results||[]).map(u=>({...u,is_active:!!u.is_active}))});
+ }
+ if(req.method==="POST"&&path==="/api/users"){
+  const body=await req.json().catch(()=>null);if(!body)return reply({error:"Invalid JSON."},400);
+  const email=String(body.email||"").trim().toLowerCase(),password=String(body.password||""),role=String(body.role||"");
+  const allowedRoles=["admin","accountant","inventory","sales","cashier","viewer"];
+  if(!validEmail(email)||password.length<12||password.length>200||!allowedRoles.includes(role))return reply({error:"أدخل بريدًا صحيحًا وكلمة مرور لا تقل عن 12 حرفًا ودورًا معتمدًا."},400);
+  const exists=await env.DB.prepare("SELECT id FROM users WHERE email=?").bind(email).first();if(exists)return reply({error:"هذا البريد مسجل بالفعل."},409);
+  const id=crypto.randomUUID(),salt=crypto.getRandomValues(new Uint8Array(16)),hash=await passwordHash(password,salt),createdAt=new Date().toISOString();
+  try{await env.DB.prepare("INSERT INTO users(id,tenant_id,email,password_salt,password_hash,role,created_at,is_active) VALUES(?,?,?,?,?,?,?,1)").bind(id,session.tenant,email,b64u(salt),hash,role,createdAt).run()}catch{return reply({error:"تعذر إنشاء حساب الموظف."},409)}
+  return reply({ok:true,user:{id,email,role,is_active:true,created_at:createdAt}},201);
+ }
+
  if(req.method==="GET"&&path==="/api/data"){
   const row=await env.DB.prepare("SELECT revision,payload,updated_at FROM app_data WHERE tenant_id=?").bind(session.tenant).first();
   if(!row)return reply({error:"لا توجد مساحة بيانات لهذه الشركة."},404);

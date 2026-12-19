@@ -169,3 +169,13 @@ test('failed warehouse transfer restores both warehouse balances and ledger snap
   assert.ok(html.includes("document.getElementById('saveTransfer').onclick=()=>{const beforeState=JSON.stringify(db);try{"), 'warehouse transfer must snapshot data before changing stock');
   assert.ok(html.includes("db=JSON.parse(beforeState);try{localStorage.setItem(KEY,beforeState)}catch{}render();renderWarehouseTools();alert(e.message)}};"), 'failed warehouse transfer must restore in-memory and persisted data');
 });
+
+test('failed production and factory-cost postings restore inventory and ledger snapshots', () => {
+  const html = read('production.html');
+  for (const [handler, label] of [
+    ["document.getElementById('saveProduction').onclick=()=>{const beforeState=JSON.stringify(db);try{", 'production order'],
+    ["document.getElementById('saveFactoryCost').onclick=()=>{const beforeState=JSON.stringify(db);try{", 'factory cost'],
+    ["document.getElementById('allocateFactoryCost').onclick=()=>{const beforeState=JSON.stringify(db);try{", 'factory cost allocation']
+  ]) assert.ok(html.includes(handler), label + ' must snapshot data before posting');
+  assert.ok((html.match(/db=JSON.parse\(beforeState\);try\{save\(\)\}catch\{\}render\(\);alert\(e\.message\)\}\};/g)||[]).length >= 3, 'all production posting failures must restore the saved database snapshot');
+});

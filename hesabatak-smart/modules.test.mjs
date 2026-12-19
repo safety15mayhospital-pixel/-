@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import worker from './cloud/src/worker.js';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const read = (name) => readFileSync(resolve(root, name), 'utf8');
@@ -229,4 +230,31 @@ test('cloud API revalidates the signed user and tenant against D1 for every prot
 test('cloud bearer parsing accepts normal Authorization headers', () => {
   const worker = read('cloud/src/worker.js');
   assert.ok(worker.includes(String.raw`replace(/^Bearer\s+/i,"")`), 'bearer prefix must be matched with a whitespace expression, not a literal backslash');
+});
+
+
+test('cloud Worker answers preflight requests without touching the database', async () => {
+  const response = await worker.fetch(new Request('https://cloud.example/api/data', { method: 'OPTIONS' }), {});
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get('Access-Control-Allow-Origin'), '*');
+  assert.match(response.headers.get('Access-Control-Allow-Headers') || '', /Authorization/);
+});
+
+test('cloud Worker refuses protected data requests without a bearer token', async () => {
+  const env = { DB: { prepare() { throw new Error('database must not be queried without a token'); } }, SESSION_SECRET: 'test-secret' };
+  const response = await worker.fetch(new Request('https://cloud.example/api/data'), env);
+  assert.equal(response.status, 401);
+  assert.match((await response.json()).error, /تسجيل الدخول/);
+});
+
+test('cloud Worker health endpoint reports service readiness when required bindings exist', async () => {
+  const env = { DB: {}, SESSION_SECRET: 'test-secret' };
+  const response = await worker.fetch(new Request('https://cloud.example/api/health'), env);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { ok: true, service: 'hesabatak-smart-db', version: 1 });
+});
+
+test('cloud Worker fails closed when required server configuration is missing', async () => {
+  const response = await worker.fetch(new Request('https://cloud.example/api/health'), {});
+  assert.equal(response.status, 503);
 });

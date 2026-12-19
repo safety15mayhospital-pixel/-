@@ -299,7 +299,7 @@ test('cloud panel exposes backup history and restores only after explicit confir
 
 async function testCloudToken(sub, tenant) {
   const enc = new TextEncoder();
-  const encode = (value) => btoa(String.fromCharCode(...(value instanceof Uint8Array ? value : enc.encode(value))))
+  const encode = (value) => btoa(String.fromCharCode(...(value instanceof Uint8Array ? value : enc.encode(value)))).replaceAll('=', '').replaceAll('+', '-').replaceAll('/', '_');
     .replace(/=/g, '').replace(/\\+/g, '-').replace(/\\//g, '_');
   const header = encode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
   const payload = encode(JSON.stringify({ sub, tenant, exp: Math.floor(Date.now() / 1000) + 300 }));
@@ -366,7 +366,7 @@ test('cloud restore requires a signed-in tenant and advances data only with the 
   assert.equal(data.revision, 9);
   assert.equal(data.restoredFrom, 4);
   assert.equal(typeof data.updatedAt, 'string');
-  assert.match(data.updatedAt, /^\\d{4}-\\d{2}-\\d{2}T/);
+  assert.match(data.updatedAt, /^\d{4}-\d{2}-\d{2}T/);
   assert.equal(db.batchStatements.length, 2, 'restore must archive the current version and update the company data atomically');
   assert.deepEqual(db.batchStatements[0].args, [data.updatedAt, tenantId, 8]);
   assert.deepEqual(db.batchStatements[1].args, [tenantId, 4, data.updatedAt, tenantId, 8, tenantId, 4]);

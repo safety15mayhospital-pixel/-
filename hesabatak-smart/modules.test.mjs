@@ -432,6 +432,20 @@ test('Cloud Worker deployment is manual, applies migrations before publishing, a
   assert.equal(JSON.parse(read('cloud/package.json')).type, 'module', 'Worker package must declare ES module mode');
 });
 
+test('cloud company data and backup history reads are owner-only until module-level data isolation exists', async () => {
+  for (const role of ['admin', 'accountant', 'inventory', 'sales', 'cashier', 'viewer', 'unknown']) {
+    const tenantId = 'tenant-read-role-' + role;
+    const db = fakeCloudDb(tenantId, [{ revision: 2 }], 1, role);
+    const token = await testCloudToken('user-read-' + role, tenantId);
+    const headers = { Authorization: 'Bearer ' + token };
+    const data = await worker.fetch(new Request('https://cloud.example/api/data', { headers }), { DB: db, SESSION_SECRET: 'test-secret' });
+    const versions = await worker.fetch(new Request('https://cloud.example/api/versions', { headers }), { DB: db, SESSION_SECRET: 'test-secret' });
+    assert.equal(data.status, 403, role + ' must not read the full company data payload');
+    assert.equal(versions.status, 403, role + ' must not inspect company backup history');
+    assert.equal(db.statements.some(statement => /FROM app_data(?:_versions)? WHERE tenant_id=/.test(statement.sql)), false, 'denied reads must stop before querying company data');
+  }
+});
+
 test('cloud data writes and restores fail closed for every role except the company owner', async () => {
   for (const role of ['admin', 'accountant', 'inventory', 'sales', 'cashier', 'viewer', 'unknown']) {
     const tenantId = 'tenant-role-' + role;

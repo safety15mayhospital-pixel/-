@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
 import worker, { validPayload } from './cloud/src/worker.js';
 import { splitLegacyLedger, mergeLegacyLedger, splitLegacyCompanyPayload, mergeLegacyCompanyPayload } from './module-data.mjs';
 
@@ -1055,4 +1056,92 @@ test('all main app pages load the module cloud adapter before the legacy sync pa
   assert.ok(adapter>=0, page+' must load the module API adapter');
   assert.ok(legacy>adapter, page+' must keep the adapter available before legacy sync initializes');
  }
+});
+
+
+function createModuleCloudHarness(fetchImpl, token = 'test-session-token') {
+ const local = new Map([['hesabatak_cloud_api_v1', 'https://cloud.example']]);
+ const session = new Map(token ? [['hesabatak_cloud_token_v1', token]] : []);
+ const context = {
+  TextEncoder,
+  fetch: fetchImpl,
+  localStorage: { getItem: key => local.has(key) ? local.get(key) : null },
+  sessionStorage: { getItem: key => session.has(key) ? session.get(key) : null }
+ };
+ context.globalThis = context;
+ runInNewContext(read('module-cloud.js'), context);
+ return context.HesabatakModuleCloud;
+}
+
+test('module cloud adapter sends authenticated, no-cache reads to the selected module endpoint', async () => {
+ let captured;
+ const client=createModuleCloudHarness(async (url,options) => {
+  captured={url,options};
+  return {ok:true,json:async()=>({module:'sales',revision:3,payload:{documents:[{id:'S-1'}]}})};
+ });
+ const result=await client.read('sales');
+ assert.equal(result.revision,3);
+ assert.equal(captured.url,'https://cloud.example/api/modules/sales/data');
+ assert.equal(captured.options.method,'GET');
+ assert.equal(captured.options.credentials,'omit');
+ assert.equal(captured.options.cache,'no-store');
+ assert.equal(captured.options.headers.Authorization,'Bearer test-session-token');
+});
+
+test('module cloud adapter writes optimistically and rejects invalid or oversized writes before fetch', async () => {
+ let calls=0,captured;
+ const client=createModuleCloudHarness(async (url,options) => {
+  calls++;captured={url,options};
+  return {ok:true,json:async()=>({ok:true,module:'inventory',revision:5})};
+ });
+ const saved=await client.write('inventory',4,{items:[{sku:'A',qty:2}]});
+ assert.equal(saved.revision,5);
+ assert.equal(captured.options.method,'PUT');
+ assert.deepEqual(JSON.parse(captured.options.body),{expectedRevision:4,payload:{items:[{sku:'A',qty:2}]}});
+ await assert.rejects(client.write('users',0,{}),/غير معتمدة/);
+ await assert.rejects(client.write('inventory',-1,{}),/غير صالح/);
+ await assert.rejects(client.write('inventory',5,[]),/كائن/);
+ await assert.rejects(client.write('inventory',5,{blob:'x'.repeat(1_500_001)}),/الحد المسموح/);
+ assert.equal(calls,1,'invalid writes must not reach the network');
+});
+
+test('module cloud adapter submits several modules in one atomic transaction', async () => {
+ let captured;
+ const client=createModuleCloudHarness(async (url,options) => {
+  captured={url,options};
+  return {ok:true,json:async()=>({ok:true,revisions:{sales:2,inventory:8}})};
+ });
+ const result=await client.transaction([
+  {module:'sales',expectedRevision:1,payload:{documents:[{id:'S-2'}]}},
+  {module:'inventory',expectedRevision:7,payload:{items:[{sku:'B',qty:4}]}}
+ ]);
+ assert.equal(result.revisions.inventory,8);
+ assert.equal(captured.url,'https://cloud.example/api/modules/transaction');
+ assert.equal(captured.options.method,'POST');
+ assert.deepEqual(JSON.parse(captured.options.body),{updates:[
+  {module:'sales',expectedRevision:1,payload:{documents:[{id:'S-2'}]}},
+  {module:'inventory',expectedRevision:7,payload:{items:[{sku:'B',qty:4}]}}
+ ]});
+});
+
+test('module cloud adapter refuses duplicate modules and missing sessions before network access', async () => {
+ let calls=0;
+ const fetchImpl=async()=>{calls++;return {ok:true,json:async()=>({})}};
+ const client=createModuleCloudHarness(fetchImpl);
+ await assert.rejects(client.transaction([
+  {module:'sales',expectedRevision:0,payload:{}},
+  {module:'sales',expectedRevision:0,payload:{}}
+ ]),/لا تكرر الوحدة/);
+ const noSession=createModuleCloudHarness(fetchImpl,null);
+ await assert.rejects(noSession.read('sales'),/سجّل الدخول/);
+ assert.equal(calls,0);
+});
+
+test('module cloud adapter preserves revision conflicts for the caller', async () => {
+ const client=createModuleCloudHarness(async () => ({
+  ok:false,status:409,json:async()=>({error:'توجد تعديلات أحدث.',conflict:true})
+ }));
+ await assert.rejects(client.write('sales',2,{documents:[]}), error =>
+  error.status===409 && error.conflict===true && /تعديلات أحدث/.test(error.message)
+ );
 });

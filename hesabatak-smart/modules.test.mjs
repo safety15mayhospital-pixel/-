@@ -135,7 +135,7 @@ test('first cloud upload never overwrites an empty company space without explici
   assert.ok(cloud.includes("if(!localEmpty(local)){conflict=true"), 'existing local data must enter the conflict flow when cloud revision is zero');
 });
 
-test('failed sales or purchase return processing restores the pre-return local ledger snapshot', () => {
+test('failed cloud restore rolls back both local stores after a partial LocalStorage write', () => {\n  const cloud = read('cloud-sync.js');\n  assert.ok(cloud.includes('const previous={simple:localStorage.getItem(KEYS.simple),ledger:localStorage.getItem(KEYS.ledger)}'), 'cloud restore must capture both original local stores');\n  assert.ok(cloud.includes('if(previous[k]===null)localStorage.removeItem(k);else localStorage.setItem(k,previous[k])'), 'a failed restore must put back the original values');\n  assert.ok(cloud.includes('تمت إعادة البيانات المحلية السابقة ولم يتم اعتماد الاستبدال'), 'the user must be told when the local restore was rolled back');\n});\n\ntest('failed sales or purchase return processing restores the pre-return local ledger snapshot', () => {
   const html = read('operations.html');
   assert.ok(html.includes("function saveReturn(){const before=JSON.stringify(db);try{"), 'return processing must snapshot the database before posting');
   assert.ok(html.includes("db=JSON.parse(before);try{localStorage.setItem(KEY,before)}catch{}"), 'a failed return must restore in-memory and persisted data');

@@ -1171,7 +1171,7 @@ test('module cloud adapter permits HTTP only for local development endpoints', a
 
 function runModuleCloudMerge(local,remote){
  const client=createModuleCloudHarness(async()=>{throw new Error('Unexpected network call')});
- return client.mergeAppendOnlyParties(local,remote);
+ return JSON.parse(JSON.stringify(client.mergeAppendOnlyParties(local,remote)));
 }
 test('append-only party merge unions local and cloud records without losing order',()=>{
  const local=[{name:'عميل أ',kind:'customer',phone:'0100'},{name:'مورد ب',kind:'supplier',phone:'0200'}];
@@ -1226,7 +1226,7 @@ test('manual parties sync stops at a conflicting name without sending a write',a
 test('parties page exposes the explicit safe sync action',()=>{
  const html=read('operations.html');
  assert.ok(html.includes('id="syncPartiesCloud"'));
- assert.ok(html.includes('HesabatakModuleCloud.syncParties(db.parties)'));
+ assert.ok(html.includes('window.HesabatakModuleCloud.syncParties(initial)'));
 });
 test('Pages upload and deployment use one unique artifact name for each workflow attempt',()=>{
  const workflow=read('../.github/workflows/deploy-hesabatak-pages.yml');

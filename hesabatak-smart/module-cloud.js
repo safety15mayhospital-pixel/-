@@ -49,6 +49,10 @@ function mergeAppendOnlyParties(localParties,remoteParties){
  const add=(map,party)=>{const key=partyKey(party),serialized=JSON.stringify(canonical(party)),old=map.get(key);if(old&&old.serialized!==serialized)throw new Error('يوجد تعارض في سجل الطرف «'+party.name+'». لم يتم تغيير أي نسخة.');if(!old)map.set(key,{party:JSON.parse(JSON.stringify(party)),serialized})};
  for(const party of localParties)add(localByKey,party);
  for(const party of remoteParties)add(remoteByKey,party);
+ for(const [key,local] of localByKey){
+  const remote=remoteByKey.get(key);
+  if(remote&&remote.serialized!==local.serialized)throw new Error('يوجد تعارض في سجل الطرف «'+local.party.name+'». لم يتم استبدال أي بيانات.');
+ }
  const merged=[],seen=new Set();
  for(const [key,item] of localByKey){merged.push(item.party);seen.add(key)}
  for(const [key,item] of remoteByKey)if(!seen.has(key)){merged.push(item.party);seen.add(key)}

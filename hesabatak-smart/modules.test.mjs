@@ -197,3 +197,9 @@ test('POS card-sale returns reverse into the original bank account', () => {
   assert.ok(pos.includes("settlement:payment==='bank'?'bank':'cash',paymentMethod:payment"), 'POS documents must retain their payment settlement type');
   assert.ok(ops.includes("doc.paymentMethod==='bank'||doc.settlement==='bank'?'1120':'1110'"), 'card sale returns must credit the bank account, not the cash drawer');
 });
+
+test('failed POS shift open and close restore the saved session state', () => {
+  const html = read('pos.html');
+  assert.ok(html.includes("function openShift(){const beforeState=JSON.stringify(db);try{"), 'opening a POS shift must snapshot data');
+  assert.ok(html.includes("function closeShift(){const beforeState=JSON.stringify(db);try{"), 'closing a POS shift must snapshot data');
+});

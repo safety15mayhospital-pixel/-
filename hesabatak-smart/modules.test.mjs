@@ -127,3 +127,17 @@ test('purchase returns reverse the original invoice price and post weighted-cost
   assert.ok(html.includes("accountCode:'5290'"), 'the difference must be posted to the purchase-return cost variance account');
   assert.ok(html.includes("['5290','فروق تكلفة مرتجعات المشتريات','expense']"), 'the variance account must be available in the ledger');
 });
+
+test('first cloud upload never overwrites an empty company space without explicit user choice', () => {
+  const cloud = read('cloud-sync.js');
+  assert.ok(cloud.includes("يلزم تأكيد أول رفع للبيانات"), 'first upload must expose an explicit choice');
+  assert.ok(cloud.includes("لن نرفعها تلقائيًا"), 'local data must not be uploaded silently into a new company');
+  assert.ok(cloud.includes("if(!localEmpty(local)){conflict=true"), 'existing local data must enter the conflict flow when cloud revision is zero');
+});
+
+test('failed sales or purchase return processing restores the pre-return local ledger snapshot', () => {
+  const html = read('operations.html');
+  assert.ok(html.includes("function saveReturn(){const before=JSON.stringify(db);try{"), 'return processing must snapshot the database before posting');
+  assert.ok(html.includes("db=JSON.parse(before);try{localStorage.setItem(KEY,before)}catch{}"), 'a failed return must restore in-memory and persisted data');
+  assert.ok(html.includes("render();returnOptions();alert(e.message)}}"), 'the page must refresh after rollback');
+});

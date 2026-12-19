@@ -330,7 +330,7 @@ async function testCloudToken(sub, tenant) {
   return data + '.' + encode(new Uint8Array(signature));
 }
 
-function fakeCloudDb(tenantId, versions = [], restoreChanges = 1) {
+function fakeCloudDb(tenantId, versions = [], restoreChanges = 1, role = 'owner') {
   const statements = [];
   const db = {
     statements,
@@ -340,7 +340,7 @@ function fakeCloudDb(tenantId, versions = [], restoreChanges = 1) {
         args: [],
         bind(...args) { this.args = args; return this; },
         async first() {
-          if (sql.includes('SELECT tenant_id,role FROM users')) return { tenant_id: tenantId, role: 'owner' };
+          if (sql.includes('SELECT tenant_id,role FROM users')) return { tenant_id: tenantId, role };
           if (sql.includes('SELECT revision FROM app_data WHERE tenant_id=?')) return { revision: 9 };
           return null;
         },
@@ -427,4 +427,35 @@ test('Cloud Worker deployment is manual, applies migrations before publishing, a
   assert.ok(workflow.indexOf('wrangler d1 migrations apply hesabatak-smart-db --remote') < workflow.indexOf('wrangler deploy'), 'D1 migrations must run before Worker deployment');
   assert.ok(workflow.includes('CLOUDFLARE_ACCOUNT_ID:'), 'deployment must target the configured Cloudflare account');
   assert.equal(JSON.parse(read('cloud/package.json')).type, 'module', 'Worker package must declare ES module mode');
+});
+
+test('cloud data writes and restores fail closed for every role except the company owner', async () => {
+  for (const role of ['admin', 'accountant', 'inventory', 'sales', 'cashier', 'viewer', 'unknown']) {
+    const tenantId = 'tenant-role-' + role;
+    const db = fakeCloudDb(tenantId, [], 1, role);
+    const token = await testCloudToken('user-' + role, tenantId);
+    const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+    const restore = await worker.fetch(new Request('https://cloud.example/api/restore', {
+      method: 'POST', headers, body: JSON.stringify({ expectedRevision: 8, targetRevision: 4 }),
+    }), { DB: db, SESSION_SECRET: 'test-secret' });
+    assert.equal(restore.status, 403, role + ' must not restore company data before server-side role permissions exist');
+    const put = await worker.fetch(new Request('https://cloud.example/api/data', {
+      method: 'PUT', headers, body: JSON.stringify({ expectedRevision: 8, payload: { simple: {}, ledger: {} } }),
+    }), { DB: db, SESSION_SECRET: 'test-secret' });
+    assert.equal(put.status, 403, role + ' must not overwrite company data before server-side role permissions exist');
+    assert.equal(db.batchStatements, undefined, 'denied roles must not reach a database write batch');
+  }
+});
+
+test('company owner retains permission to restore and synchronize company data', async () => {
+  const tenantId = 'tenant-owner-write';
+  const db = fakeCloudDb(tenantId);
+  const token = await testCloudToken('user-owner', tenantId);
+  const response = await worker.fetch(new Request('https://cloud.example/api/data', {
+    method: 'PUT',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ expectedRevision: 8, payload: { simple: {}, ledger: {} } }),
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(response.status, 200);
+  assert.equal(db.batchStatements.length, 3);
 });

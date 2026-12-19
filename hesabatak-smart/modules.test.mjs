@@ -111,3 +111,11 @@ test('cloud sync defaults to the deployed company service and its script parses'
   assert.ok(cloud.includes('api=localStorage.getItem(API)||DEFAULT_API'), 'a saved custom endpoint must take priority over the default');
   assert.doesNotThrow(() => new Function(cloud), 'cloud sync script must be valid JavaScript');
 });
+
+test('sales and purchase returns validate quantities against the original invoice line', () => {
+  const html = read('operations.html');
+  assert.ok(
+    html.includes("r.originalEntryId===doc.entryId&&(r.itemIndex===line||(r.itemIndex===undefined&&r.sku===item.sku))"),
+    'return quantity validation must match the original invoice line and support legacy returns'
+  );
+});

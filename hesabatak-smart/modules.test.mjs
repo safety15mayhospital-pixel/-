@@ -69,8 +69,9 @@ test('all local page links and their section anchors resolve', () => {
       const targetPage = file || page;
       assert.ok(htmlByPage[targetPage], `missing local page ${targetPage} linked from ${page}`);
       if (fragment) {
-        const escaped = fragment.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');
-        assert.match(htmlByPage[targetPage], new RegExp(`\\\\bid=["']${escaped}["']`), `missing #${fragment} in ${targetPage}`);
+        const hasDoubleQuotedId = htmlByPage[targetPage].includes(`id="${fragment}"`);
+        const hasSingleQuotedId = htmlByPage[targetPage].includes(`id='${fragment}'`);
+        assert.ok(hasDoubleQuotedId || hasSingleQuotedId, `missing #${fragment} in ${targetPage}`);
       }
     }
   }

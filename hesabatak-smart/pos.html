@@ -68,4 +68,18 @@ function printReceipt(d){lastReceipt=d;const lines=d.items||[];document.getEleme
 function openShift(){try{if(currentShift())throw Error('توجد وردية مفتوحة بالفعل.');const amount=Math.round(Number(document.getElementById('openingCash').value)*100),warehouseId=document.getElementById('warehouse').value;if(!Number.isSafeInteger(amount)||amount<0||!warehouseId)throw Error('أدخل رصيد بداية صحيحًا واختر المخزن.');const s={id:'SHIFT-'+String(db.posSessions.length+1).padStart(5,'0'),openedAt:new Date().toISOString(),warehouseId,openingCashMinor:amount,cashSalesMinor:0,cardSalesMinor:0,salesCount:0};db.posSessions.push(s);save();render();msg('تم فتح الوردية '+s.id)}catch(e){msg(e.message)}}
 function closeShift(){try{const s=currentShift();if(!s)throw Error('لا توجد وردية مفتوحة.');const expected=s.openingCashMinor+(s.cashSalesMinor||0),actualInput=prompt('النقدية الفعلية في الدرج بالجنيه. المتوقع: '+fmt(expected/100));if(actualInput===null)return;const actual=Math.round(Number(actualInput)*100);if(!Number.isSafeInteger(actual)||actual<0)throw Error('أدخل مبلغًا صحيحًا.');s.closedAt=new Date().toISOString();s.expectedCashMinor=expected;s.actualCashMinor=actual;s.differenceMinor=actual-expected;save();render();msg('أُغلقت الوردية. المتوقع '+fmt(expected/100)+' ج.م، الفعلي '+fmt(actual/100)+' ج.م، الفرق '+fmt(s.differenceMinor/100)+' ج.م. راجع الفرق وسجله محاسبيًا عند الحاجة.')}catch(e){msg(e.message)}}
 document.getElementById('product').onchange=()=>{document.getElementById('barcode').value='';selectProduct()};document.getElementById('warehouse').onchange=selectProduct;document.getElementById('barcode').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const p=product(e.target.value.trim());if(p){document.getElementById('product').value=p.sku;selectProduct();add()}else msg('لم يتم العثور على هذا الباركود / الكود.')}};document.getElementById('addItem').onclick=add;document.getElementById('discount').oninput=render;document.getElementById('checkout').onclick=checkout;document.getElementById('clearCart').onclick=()=>{if(confirm('إلغاء كل أصناف الفاتورة الحالية؟')){cart.length=0;render();msg('تم إلغاء الفاتورة غير المرحلة.')}};document.getElementById('openShift').onclick=openShift;document.getElementById('closeShift').onclick=closeShift;fill();document.getElementById('barcode').focus();
-</script><script src="cloud-sync.js"></script></body></html>
+</script><script src="cloud-sync.js"></script><script id="mizan-menu-navigation">
+(function(){
+ function openHashView(){
+  var id=decodeURIComponent(location.hash.slice(1));if(!id)return;
+  var target=document.getElementById(id);if(!target)return;
+  var view=target.closest('.view');
+  if(view){var vbtn=document.querySelector('[data-v="'+view.id+'"],[data-view="'+view.id+'"]');if(vbtn)vbtn.click();return;}
+  var section=target.closest('.section');
+  if(section){var tbtn=document.querySelector('[data-tab="'+section.id+'"]');if(tbtn)tbtn.click();return;}
+  var direct=document.querySelector('[data-v="'+id+'"],[data-view="'+id+'"],[data-tab="'+id+'"]');if(direct)direct.click();
+ }
+ window.addEventListener('hashchange',openHashView);
+ openHashView();
+})();
+</script></body></html>

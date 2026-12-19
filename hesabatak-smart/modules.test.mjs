@@ -707,3 +707,104 @@ test('cloud employee creation rejects overlong email before checking duplicates 
   assert.equal(db.statements.length, 1, 'only the session user lookup may run; duplicate-email lookup must not run');
   assert.match(db.statements[0].sql, /SELECT tenant_id,role,is_active FROM users/);
 });
+
+
+function moduleCloudDb(options={}) {
+ const tenantId=options.tenantId||"tenant-module-test",role=options.role||"owner",employeeId=options.employeeId||"employee-module-test",employeeRole=options.employeeRole||"accountant",employeeTenant=options.employeeTenant||tenantId;
+ const permissions=(options.permissions||[]).map(row=>({...row})),moduleRows={...(options.moduleRows||{})},statements=[];
+ const db={statements,prepare(sql){
+  const statement={sql,args:[],bind(...args){this.args=args;return this;},
+   async first(){
+    if(sql.includes("SELECT tenant_id,role,is_active FROM users WHERE id=?"))return {tenant_id:tenantId,role,is_active:1};
+    if(sql.includes("SELECT id,role FROM users WHERE id=? AND tenant_id=?"))return this.args[0]===employeeId&&this.args[1]===employeeTenant?{id:employeeId,role:employeeRole}:null;
+    if(sql.includes("SELECT can_read,can_write FROM tenant_module_permissions"))return permissions.find(row=>row.tenant_id===this.args[0]&&row.user_id===this.args[1]&&row.module_key===this.args[2])||null;
+    if(sql.includes("SELECT revision,payload,updated_at FROM tenant_module_data"))return moduleRows[this.args[1]]||null;
+    if(sql.includes("SELECT revision FROM tenant_module_data"))return moduleRows[this.args[1]]?{revision:moduleRows[this.args[1]].revision}:null;
+    return null;
+   },
+   async all(){if(sql.includes("SELECT module_key,can_read,can_write FROM tenant_module_permissions"))return {results:permissions.filter(row=>row.tenant_id===this.args[0]&&row.user_id===this.args[1])};return {results:[]};},
+   async run(){
+    if(sql.startsWith("INSERT INTO tenant_module_data")){const key=this.args[1];if(moduleRows[key])return {meta:{changes:0}};moduleRows[key]={revision:this.args[2],payload:this.args[3],updated_at:this.args[4]};return {meta:{changes:1}}}
+    if(sql.startsWith("UPDATE tenant_module_data")){const key=this.args[3],row=moduleRows[key];if(!row||row.revision!==this.args[4])return {meta:{changes:0}};moduleRows[key]={revision:row.revision+1,payload:this.args[0],updated_at:this.args[1]};return {meta:{changes:1}}}
+    if(sql.startsWith("DELETE FROM tenant_module_permissions")){for(let i=permissions.length-1;i>=0;i--)if(permissions[i].tenant_id===this.args[0]&&permissions[i].user_id===this.args[1])permissions.splice(i,1);return {meta:{changes:1}}}
+    if(sql.startsWith("INSERT INTO tenant_module_permissions")){permissions.push({tenant_id:this.args[0],user_id:this.args[1],module_key:this.args[2],can_read:this.args[3],can_write:this.args[4]});return {meta:{changes:1}}}
+    return {meta:{changes:1}};
+   }};
+  statements.push(statement);return statement;
+ },async batch(batchStatements){const results=[];for(const statement of batchStatements)results.push(await statement.run());return results;}};
+ db.moduleRows=moduleRows;db.permissions=permissions;return db;
+}
+
+test('module data reads use only the requested tenant module store and never fall back to legacy company data',async()=>{
+ const tenantId="tenant-module-owner",db=moduleCloudDb({tenantId,moduleRows:{inventory:{revision:3,payload:JSON.stringify({items:[{sku:"A-1",qty:5}]}),updated_at:"2026-12-19T00:00:00.000Z"}}});
+ const token=await testCloudToken("user-module-owner",tenantId);
+ const response=await worker.fetch(new Request("https://cloud.example/api/modules/inventory/data",{headers:{Authorization:"Bearer "+token}}),{DB:db,SESSION_SECRET:"test-secret"});
+ assert.equal(response.status,200);const data=await response.json();assert.equal(data.revision,3);assert.equal(data.payload.items[0].qty,5);
+ assert.deepEqual(db.statements.find(s=>s.sql.includes("FROM tenant_module_data")).args,[tenantId,"inventory"]);
+ assert.equal(db.statements.some(s=>s.sql.includes("FROM app_data WHERE")),false);
+});
+
+test('module data is denied by default to employees and denial happens before reading module payload',async()=>{
+ const tenantId="tenant-module-deny",db=moduleCloudDb({tenantId,role:"accountant",employeeId:"user-module-deny"});
+ const token=await testCloudToken("user-module-deny",tenantId);
+ const response=await worker.fetch(new Request("https://cloud.example/api/modules/accounting/data",{headers:{Authorization:"Bearer "+token}}),{DB:db,SESSION_SECRET:"test-secret"});
+ assert.equal(response.status,403);assert.equal(db.statements.some(s=>s.sql.includes("FROM tenant_module_data")),false);
+});
+
+test('module permissions are owner-managed, tenant-scoped, and reject edits to an owner account',async()=>{
+ const tenantId="tenant-permission-owner",db=moduleCloudDb({tenantId,employeeId:"employee-1",employeeTenant:tenantId});
+ const token=await testCloudToken("owner-1",tenantId,"owner"),headers={Authorization:"Bearer "+token,"Content-Type":"application/json"};
+ const permissions={accounting:{read:true,write:false},inventory:{read:true,write:true}};
+ const response=await worker.fetch(new Request("https://cloud.example/api/users/employee-1/permissions",{method:"PUT",headers,body:JSON.stringify({permissions})}),{DB:db,SESSION_SECRET:"test-secret"});
+ assert.equal(response.status,200);const result=await response.json();assert.equal(result.permissions.inventory.write,true);
+ assert.ok(db.permissions.some(row=>row.tenant_id===tenantId&&row.user_id==="employee-1"&&row.module_key==="inventory"&&row.can_write===1));
+ const invalid=await worker.fetch(new Request("https://cloud.example/api/users/employee-1/permissions",{method:"PUT",headers,body:JSON.stringify({permissions:{payroll:{read:true,write:false}}})}),{DB:db,SESSION_SECRET:"test-secret"});
+ assert.equal(invalid.status,400);
+ const ownerTarget=moduleCloudDb({tenantId,employeeId:"owner-target",employeeRole:"owner"});
+ const protectedResponse=await worker.fetch(new Request("https://cloud.example/api/users/owner-target/permissions",{method:"PUT",headers,body:JSON.stringify({permissions:{}})}),{DB:ownerTarget,SESSION_SECRET:"test-secret"});
+ assert.equal(protectedResponse.status,403);
+});
+
+test('employee module permissions grant only the selected module and honor read versus write separately',async()=>{
+ const tenantId="tenant-module-grant",db=moduleCloudDb({tenantId,role:"accountant",employeeId:"employee-grant",permissions:[
+  {tenant_id:tenantId,user_id:"employee-grant",module_key:"inventory",can_read:1,can_write:0},
+  {tenant_id:tenantId,user_id:"employee-grant",module_key:"sales",can_read:1,can_write:1}
+ ],moduleRows:{inventory:{revision:2,payload:JSON.stringify({items:[]}),updated_at:"now"}}});
+ const token=await testCloudToken("employee-grant",tenantId),headers={Authorization:"Bearer "+token,"Content-Type":"application/json"};
+ const readResponse=await worker.fetch(new Request("https://cloud.example/api/modules/inventory/data",{headers}),{DB:db,SESSION_SECRET:"test-secret"});
+ assert.equal(readResponse.status,200);
+ const writeDenied=await worker.fetch(new Request("https://cloud.example/api/modules/inventory/data",{method:"PUT",headers,body:JSON.stringify({expectedRevision:2,payload:{items:[1]}})}),{DB:db,SESSION_SECRET:"test-secret"});
+ assert.equal(writeDenied.status,403);
+ const salesWrite=await worker.fetch(new Request("https://cloud.example/api/modules/sales/data",{method:"PUT",headers,body:JSON.stringify({expectedRevision:0,payload:{invoices:[1]}})}),{DB:db,SESSION_SECRET:"test-secret"});
+ assert.equal(salesWrite.status,200);assert.equal((await salesWrite.json()).revision,1);
+});
+
+test('module writes enforce optimistic revisions, payload shape, module allowlist, and size limits',async()=>{
+ const tenantId="tenant-module-write",db=moduleCloudDb({tenantId,role:"sales",employeeId:"employee-write",permissions:[{tenant_id:tenantId,user_id:"employee-write",module_key:"sales",can_read:1,can_write:1}]});
+ const token=await testCloudToken("employee-write",tenantId),headers={Authorization:"Bearer "+token,"Content-Type":"application/json"};
+ const first=await worker.fetch(new Request("https://cloud.example/api/modules/sales/data",{method:"PUT",headers,body:JSON.stringify({expectedRevision:0,payload:{invoices:[1]}})}),{DB:db,SESSION_SECRET:"test-secret"});
+ assert.equal(first.status,200);assert.equal((await first.json()).revision,1);
+ const stale=await worker.fetch(new Request("https://cloud.example/api/modules/sales/data",{method:"PUT",headers,body:JSON.stringify({expectedRevision:0,payload:{invoices:[2]}})}),{DB:db,SESSION_SECRET:"test-secret"});
+ assert.equal(stale.status,409);
+ const malformed=await worker.fetch(new Request("https://cloud.example/api/modules/sales/data",{method:"PUT",headers,body:JSON.stringify({expectedRevision:1,payload:[]})}),{DB:db,SESSION_SECRET:"test-secret"});
+ assert.equal(malformed.status,401);
+ const unknown=await worker.fetch(new Request("https://cloud.example/api/modules/payroll/data",{headers}),{DB:db,SESSION_SECRET:"test-secret"});
+ assert.equal(unknown.status,404);
+ const oversized=await worker.fetch(new Request("https://cloud.example/api/modules/sales/data",{method:"PUT",headers,body:JSON.stringify({expectedRevision:1,payload:{blob:"x".repeat(1_500_001)}})}),{DB:db,SESSION_SECRET:"test-secret"});
+ assert.equal(oversized.status,413);
+});
+
+test('module isolation migration creates tenant-scoped data and fail-closed permission tables',()=>{
+ const migration=read('cloud/migrations/0004_module_isolation.sql');
+ assert.match(migration,/PRIMARY KEY \(tenant_id, module_key\)/);
+ assert.match(migration,/PRIMARY KEY \(tenant_id, user_id, module_key\)/);
+ assert.match(migration,/CHECK \(can_write <= can_read\)/);
+ assert.match(migration,/FOREIGN KEY \(user_id, tenant_id\) REFERENCES users\(id, tenant_id\)/);
+});
+
+test('team page loads the owner module-permissions editor and its script parses',()=>{
+ const page=read('team.html'),script=read('cloud-permissions.js');
+ assert.ok(page.includes('<script src="cloud-permissions.js"></script>'));
+ assert.ok(script.includes("'/api/users/'+encodeURIComponent(userId)+'/permissions'"));
+ assert.doesNotThrow(()=>new Function(script));
+});

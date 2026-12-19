@@ -10,6 +10,21 @@ async function verify(token,secret){try{const [h,p,s]=token.split("."),data=h+".
 async function auth(req,env){const t=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");if(!t)return null;const claims=await verify(t,env.SESSION_SECRET);if(!claims||typeof claims.sub!=="string"||typeof claims.tenant!=="string")return null;const user=await env.DB.prepare("SELECT tenant_id,role,is_active FROM users WHERE id=?").bind(claims.sub).first();if(!user||user.tenant_id!==claims.tenant||user.is_active===0)return null;return {...claims,role:user.role}}
 function canManageCompanyData(session){return session?.role==="owner"}
 function validEmail(s){return typeof s==="string"&&s.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)}
+
+const MODULE_KEYS=Object.freeze(["accounting","sales","purchases","inventory","treasury","production","pos","reports"]);
+function isRecord(value){return !!value&&typeof value==="object"&&!Array.isArray(value)}
+function normalizeModulePermissions(raw){
+ if(!isRecord(raw))return null;
+ for(const [key,value] of Object.entries(raw)){
+  if(!MODULE_KEYS.includes(key)||!isRecord(value)||typeof value.read!=="boolean"||typeof value.write!=="boolean"||(value.write&&!value.read))return null;
+ }
+ return Object.fromEntries(MODULE_KEYS.map(key=>{const value=raw[key]||{};return [key,{read:value.read===true,write:value.write===true}] }));
+}
+async function hasModuleAccess(session,moduleKey,access,env){
+ if(canManageCompanyData(session))return true;
+ const row=await env.DB.prepare("SELECT can_read,can_write FROM tenant_module_permissions WHERE tenant_id=? AND user_id=? AND module_key=?").bind(session.tenant,session.sub,moduleKey).first();
+ return access==="write"?Number(row?.can_write)===1:Number(row?.can_read)===1;
+}
 export function validPayload(payload){if(!payload||typeof payload!=="object"||Array.isArray(payload))return false;const keys=Object.keys(payload);if(keys.length!==2||!keys.includes("simple")||!keys.includes("ledger"))return false;return ["simple","ledger"].every(k=>payload[k]===null||(typeof payload[k]==="object"&&!Array.isArray(payload[k])))}
 async function route(req,env){
  const origin=req.headers.get("Origin");if(origin&&!allowedOrigin(origin))return new Response("Origin not allowed",{status:403});
@@ -47,6 +62,58 @@ async function route(req,env){
  if((req.method==="GET"&&(path==="/api/data"||path==="/api/versions"))&&!canManageCompanyData(session))return reply({error:"قراءة بيانات الشركة وسجل النسخ متاحة لمالك الشركة فقط حتى فصل البيانات والصلاحيات حسب الوحدة."},403);
  if(path==="/api/users"&&!canManageCompanyData(session))return reply({error:"إدارة الموظفين متاحة لمالك الشركة فقط."},403);
 
+
+ const employeePermissionsMatch=path.match(/^\/api\/users\/([0-9a-f-]{36})\/permissions$/i);
+ if(employeePermissionsMatch&&(req.method==="GET"||req.method==="PUT")){
+  if(!canManageCompanyData(session))return reply({error:"إدارة صلاحيات الموظفين متاحة لمالك الشركة فقط."},403);
+  const employeeId=employeePermissionsMatch[1];
+  const target=await env.DB.prepare("SELECT id,role FROM users WHERE id=? AND tenant_id=?").bind(employeeId,session.tenant).first();
+  if(!target)return reply({error:"الموظف غير موجود داخل شركتك."},404);
+  if(target.role==="owner")return reply({error:"لا يمكن تعديل صلاحيات حساب مالك الشركة."},403);
+  if(req.method==="GET"){
+   const rows=await env.DB.prepare("SELECT module_key,can_read,can_write FROM tenant_module_permissions WHERE tenant_id=? AND user_id=?").bind(session.tenant,employeeId).all();
+   const permissions=Object.fromEntries(MODULE_KEYS.map(key=>[key,{read:false,write:false}]));
+   for(const row of rows.results||[])if(MODULE_KEYS.includes(row.module_key))permissions[row.module_key]={read:Number(row.can_read)===1,write:Number(row.can_write)===1};
+   return reply({userId:employeeId,permissions});
+  }
+  const body=await req.json().catch(()=>null),permissions=normalizeModulePermissions(body?.permissions);
+  if(!permissions)return reply({error:"مصفوفة الصلاحيات غير صالحة. استخدم الوحدات المعتمدة، واجعل صلاحية التعديل متضمنة لصلاحية القراءة."},400);
+  const now=new Date().toISOString(),statements=[env.DB.prepare("DELETE FROM tenant_module_permissions WHERE tenant_id=? AND user_id=?").bind(session.tenant,employeeId)];
+  for(const moduleKey of MODULE_KEYS){const access=permissions[moduleKey];if(access.read||access.write)statements.push(env.DB.prepare("INSERT INTO tenant_module_permissions(tenant_id,user_id,module_key,can_read,can_write,updated_at) VALUES(?,?,?,?,?,?)").bind(session.tenant,employeeId,moduleKey,Number(access.read),Number(access.write),now))}
+  await env.DB.batch(statements);
+  return reply({ok:true,userId:employeeId,permissions});
+ }
+ const moduleDataMatch=path.match(/^\/api\/modules\/([a-z-]+)\/data$/i);
+ if(moduleDataMatch){
+  const moduleKey=moduleDataMatch[1].toLowerCase();
+  if(!MODULE_KEYS.includes(moduleKey))return reply({error:"الوحدة المطلوبة غير معتمدة."},404);
+  if(req.method!=="GET"&&req.method!=="PUT")return reply({error:"طريقة الطلب غير مدعومة."},405);
+  const access=req.method==="PUT"?"write":"read";
+  if(!await hasModuleAccess(session,moduleKey,access,env))return reply({error:"لا تملك صلاحية "+(access==="write"?"تعديل":"قراءة")+" هذه الوحدة."},403);
+  if(req.method==="GET"){
+   const row=await env.DB.prepare("SELECT revision,payload,updated_at FROM tenant_module_data WHERE tenant_id=? AND module_key=?").bind(session.tenant,moduleKey).first();
+   if(!row)return reply({module:moduleKey,revision:0,payload:{},updatedAt:null});
+   let payload;try{payload=JSON.parse(row.payload)}catch{return reply({error:"بيانات الوحدة غير قابلة للقراءة."},500)}
+   if(!isRecord(payload))return reply({error:"بنية بيانات الوحدة غير صالحة."},500);
+   return reply({module:moduleKey,revision:row.revision,payload,updatedAt:row.updated_at});
+  }
+  const body=await req.json().catch(()=>null);
+  if(!body||!Number.isInteger(body.expectedRevision)||body.expectedRevision<0||!isRecord(body.payload))return reply({error:"بيانات الحفظ أو رقم الإصدار غير صالحة."},400);
+  const payload=JSON.stringify(body.payload),size=enc.encode(payload).length;
+  if(size>1_500_000)return reply({error:"حجم بيانات الوحدة أكبر من الحد المسموح."},413);
+  const current=await env.DB.prepare("SELECT revision FROM tenant_module_data WHERE tenant_id=? AND module_key=?").bind(session.tenant,moduleKey).first();
+  const now=new Date().toISOString();
+  if(!current){
+   if(body.expectedRevision!==0)return reply({error:"تغيرت بيانات الوحدة أو لم يتم تهيئة إصدارها. أعد التحميل.",conflict:true},409);
+   const inserted=await env.DB.prepare("INSERT INTO tenant_module_data(tenant_id,module_key,revision,payload,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(tenant_id,module_key) DO NOTHING").bind(session.tenant,moduleKey,1,payload,now).run();
+   if(!inserted.meta?.changes)return reply({error:"تم الحفظ من جهاز آخر. أعد تحميل بيانات الوحدة.",conflict:true},409);
+   return reply({ok:true,module:moduleKey,revision:1,updatedAt:now});
+  }
+  if(current.revision!==body.expectedRevision)return reply({error:"توجد تعديلات أحدث على هذه الوحدة. أعد تحميل البيانات قبل الحفظ.",conflict:true},409);
+  const updated=await env.DB.prepare("UPDATE tenant_module_data SET payload=?,revision=revision+1,updated_at=? WHERE tenant_id=? AND module_key=? AND revision=?").bind(payload,now,session.tenant,moduleKey,body.expectedRevision).run();
+  if(!updated.meta?.changes)return reply({error:"تم الحفظ من جهاز آخر. أعد تحميل بيانات الوحدة.",conflict:true},409);
+  return reply({ok:true,module:moduleKey,revision:body.expectedRevision+1,updatedAt:now});
+ }
  const employeeMatch=path.match(/^\/api\/users\/([0-9a-f-]{36})$/i);
  if(req.method==="PATCH"&&employeeMatch){
   if(!canManageCompanyData(session))return reply({error:"تعديل الموظفين متاح لمالك الشركة فقط."},403);

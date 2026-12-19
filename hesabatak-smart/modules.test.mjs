@@ -48,3 +48,30 @@ test('accounting page preserves its existing data key and includes the new repor
   assert.ok(html.includes('localStorage.setItem(KEY,JSON.stringify(db))'), 'existing local data must still be saved');
 });
 
+test('all application inline scripts parse before deployment', () => {
+  const pages = ['index.html', 'accounting.html', 'operations.html', 'pos.html', 'production.html', 'team.html', 'modules.html'];
+  for (const page of pages) {
+    const html = read(page);
+    for (const match of html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)) {
+      if (/\\bsrc\\s*=/.test(match[1])) continue;
+      assert.doesNotThrow(() => new Function(match[2]), `inline JavaScript syntax error in ${page}`);
+    }
+  }
+});
+
+test('all local page links and their section anchors resolve', () => {
+  const pages = ['index.html', 'accounting.html', 'operations.html', 'pos.html', 'production.html', 'team.html', 'modules.html'];
+  const htmlByPage = Object.fromEntries(pages.map(page => [page, read(page)]));
+  for (const [page, html] of Object.entries(htmlByPage)) {
+    for (const [, href] of html.matchAll(/href=["']([^"']+)["']/g)) {
+      if (/^(?:https?:|mailto:|tel:|javascript:)/i.test(href)) continue;
+      const [file, fragment] = href.split('#');
+      const targetPage = file || page;
+      assert.ok(htmlByPage[targetPage], `missing local page ${targetPage} linked from ${page}`);
+      if (fragment) {
+        const escaped = fragment.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');
+        assert.match(htmlByPage[targetPage], new RegExp(`\\\\bid=["']${escaped}["']`), `missing #${fragment} in ${targetPage}`);
+      }
+    }
+  }
+});

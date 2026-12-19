@@ -678,3 +678,32 @@ test('cloud company registration rejects overlong email addresses before databas
   assert.equal(response.status, 400);
   assert.equal(db.statements.length, 0, 'invalid registration email must be rejected before database access');
 });
+
+
+test('unauthenticated company data and backup-history reads return 401 before querying protected records', async () => {
+  const db = fakeCloudDb('tenant-unauthenticated-reads');
+  const env = { DB: db, SESSION_SECRET: 'test-secret' };
+  for (const path of ['/api/data', '/api/versions']) {
+    const response = await worker.fetch(new Request('https://cloud.example' + path), env);
+    assert.equal(response.status, 401, path + ' must require a valid session');
+  }
+  assert.equal(db.statements.length, 0, 'unauthenticated requests must not query company data or backup history');
+});
+
+test('cloud employee creation rejects overlong email before checking duplicates or deriving a password hash', async () => {
+  const tenantId = 'tenant-staff-email-limit';
+  const db = fakeCloudDb(tenantId);
+  const token = await testCloudToken('user-staff-email-limit', tenantId);
+  const response = await worker.fetch(new Request('https://cloud.example/api/users', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: 'a'.repeat(245) + '@example.com',
+      password: 'A-long-safe-password-2026',
+      role: 'accountant',
+    }),
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(response.status, 400);
+  assert.equal(db.statements.length, 1, 'only the session user lookup may run; duplicate-email lookup must not run');
+  assert.match(db.statements[0].sql, /SELECT tenant_id,role,is_active FROM users/);
+});

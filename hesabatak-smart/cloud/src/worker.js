@@ -11,12 +11,13 @@ async function auth(req,env){const t=(req.headers.get("Authorization")||"").repl
 function validEmail(s){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)}
 export function validPayload(payload){if(!payload||typeof payload!=="object"||Array.isArray(payload))return false;const keys=Object.keys(payload);if(keys.length!==2||!keys.includes("simple")||!keys.includes("ledger"))return false;return ["simple","ledger"].every(k=>payload[k]===null||(typeof payload[k]==="object"&&!Array.isArray(payload[k])))}
 async function route(req,env){
- const origin=req.headers.get("Origin");if(origin&&!allowedOrigin(origin))return new Response("Origin not allowed",{status:403});\n const reply=(data,status=200)=>reply(data,status,req);\n const url=new URL(req.url),path=url.pathname;
+ const origin=req.headers.get("Origin");if(origin&&!allowedOrigin(origin))return new Response("Origin not allowed",{status:403});
+ const reply=(data,status=200)=>json(data,status,req);\n const url=new URL(req.url),path=url.pathname;
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:corsHeaders(req)});
  if(!env.DB||!env.SESSION_SECRET)return reply({error:"Cloudflare D1 or SESSION_SECRET is not configured."},503);
  if(req.method==="GET"&&path==="/api/health")return reply({ok:true,service:"hesabatak-smart-db",version:1});
  if(req.method==="POST"&&path==="/api/register"){
-  const body=await req.reply().catch(()=>null);if(!body)return reply({error:"Invalid JSON."},400);
+  const body=await req.json().catch(()=>null);if(!body)return reply({error:"Invalid JSON."},400);
   const name=String(body.companyName||"").trim(),email=String(body.email||"").trim().toLowerCase(),password=String(body.password||"");
   if(name.length<2||name.length>120||!validEmail(email)||password.length<10||password.length>200)return reply({error:"أدخل اسم شركة وبريدًا صحيحًا وكلمة مرور من 10 أحرف على الأقل."},400);
   const existing=await env.DB.prepare("SELECT id FROM users WHERE email=?").bind(email).first();if(existing)return reply({error:"هذا البريد مسجل بالفعل. استخدم تسجيل الدخول."},409);
@@ -30,7 +31,7 @@ async function route(req,env){
   return reply({token,company:{id:tenantId,name,email},expiresIn:28800},201);
  }
  if(req.method==="POST"&&path==="/api/login"){
-  const body=await req.reply().catch(()=>null);if(!body)return reply({error:"Invalid JSON."},400);
+  const body=await req.json().catch(()=>null);if(!body)return reply({error:"Invalid JSON."},400);
   const email=String(body.email||"").trim().toLowerCase(),password=String(body.password||"");
   const row=await env.DB.prepare("SELECT u.id,u.tenant_id,u.password_salt,u.password_hash,u.role,t.name AS company_name FROM users u JOIN tenants t ON t.id=u.tenant_id WHERE u.email=?").bind(email).first();
   if(!row)return reply({error:"بيانات الدخول غير صحيحة."},401);
@@ -50,7 +51,7 @@ async function route(req,env){
   return reply({versions:rows.results||[]});
  }
  if(req.method==="POST"&&path==="/api/restore"){
-  const body=await req.reply().catch(()=>null);
+  const body=await req.json().catch(()=>null);
   if(!body||!Number.isInteger(body.expectedRevision)||!Number.isInteger(body.targetRevision)||body.targetRevision<0||body.targetRevision===body.expectedRevision)return reply({error:"حدد إصدارًا سابقًا صالحًا للاستعادة."},400);
   const now=new Date().toISOString();
   const results=await env.DB.batch([
@@ -63,7 +64,7 @@ async function route(req,env){
   return reply({ok:true,revision:row.revision,restoredFrom:body.targetRevision,updatedAt:now});
  }
  if(req.method==="PUT"&&path==="/api/data"){
-  const body=await req.reply().catch(()=>null);if(!body||!Number.isInteger(body.expectedRevision)||!validPayload(body.payload))return reply({error:"بيانات المزامنة غير مكتملة أو تحتوي على حقول غير معتمدة."},400);
+  const body=await req.json().catch(()=>null);if(!body||!Number.isInteger(body.expectedRevision)||!validPayload(body.payload))return reply({error:"بيانات المزامنة غير مكتملة أو تحتوي على حقول غير معتمدة."},400);
   const size=enc.encode(JSON.stringify(body.payload)).length;if(size>4_500_000)return reply({error:"حجم البيانات أكبر من الحد المسموح."},413);
   const now=new Date().toISOString(),payload=JSON.stringify(body.payload);
   const results=await env.DB.batch([

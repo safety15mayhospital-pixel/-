@@ -52,8 +52,12 @@ async function route(req,env){
   const body=await req.json().catch(()=>null);if(!body||!Number.isInteger(body.expectedRevision)||!body.payload||typeof body.payload!=="object")return json({error:"بيانات المزامنة غير مكتملة."},400);
   const size=enc.encode(JSON.stringify(body.payload)).length;if(size>4_500_000)return json({error:"حجم البيانات أكبر من الحد المسموح."},413);
   const now=new Date().toISOString(),payload=JSON.stringify(body.payload);
-  const result=await env.DB.prepare("UPDATE app_data SET payload=?,revision=revision+1,updated_at=? WHERE tenant_id=? AND revision=?").bind(payload,now,session.tenant,body.expectedRevision).run();
-  if(!result.meta.changes)return json({error:"حدث تحديث من جهاز آخر. أعد تحميل بيانات السحابة قبل الحفظ.",conflict:true},409);
+  const results=await env.DB.batch([
+   env.DB.prepare("INSERT INTO app_data_versions(tenant_id,revision,payload,updated_at,archived_at) SELECT tenant_id,revision,payload,updated_at,? FROM app_data WHERE tenant_id=? AND revision=?").bind(now,session.tenant,body.expectedRevision),
+   env.DB.prepare("UPDATE app_data SET payload=?,revision=revision+1,updated_at=? WHERE tenant_id=? AND revision=?").bind(payload,now,session.tenant,body.expectedRevision),
+   env.DB.prepare("DELETE FROM app_data_versions WHERE tenant_id=? AND revision NOT IN (SELECT revision FROM app_data_versions WHERE tenant_id=? ORDER BY revision DESC LIMIT 20)").bind(session.tenant,session.tenant)
+  ]);
+  if(!results[1].meta.changes)return json({error:"حدث تحديث من جهاز آخر. أعد تحميل بيانات السحابة قبل الحفظ.",conflict:true},409);
   const row=await env.DB.prepare("SELECT revision FROM app_data WHERE tenant_id=?").bind(session.tenant).first();
   return json({ok:true,revision:row.revision,updatedAt:now});
  }

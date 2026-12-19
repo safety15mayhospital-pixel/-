@@ -1022,3 +1022,26 @@ test('atomic module endpoint caps the streamed JSON request before parsing or st
  assert.equal(db.batchCalls,0);
  assert.equal(db.statements.some(s=>s.sql.includes("tenant_module_permissions")),false);
 });
+
+
+test('module cloud client exposes only allowlisted module APIs and keeps legacy storage untouched', () => {
+ const source=read('module-cloud.js');
+ assert.ok(source.includes("globalThis.HesabatakModuleCloud=Object.freeze({modules:MODULES,read,write,transaction})"));
+ assert.ok(source.includes("'/api/modules/'+module+'/data'"));
+ assert.ok(source.includes("'/api/modules/transaction'"));
+ assert.ok(source.includes("sessionStorage.getItem(TOKEN_KEY)"));
+ assert.ok(!source.includes("'/api/data'"));
+ assert.ok(!source.includes('localStorage.setItem('));
+ assert.ok(!source.includes('localStorage.removeItem('));
+ assert.ok(source.includes("credentials:'omit'"));
+});
+
+test('module cloud client validates module names, revisions, and transaction uniqueness before network writes', () => {
+ const source=read('module-cloud.js');
+ assert.ok(source.includes('MODULES=Object.freeze'));
+ assert.ok(source.includes('Number.isSafeInteger(expectedRevision)'));
+ assert.ok(source.includes('if(seen.has(module))'));
+ assert.ok(source.includes('1500000'));
+ assert.ok(source.includes('4500000'));
+ assert.ok(source.includes('error.conflict=response.status===409'));
+});

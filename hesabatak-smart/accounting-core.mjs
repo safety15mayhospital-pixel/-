@@ -80,3 +80,67 @@ export function financialSummary(ledger, options = {}) {
   const assets = sum("asset"), liabilities = sum("liability"), equity = sum("equity");
   return { revenueMinor: revenue, expenseMinor: expenses, netProfitMinor: netProfit, assetsMinor: assets, liabilitiesMinor: liabilities, equityMinor: equity, balanceCheckMinor: assets - liabilities - equity - netProfit };
 }
+
+
+function postedLines(ledger, { from, to } = {}) {
+  return ledger.entries
+    .filter(entry => entry.status === "posted" && (!from || entry.date >= from) && (!to || entry.date <= to))
+    .flatMap(entry => entry.lines.map(line => ({ ...line, entryId: entry.id, date: entry.date, description: entry.description })));
+}
+
+function accountNormalBalance(account) {
+  return NORMAL[account.type] === "debit" ? 1 : -1;
+}
+
+export function accountStatement(ledger, accountCode, { from, to } = {}) {
+  const account = ledger.accounts.find(item => item.code === accountCode);
+  assert(account, "الحساب غير موجود");
+  const normal = accountNormalBalance(account);
+  const all = postedLines(ledger);
+  const openingMinor = all
+    .filter(line => from && line.date < from && line.accountCode === accountCode)
+    .reduce((sum, line) => sum + (line.debitMinor - line.creditMinor) * normal, 0);
+  let running = openingMinor;
+  const movements = postedLines(ledger, { from, to })
+    .filter(line => line.accountCode === accountCode)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.entryId.localeCompare(b.entryId))
+    .map(line => {
+      running += (line.debitMinor - line.creditMinor) * normal;
+      return { ...line, balanceMinor: running };
+    });
+  return { account, openingMinor, movements, closingMinor: running };
+}
+
+export function generalLedger(ledger, options = {}) {
+  return ledger.accounts
+    .filter(account => account.active !== false)
+    .map(account => accountStatement(ledger, account.code, options))
+    .filter(statement => statement.openingMinor !== 0 || statement.movements.length > 0);
+}
+
+export function incomeStatement(ledger, { from, to } = {}) {
+  const rows = trialBalance(ledger, { from, to });
+  const revenues = rows.filter(row => row.type === "revenue");
+  const expenses = rows.filter(row => row.type === "expense");
+  const revenueMinor = revenues.reduce((sum, row) => sum + row.balanceMinor, 0);
+  const expenseMinor = expenses.reduce((sum, row) => sum + row.balanceMinor, 0);
+  return { revenues, expenses, revenueMinor, expenseMinor, netProfitMinor: revenueMinor - expenseMinor };
+}
+
+export function balanceSheet(ledger, { asOf } = {}) {
+  const rows = trialBalance(ledger, { to: asOf });
+  const assets = rows.filter(row => row.type === "asset");
+  const liabilities = rows.filter(row => row.type === "liability");
+  const equity = rows.filter(row => row.type === "equity");
+  const income = incomeStatement(ledger, { to: asOf });
+  const sum = list => list.reduce((total, row) => total + row.balanceMinor, 0);
+  const assetsMinor = sum(assets);
+  const liabilitiesMinor = sum(liabilities);
+  const equityMinor = sum(equity);
+  const retainedResultMinor = income.netProfitMinor;
+  return {
+    assets, liabilities, equity, retainedResultMinor, assetsMinor, liabilitiesMinor,
+    equityMinor, totalEquityAndLiabilitiesMinor: liabilitiesMinor + equityMinor + retainedResultMinor,
+    differenceMinor: assetsMinor - liabilitiesMinor - equityMinor - retainedResultMinor
+  };
+}

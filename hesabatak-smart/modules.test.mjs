@@ -211,3 +211,10 @@ test('invoice bank settlement posts to the bank and purchase returns debit the s
   assert.ok(html.includes("doc.settlement==='bank'?'1120':'1110'"), 'purchase returns must reverse the original bank or cash account');
   assert.ok(html.includes("doc.paymentMethod==='bank'||doc.settlement==='bank'?'1120':'1110'"), 'sales returns must reverse the original bank or cash account');
 });
+
+test('cloud API revalidates the signed user and tenant against D1 for every protected request', () => {
+  const worker = read('cloud/src/worker.js');
+  assert.ok(worker.includes('SELECT tenant_id,role FROM users WHERE id=?'), 'authenticated requests must verify that the user still exists');
+  assert.ok(worker.includes('user.tenant_id!==claims.tenant'), 'a token must not access a different tenant');
+  assert.ok(worker.includes('return {...claims,role:user.role}'), 'the database role must override the role embedded in the token');
+});

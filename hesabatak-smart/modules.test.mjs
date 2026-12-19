@@ -52,8 +52,8 @@ test('all application inline scripts parse before deployment', () => {
   const pages = ['index.html', 'accounting.html', 'operations.html', 'pos.html', 'production.html', 'team.html', 'modules.html'];
   for (const page of pages) {
     const html = read(page);
-    for (const match of html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)) {
-      if (/\\bsrc\\s*=/.test(match[1])) continue;
+    for (const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+      if (/\bsrc\s*=/.test(match[1])) continue;
       assert.doesNotThrow(() => new Function(match[2]), `inline JavaScript syntax error in ${page}`);
     }
   }

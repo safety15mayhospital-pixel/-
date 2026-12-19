@@ -340,7 +340,7 @@ function fakeCloudDb(tenantId, versions = [], restoreChanges = 1, role = 'owner'
         args: [],
         bind(...args) { this.args = args; return this; },
         async first() {
-          if (sql.includes('SELECT tenant_id,role,is_active FROM users')) return { tenant_id: tenantId, role, is_active: isActive };
+          if (sql.includes('SELECT tenant_id,role,is_active FROM users')) return { tenant_id: tenantId, role, is_active: isActive };\n          if (sql.includes('SELECT id,role FROM users WHERE id=? AND tenant_id=?')) return { id: '11111111-1111-4111-8111-111111111111', role: 'accountant' };
           if (sql.includes('SELECT revision FROM app_data WHERE tenant_id=?')) return { revision: 9 };
           return null;
         },
@@ -522,4 +522,22 @@ test('employee active-status migration is included in the cloud migration sequen
   const migration = read('cloud/migrations/0003_user_status.sql');
   assert.match(migration, /ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1/);
   assert.match(migration, /idx_users_tenant_active/);
+});
+
+test('company owner can change employee role and deactivate access in one scoped update', async () => {
+  const tenantId = 'tenant-staff-update';
+  const db = fakeCloudDb(tenantId);
+  const token = await testCloudToken('user-staff-update', tenantId);
+  const response = await worker.fetch(new Request('https://cloud.example/api/users/11111111-1111-4111-8111-111111111111', {
+    method: 'PATCH',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ role: 'cashier', isActive: false }),
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.user.role, 'cashier');
+  assert.equal(result.user.is_active, false);
+  const update = db.statements.find(statement => statement.sql.startsWith('UPDATE users SET role='));
+  assert.deepEqual(update.args, ['cashier', 0, '11111111-1111-4111-8111-111111111111', tenantId]);
+  assert.match(update.sql, /role!='owner'/, 'owner account must not be editable through employee management');
 });

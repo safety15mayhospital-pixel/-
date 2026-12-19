@@ -76,3 +76,12 @@ test('all local page links and their section anchors resolve', () => {
     }
   }
 });
+
+test('operations supports direct income and expense vouchers without a customer or supplier', () => {
+  const html = read('operations.html');
+  for (const fragment of [
+    'value="income"', 'value="expense"', 'id="voucherOffsetAccount"',
+    "kind==='income'?'revenue':'expense'",
+    "offsetAccount:direct?offsetCode:null"
+  ]) assert.ok(html.includes(fragment), `missing direct voucher support: ${fragment}`);
+});

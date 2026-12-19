@@ -191,16 +191,16 @@ test('failed warehouse transfer restores both warehouse balances and ledger snap
 test('failed production and factory-cost postings restore inventory and ledger snapshots', () => {
   const html = read('production.html');
   for (const [handler, label] of [
-    ["document.getElementById('saveProduction').onclick=()=>{const beforeState=JSON.stringify(db);try{", 'production order'],
-    ["document.getElementById('saveFactoryCost').onclick=()=>{const beforeState=JSON.stringify(db);try{", 'factory cost'],
-    ["document.getElementById('allocateFactoryCost').onclick=()=>{const beforeState=JSON.stringify(db);try{", 'factory cost allocation']
+    ["document.getElementById('saveProduction').onclick=async()=>{const beforeState=JSON.stringify(db);try{", 'production order'],
+    ["document.getElementById('saveFactoryCost').onclick=async()=>{const beforeState=JSON.stringify(db);try{", 'factory cost'],
+    ["document.getElementById('allocateFactoryCost').onclick=async()=>{const beforeState=JSON.stringify(db);try{", 'factory cost allocation']
   ]) assert.ok(html.includes(handler), label + ' must snapshot data before posting');
   assert.ok((html.match(/db=JSON.parse\(beforeState\);try\{save\(\)\}catch\{\}render\(\);alert\(e\.message\)\}\};/g)||[]).length >= 3, 'all production posting failures must restore the saved database snapshot');
 });
 
 test('failed POS checkout restores inventory, shift totals, and ledger snapshot', () => {
   const html = read('pos.html');
-  assert.ok(html.includes("function checkout(){const beforeState=JSON.stringify(db);try{"), 'POS checkout must snapshot shared data before posting');
+  assert.ok(html.includes("async function checkout(){const beforeState=JSON.stringify(db);try{"), 'POS checkout must snapshot shared data before posting');
   assert.ok(html.includes("}catch(e){db=JSON.parse(beforeState);try{save()}catch{}fill();msg(e.message)}}\nfunction printReceipt"), 'failed POS checkout must restore persisted and in-memory data');
 });
 
@@ -218,8 +218,8 @@ test('POS card-sale returns reverse into the original bank account', () => {
 
 test('failed POS shift open and close restore the saved session state', () => {
   const html = read('pos.html');
-  assert.ok(html.includes("function openShift(){const beforeState=JSON.stringify(db);try{"), 'opening a POS shift must snapshot data');
-  assert.ok(html.includes("function closeShift(){const beforeState=JSON.stringify(db);try{"), 'closing a POS shift must snapshot data');
+  assert.ok(html.includes("async function openShift(){const beforeState=JSON.stringify(db);try{"), 'opening a POS shift must snapshot data');
+  assert.ok(html.includes("async function closeShift(){const beforeState=JSON.stringify(db);try{"), 'closing a POS shift must snapshot data');
 });
 
 test('invoice bank settlement posts to the bank and purchase returns debit the same bank', () => {

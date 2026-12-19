@@ -184,3 +184,95 @@ test('operations routes invoice, return, voucher, treasury and warehouse updates
   ]) assert.ok(html.includes(fragment), 'missing cloud mutation integration: ' + fragment);
   assert.ok(html.includes("document.getElementById('addParty').onclick=()=>{"), 'party creation stays on its append-only manual sync path');
 });
+
+test('manufacturing orders sync inventory and production modules together', async () => {
+  const before = baselineLedger();
+  before.products = [
+    { sku: 'FG-1', qty: 0, costMinor: 0, warehouseQty: { 'WH-1': 0 } },
+    { sku: 'RM-1', qty: 10, costMinor: 100, warehouseQty: { 'WH-1': 10 } }
+  ];
+  before.warehouses = [{ id: 'WH-1', name: 'الرئيسي' }];
+  before.recipes = [{ finishedSku: 'FG-1', components: [{ sku: 'RM-1', qty: 2 }] }];
+  before.productionOrders = [];
+  before.factoryCosts = [];
+  const after = structuredClone(before);
+  after.products[0].qty = 2;
+  after.products[0].warehouseQty['WH-1'] = 2;
+  after.products[1].qty = 6;
+  after.products[1].warehouseQty['WH-1'] = 6;
+  after.productionOrders.push({ id: 'PRD-00001', finishedSku: 'FG-1', qty: 2, warehouseId: 'WH-1' });
+
+  const calls = installCloud('session-token', splitLegacyLedger(before));
+  const result = await syncLedgerMutation(before, after);
+
+  assert.deepEqual(result.modules, ['inventory', 'production']);
+  assert.deepEqual(calls.updates.map((item) => item.module), ['inventory', 'production']);
+});
+
+test('factory costs and their journal postings sync accounting and production atomically', async () => {
+  const before = baselineLedger();
+  before.factoryCosts = [];
+  const after = structuredClone(before);
+  after.entries.push({ id: 'JE-000001', description: 'تكلفة صناعية', lines: [] });
+  after.next = 2;
+  after.factoryCosts.push({ id: 'FC-00001', amountMinor: 25000, allocated: false, entryId: 'JE-000001' });
+
+  const calls = installCloud('session-token', splitLegacyLedger(before));
+  const result = await syncLedgerMutation(before, after);
+
+  assert.deepEqual(result.modules, ['accounting', 'production']);
+  assert.deepEqual(calls.updates.map((item) => item.module), ['accounting', 'production']);
+});
+
+test('POS checkout syncs accounting, sales, inventory and shift totals in one transaction', async () => {
+  const before = baselineLedger();
+  before.products = [{ sku: 'A-1', qty: 5, costMinor: 3000, warehouseQty: { 'WH-1': 5 } }];
+  before.warehouses = [{ id: 'WH-1', name: 'الرئيسي' }];
+  before.posSessions = [{ id: 'SHIFT-1', salesCount: 0, cashSalesMinor: 0, cardSalesMinor: 0 }];
+  const after = structuredClone(before);
+  after.entries.push({ id: 'JE-000001', description: 'مبيعات نقاط بيع', lines: [] });
+  after.entries.push({ id: 'JE-000002', description: 'تكلفة مبيعات نقاط بيع', lines: [] });
+  after.next = 3;
+  after.products[0].qty = 4;
+  after.products[0].warehouseQty['WH-1'] = 4;
+  after.documents.push({
+    pos: true, type: 'بيع', ref: 'POS-000001', entryId: 'JE-000001',
+    items: [{ sku: 'A-1', qty: 1 }]
+  });
+  after.posSessions[0].salesCount = 1;
+  after.posSessions[0].cashSalesMinor = 5000;
+
+  const calls = installCloud('session-token', splitLegacyLedger(before));
+  const result = await syncLedgerMutation(before, after);
+
+  assert.deepEqual(result.modules, ['accounting', 'sales', 'inventory', 'pos']);
+  assert.deepEqual(calls.updates.map((item) => item.module), result.modules);
+  assert.equal(calls.updates.find((item) => item.module === 'pos').payload.posSessions[0].salesCount, 1);
+  assert.equal(calls.updates.find((item) => item.module === 'sales').payload.documents[0].ref, 'POS-000001');
+});
+
+test('production and POS pages load the shared sync adapter and sync every operational write', () => {
+  const production = readFileSync(new URL('./production.html', import.meta.url), 'utf8');
+  const pos = readFileSync(new URL('./pos.html', import.meta.url), 'utf8');
+  const common = [
+    'async function syncCloudMutation(beforeSnapshot,afterSnapshot)',
+    '<script type="module" src="ledger-cloud.mjs"></script>'
+  ];
+  for (const fragment of common) {
+    assert.ok(production.includes(fragment), 'production page missing shared adapter integration: ' + fragment);
+    assert.ok(pos.includes(fragment), 'POS page missing shared adapter integration: ' + fragment);
+  }
+  for (const fragment of [
+    "document.getElementById('saveRecipe').onclick=async()=>{",
+    "document.getElementById('saveProduction').onclick=async()=>{",
+    "document.getElementById('saveFactoryCost').onclick=async()=>{",
+    "document.getElementById('allocateFactoryCost').onclick=async()=>{",
+    'await syncCloudMutation(beforeState,db)'
+  ]) assert.ok(production.includes(fragment), 'production page missing: ' + fragment);
+  for (const fragment of [
+    'async function checkout(){',
+    'async function openShift(){',
+    'async function closeShift(){',
+    'await syncCloudMutation(beforeState,db)'
+  ]) assert.ok(pos.includes(fragment), 'POS page missing: ' + fragment);
+});

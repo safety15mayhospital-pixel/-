@@ -222,7 +222,7 @@ test('invoice bank settlement posts to the bank and purchase returns debit the s
 
 test('cloud API revalidates the signed user and tenant against D1 for every protected request', () => {
   const worker = read('cloud/src/worker.js');
-  assert.ok(worker.includes('SELECT tenant_id,role FROM users WHERE id=?'), 'authenticated requests must verify that the user still exists');
+  assert.ok(worker.includes('SELECT tenant_id,role,is_active FROM users WHERE id=?'), 'authenticated requests must verify that the user still exists and is active');
   assert.ok(worker.includes('user.tenant_id!==claims.tenant'), 'a token must not access a different tenant');
   assert.ok(worker.includes('return {...claims,role:user.role}'), 'the database role must override the role embedded in the token');
 });
@@ -330,7 +330,7 @@ async function testCloudToken(sub, tenant) {
   return data + '.' + encode(new Uint8Array(signature));
 }
 
-function fakeCloudDb(tenantId, versions = [], restoreChanges = 1, role = 'owner', isActive = 1) {
+function fakeCloudDb(tenantId, versions = [], restoreChanges = 1, role = 'owner', isActive = 1, employeeActive = 1) {
   const statements = [];
   const db = {
     statements,
@@ -341,7 +341,7 @@ function fakeCloudDb(tenantId, versions = [], restoreChanges = 1, role = 'owner'
         bind(...args) { this.args = args; return this; },
         async first() {
           if (sql.includes('SELECT tenant_id,role,is_active FROM users')) return { tenant_id: tenantId, role, is_active: isActive };
-          if (sql.includes('SELECT id,role,is_active FROM users WHERE id=? AND tenant_id=?')) return { id: '11111111-1111-4111-8111-111111111111', role: 'accountant', is_active: isActive };
+          if (sql.includes('SELECT id,role,is_active FROM users WHERE id=? AND tenant_id=?')) return { id: '11111111-1111-4111-8111-111111111111', role: 'accountant', is_active: employeeActive };
           if (sql.includes('SELECT revision FROM app_data WHERE tenant_id=?')) return { revision: 9 };
           return null;
         },
@@ -545,7 +545,7 @@ test('company owner can change employee role and deactivate access in one scoped
 
 test('changing an inactive employee role does not reactivate the account', async () => {
   const tenantId = 'tenant-staff-role-only';
-  const db = fakeCloudDb(tenantId, [], 1, 'owner', 0);
+  const db = fakeCloudDb(tenantId, [], 1, 'owner', 1, 0);
   const token = await testCloudToken('user-staff-role-only', tenantId);
   const response = await worker.fetch(new Request('https://cloud.example/api/users/11111111-1111-4111-8111-111111111111', {
     method: 'PATCH',

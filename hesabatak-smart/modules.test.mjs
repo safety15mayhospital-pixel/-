@@ -218,3 +218,8 @@ test('cloud API revalidates the signed user and tenant against D1 for every prot
   assert.ok(worker.includes('user.tenant_id!==claims.tenant'), 'a token must not access a different tenant');
   assert.ok(worker.includes('return {...claims,role:user.role}'), 'the database role must override the role embedded in the token');
 });
+
+test('cloud bearer parsing accepts normal Authorization headers', () => {
+  const worker = read('cloud/src/worker.js');
+  assert.ok(worker.includes('replace(/^Bearer\\\\s+/i,"")'), 'bearer prefix must be matched with a whitespace expression, not a literal backslash');
+});

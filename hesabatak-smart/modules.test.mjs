@@ -323,6 +323,7 @@ function fakeCloudDb(tenantId, versions = [], restoreChanges = 1) {
           return null;
         },
         async all() { return { results: versions }; },
+        async run() { return { meta: { changes: 1 } }; },
       };
       statements.push(statement);
       return statement;

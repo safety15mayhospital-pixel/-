@@ -104,3 +104,10 @@ test('POS and production refresh from the shared ledger without changing its key
     assert.ok(html.includes("window.addEventListener('storage'"), `${page} must refresh when another tab saves`);
   }
 });
+
+test('cloud sync defaults to the deployed company service and its script parses', () => {
+  const cloud = read('cloud-sync.js');
+  assert.ok(cloud.includes("const DEFAULT_API='https://hesabatak-smart-db.safety15mayhospital.workers.dev'"), 'cloud sync should be preconfigured with the deployed Worker');
+  assert.ok(cloud.includes('api=localStorage.getItem(API)||DEFAULT_API'), 'a saved custom endpoint must take priority over the default');
+  assert.doesNotThrow(() => new Function(cloud), 'cloud sync script must be valid JavaScript');
+});

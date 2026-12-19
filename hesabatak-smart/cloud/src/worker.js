@@ -12,7 +12,8 @@ function validEmail(s){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)}
 export function validPayload(payload){if(!payload||typeof payload!=="object"||Array.isArray(payload))return false;const keys=Object.keys(payload);if(keys.length!==2||!keys.includes("simple")||!keys.includes("ledger"))return false;return ["simple","ledger"].every(k=>payload[k]===null||(typeof payload[k]==="object"&&!Array.isArray(payload[k])))}
 async function route(req,env){
  const origin=req.headers.get("Origin");if(origin&&!allowedOrigin(origin))return new Response("Origin not allowed",{status:403});
- const reply=(data,status=200)=>json(data,status,req);\n const url=new URL(req.url),path=url.pathname;
+ const reply=(data,status=200)=>json(data,status,req);
+ const url=new URL(req.url),path=url.pathname;
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:corsHeaders(req)});
  if(!env.DB||!env.SESSION_SECRET)return reply({error:"Cloudflare D1 or SESSION_SECRET is not configured."},503);
  if(req.method==="GET"&&path==="/api/health")return reply({ok:true,service:"hesabatak-smart-db",version:1});

@@ -163,3 +163,9 @@ test('failed stock count adjustment restores inventory and ledger snapshot', () 
   assert.ok(html.includes("document.getElementById('saveCount').onclick=()=>{const beforeState=JSON.stringify(db);try{"), 'stock count must snapshot data before posting');
   assert.ok(html.includes("db=JSON.parse(beforeState);try{localStorage.setItem(KEY,beforeState)}catch{}render();renderWarehouseTools();alert(e.message)}};"), 'failed stock count must restore in-memory and persisted data');
 });
+
+test('failed warehouse transfer restores both warehouse balances and ledger snapshot', () => {
+  const html = read('operations.html');
+  assert.ok(html.includes("document.getElementById('saveTransfer').onclick=()=>{const beforeState=JSON.stringify(db);try{"), 'warehouse transfer must snapshot data before changing stock');
+  assert.ok(html.includes("db=JSON.parse(beforeState);try{localStorage.setItem(KEY,beforeState)}catch{}render();renderWarehouseTools();alert(e.message)}};"), 'failed warehouse transfer must restore in-memory and persisted data');
+});

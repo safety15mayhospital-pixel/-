@@ -11,16 +11,17 @@ async function auth(req,env){const t=(req.headers.get("Authorization")||"").repl
 function canManageCompanyData(session){return session?.role==="owner"}
 function validEmail(s){return typeof s==="string"&&s.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)}
 
-const MODULE_KEYS=Object.freeze(["accounting","sales","purchases","inventory","treasury","production","pos","reports"]);
+const MODULE_KEYS=Object.freeze(["accounting","parties","sales","purchases","inventory","treasury","production","pos","reports"]);
 function isRecord(value){return !!value&&typeof value==="object"&&!Array.isArray(value)}
 function normalizeModulePermissions(raw){
  if(!isRecord(raw))return null;
  for(const [key,value] of Object.entries(raw)){
-  if(!MODULE_KEYS.includes(key)||!isRecord(value)||typeof value.read!=="boolean"||typeof value.write!=="boolean"||(value.write&&!value.read))return null;
+  if(!MODULE_KEYS.includes(key)||!isRecord(value)||typeof value.read!=="boolean"||typeof value.write!=="boolean"||(value.write&&!value.read)||(key==="reports"&&value.write))return null;
  }
  return Object.fromEntries(MODULE_KEYS.map(key=>{const value=raw[key]||{};return [key,{read:value.read===true,write:value.write===true}] }));
 }
 async function hasModuleAccess(session,moduleKey,access,env){
+ if(access==="write"&&moduleKey==="reports")return false;
  if(canManageCompanyData(session))return true;
  const row=await env.DB.prepare("SELECT can_read,can_write FROM tenant_module_permissions WHERE tenant_id=? AND user_id=? AND module_key=?").bind(session.tenant,session.sub,moduleKey).first();
  return access==="write"?Number(row?.can_write)===1:Number(row?.can_read)===1;

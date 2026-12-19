@@ -3,7 +3,7 @@
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_id_tenant_unique ON users(id, tenant_id);
 CREATE TABLE IF NOT EXISTS tenant_module_data (
   tenant_id TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
-  module_key TEXT NOT NULL CHECK (module_key IN ('accounting','sales','purchases','inventory','treasury','production','pos','reports')),
+  module_key TEXT NOT NULL CHECK (module_key IN ('accounting','parties','sales','purchases','inventory','treasury','production','pos','reports')),
   revision INTEGER NOT NULL DEFAULT 0 CHECK (revision >= 0),
   payload TEXT NOT NULL,
   updated_at TEXT NOT NULL,
@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS tenant_module_data (
 CREATE TABLE IF NOT EXISTS tenant_module_permissions (
   tenant_id TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
   user_id TEXT NOT NULL,
-  module_key TEXT NOT NULL CHECK (module_key IN ('accounting','sales','purchases','inventory','treasury','production','pos','reports')),
+  module_key TEXT NOT NULL CHECK (module_key IN ('accounting','parties','sales','purchases','inventory','treasury','production','pos','reports')),
   can_read INTEGER NOT NULL DEFAULT 0 CHECK (can_read IN (0, 1)),
   can_write INTEGER NOT NULL DEFAULT 0 CHECK (can_write IN (0, 1)),
   updated_at TEXT NOT NULL,

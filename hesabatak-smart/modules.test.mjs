@@ -4,6 +4,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import worker, { validPayload } from './cloud/src/worker.js';
+import { splitLegacyLedger, mergeLegacyLedger, splitLegacyCompanyPayload, mergeLegacyCompanyPayload } from './module-data.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const read = (name) => readFileSync(resolve(root, name), 'utf8');
@@ -913,4 +914,58 @@ test('multi-module transaction rechecks active account and write permissions ins
  assert.equal(db.moduleRows.inventory,undefined);
  assert.ok(db.statements.some(statement=>statement.sql.includes("is_active=1 AND role=?")));
  assert.ok(db.statements.some(statement=>statement.sql.includes("can_write=1")));
+});
+
+
+test('legacy module converter round-trips a mixed company ledger without losing order or unknown fields',()=>{
+ const original={
+  accounts:[{code:'1110',name:'الصندوق'}],entries:[{id:'JE-1',lines:[{debit:100,credit:100}]}],next:2,
+  parties:[{id:'P-1',name:'عميل'},{id:'P-2',name:'مورد'}],products:[{sku:'A',qty:5}],
+  warehouses:[{id:'WH-1',name:'رئيسي'}],transfers:[{id:'T-1'}],stockCounts:[{id:'C-1'}],
+  documents:[{type:'بيع',entryId:'S-1',party:'P-1'},{type:'شراء',entryId:'B-1',party:'P-2'},{type:'بيع',entryId:'S-2',party:'P-1'},{type:'بيع',pos:true,entryId:'POS-1'}],
+  returns:[{type:'مرتجع شراء',entryId:'PR-1',originalEntryId:'B-1'},{type:'مرتجع بيع',entryId:'SR-1',originalEntryId:'S-1'}],
+  vouchers:[{id:'V-1'}],treasuryAccounts:[{accountCode:'1110'}],treasuryTransfers:[{id:'TT-1'}],
+  recipes:[{id:'R-1'}],productionOrders:[{id:'M-1'}],factoryCosts:[{id:'FC-1'}],posSessions:[{id:'SHIFT-1'}],
+  futureUnknown:{preserve:[1,2,3]}
+ };
+ const before=JSON.stringify(original),split=splitLegacyLedger(original);
+ assert.deepEqual(split.parties.parties,original.parties);
+ assert.deepEqual(split.sales.documents.map(x=>x.entryId),['S-1','S-2','POS-1']);
+ assert.deepEqual(split.purchases.documents.map(x=>x.entryId),['B-1']);
+ assert.deepEqual(mergeLegacyLedger(split),original);
+ assert.equal(JSON.stringify(original),before,'conversion must never mutate the source object');
+});
+
+test('legacy module converter preserves missing keys, explicit empty arrays, and null ledger payloads',()=>{
+ const missing={accounts:[],entries:[],next:1,customFlag:false};
+ assert.deepEqual(mergeLegacyLedger(splitLegacyLedger(missing)),missing);
+ const empty={parties:[],documents:[],returns:[],accounts:[],entries:[],next:1};
+ assert.deepEqual(mergeLegacyLedger(splitLegacyLedger(empty)),empty);
+ assert.equal(splitLegacyLedger(null),null);
+ assert.equal(mergeLegacyLedger(null),null);
+});
+
+test('company payload converter preserves simple data and unknown outer fields',()=>{
+ const payload={simple:{entries:[{amount:12}]},ledger:{accounts:[],entries:[],next:1,parties:[{id:'P-1'}]},tenantNote:{label:'legacy'}};
+ assert.deepEqual(mergeLegacyCompanyPayload(splitLegacyCompanyPayload(payload)),payload);
+ const nullLedger={simple:null,ledger:null};
+ assert.deepEqual(mergeLegacyCompanyPayload(splitLegacyCompanyPayload(nullLedger)),nullLedger);
+});
+
+test('parties is an independent allowlisted module and employees need its explicit permission',async()=>{
+ const tenantId="tenant-parties-module",userId="employee-parties-module";
+ const db=moduleCloudDb({tenantId,role:"accountant",employeeId:userId,permissions:[{tenant_id:tenantId,user_id:userId,module_key:"parties",can_read:1,can_write:1}]});
+ const token=await testCloudToken(userId,tenantId),headers={Authorization:"Bearer "+token,"Content-Type":"application/json"};
+ const save=await worker.fetch(new Request("https://cloud.example/api/modules/parties/data",{method:"PUT",headers,body:JSON.stringify({expectedRevision:0,payload:{parties:[{id:"P-1",name:"عميل"}]}})}),{DB:db,SESSION_SECRET:"test-secret"});
+ assert.equal(save.status,200);assert.equal((await save.json()).revision,1);assert.equal(db.moduleRows.parties.revision,1);
+});
+
+test('reports remain read-only even for the owner and cannot receive write permission',async()=>{
+ const tenantId="tenant-reports-readonly";
+ const db=moduleCloudDb({tenantId,role:"owner",employeeId:"11111111-1111-4111-8111-111111111111"});
+ const ownerToken=await testCloudToken("owner-reports-readonly",tenantId,"owner"),headers={Authorization:"Bearer "+ownerToken,"Content-Type":"application/json"};
+ const write=await worker.fetch(new Request("https://cloud.example/api/modules/reports/data",{method:"PUT",headers,body:JSON.stringify({expectedRevision:0,payload:{}})}),{DB:db,SESSION_SECRET:"test-secret"});
+ assert.equal(write.status,403);
+ const permissions=await worker.fetch(new Request("https://cloud.example/api/users/11111111-1111-4111-8111-111111111111/permissions",{method:"PUT",headers,body:JSON.stringify({permissions:{reports:{read:true,write:true}}})}),{DB:db,SESSION_SECRET:"test-secret"});
+ assert.equal(permissions.status,400);
 });

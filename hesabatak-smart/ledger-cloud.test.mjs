@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { splitLegacyLedger } from './module-data.mjs';
-import { syncLedgerMutation } from './ledger-cloud.mjs';
+import { syncLedgerMutation, enqueueLedgerMutation } from './ledger-cloud.mjs';
 
 function baselineLedger() {
   return {
@@ -115,7 +115,72 @@ test('unchanged ledgers do not create empty cloud transactions', async () => {
 test('operations invoice UI saves locally first and loads the guarded transaction adapter', () => {
   const html = readFileSync(new URL('./operations.html', import.meta.url), 'utf8');
   assert.ok(html.includes("document.getElementById('saveDoc').onclick=async()=>{"));
-  assert.ok(html.includes('await window.HesabatakLedgerCloud.syncMutation(JSON.parse(before),committed)'));
+  assert.ok(html.includes('await syncCloudMutation(before,committed)'));
   assert.ok(html.includes('<script type="module" src="ledger-cloud.mjs"></script>'));
   assert.ok(html.includes("save();render();document.getElementById('extraItems').innerHTML=''"));
+});
+
+test('queued cloud mutations execute in order and the later mutation sees the earlier committed snapshot', async () => {
+  const before = baselineLedger();
+  const middle = structuredClone(before);
+  middle.entries.push({ id: 'JE-000001' });
+  middle.next = 2;
+  const after = structuredClone(middle);
+  after.products.push({ sku: 'A-1', qty: 1 });
+
+  let remote = splitLegacyLedger(before);
+  let revision = 7;
+  let transactions = 0;
+  let activeTransactions = 0;
+  let maxActiveTransactions = 0;
+  let releaseFirst;
+  const firstGate = new Promise((resolve) => { releaseFirst = resolve; });
+
+  globalThis.sessionStorage = { getItem: () => 'session-token' };
+  globalThis.HesabatakModuleCloud = {
+    async read(module) {
+      return { module, revision, payload: structuredClone(remote[module] || {}) };
+    },
+    async transaction(updates) {
+      transactions += 1;
+      activeTransactions += 1;
+      maxActiveTransactions = Math.max(maxActiveTransactions, activeTransactions);
+      if (transactions === 1) await firstGate;
+      for (const update of updates) remote[update.module] = structuredClone(update.payload);
+      revision += 1;
+      activeTransactions -= 1;
+      return { ok: true, revisions: Object.fromEntries(updates.map((x) => [x.module, x.expectedRevision + 1])) };
+    }
+  };
+
+  const first = enqueueLedgerMutation(before, middle);
+  const second = enqueueLedgerMutation(middle, after);
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.equal(transactions, 1, 'the second mutation must wait while the first transaction is pending');
+  releaseFirst();
+  const results = await Promise.all([first, second]);
+
+  assert.equal(results[0].synced, true);
+  assert.equal(results[1].synced, true);
+  assert.equal(maxActiveTransactions, 1, 'transactions must never overlap in one page');
+  assert.deepEqual(remote.inventory.products, [{ sku: 'A-1', qty: 1 }]);
+  assert.deepEqual(remote.accounting.entries, [{ id: 'JE-000001' }]);
+});
+
+test('operations routes invoice, return, voucher, treasury and warehouse updates through the shared guarded sync', () => {
+  const html = readFileSync(new URL('./operations.html', import.meta.url), 'utf8');
+  for (const fragment of [
+    'async function syncCloudMutation(beforeSnapshot,afterSnapshot)',
+    'async function saveReturn()',
+    "document.getElementById('saveVoucher').onclick=async()=>{",
+    "document.getElementById('saveTreasuryTransfer').onclick=async()=>{",
+    "document.getElementById('addTreasury').onclick=async()=>{",
+    "document.getElementById('addWarehouse').onclick=async()=>{",
+    "document.getElementById('saveTransfer').onclick=async()=>{",
+    "document.getElementById('saveCount').onclick=async()=>{",
+    "await syncCloudMutation(before,db)",
+    "await syncCloudMutation(beforeState,db)"
+  ]) assert.ok(html.includes(fragment), 'missing cloud mutation integration: ' + fragment);
+  assert.ok(html.includes("document.getElementById('addParty').onclick=()=>{"), 'party creation stays on its append-only manual sync path');
 });

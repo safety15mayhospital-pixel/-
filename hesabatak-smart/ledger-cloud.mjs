@@ -27,7 +27,9 @@ function samePayload(left, right) {
  * modules are committed through one server-side D1 batch.
  */
 export async function syncLedgerMutation(beforeLedger, afterLedger) {
-  const token = globalThis.sessionStorage?.getItem?.(TOKEN_KEY);
+  let token;
+  try { token = globalThis.sessionStorage?.getItem?.(TOKEN_KEY); }
+  catch { return { synced: false, reason: 'session-unavailable' }; }
   if (!token) return { synced: false, reason: 'not-connected' };
 
   const cloud = globalThis.HesabatakModuleCloud;
@@ -67,6 +69,24 @@ export async function syncLedgerMutation(beforeLedger, afterLedger) {
   };
 }
 
+let mutationQueue = Promise.resolve();
+
+/**
+ * Serialize module writes from one browser page. The second mutation reads
+ * the remote state only after the first mutation has either committed or failed.
+ */
+export function enqueueLedgerMutation(beforeLedger, afterLedger) {
+  const before = JSON.parse(JSON.stringify(beforeLedger));
+  const after = JSON.parse(JSON.stringify(afterLedger));
+  const task = mutationQueue.then(
+    () => syncLedgerMutation(before, after),
+    () => syncLedgerMutation(before, after)
+  );
+  mutationQueue = task.then(() => undefined, () => undefined);
+  return task;
+}
+
 globalThis.HesabatakLedgerCloud = Object.freeze({
-  syncMutation: syncLedgerMutation
+  syncMutation: syncLedgerMutation,
+  enqueueMutation: enqueueLedgerMutation
 });

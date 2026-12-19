@@ -1027,7 +1027,7 @@ test('atomic module endpoint caps the streamed JSON request before parsing or st
 
 test('module cloud client exposes only allowlisted module APIs and keeps legacy storage untouched', () => {
  const source=read('module-cloud.js');
- assert.ok(source.includes("globalThis.HesabatakModuleCloud=Object.freeze({modules:MODULES,read,write,transaction})"));
+ assert.ok(source.includes("globalThis.HesabatakModuleCloud=Object.freeze({modules:MODULES,read,write,transaction,mergeAppendOnlyParties,syncParties})"));
  assert.ok(source.includes("'/api/modules/'+module+'/data'"));
  assert.ok(source.includes("'/api/modules/transaction'"));
  assert.ok(source.includes("sessionStorage.getItem(TOKEN_KEY)"));

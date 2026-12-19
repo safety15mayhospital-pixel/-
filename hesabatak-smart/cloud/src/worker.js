@@ -83,6 +83,31 @@ async function route(req,env){
   await env.DB.batch(statements);
   return reply({ok:true,userId:employeeId,permissions});
  }
+
+ if(req.method==="POST"&&path==="/api/modules/transaction"){
+  const body=await req.json().catch(()=>null),updates=body?.updates;
+  if(!Array.isArray(updates)||updates.length<1||updates.length>8)return reply({error:"أرسل من وحدة إلى ثماني وحدات في العملية الواحدة."},400);
+  const seen=new Set(),normalized=[];
+  for(const update of updates){
+   const moduleKey=typeof update?.module==="string"?update.module.toLowerCase():"";
+   if(!MODULE_KEYS.includes(moduleKey)||seen.has(moduleKey)||!Number.isInteger(update.expectedRevision)||update.expectedRevision<0||!isRecord(update.payload))return reply({error:"بيانات إحدى الوحدات غير صالحة أو مكررة."},400);
+   seen.add(moduleKey);
+   if(!await hasModuleAccess(session,moduleKey,"write",env))return reply({error:"لا تملك صلاحية تعديل وحدة "+moduleKey+"."},403);
+   normalized.push({module:moduleKey,expectedRevision:update.expectedRevision,payload:JSON.stringify(update.payload)});
+  }
+  if(enc.encode(JSON.stringify(updates)).length>4_500_000)return reply({error:"حجم العملية متعددة الوحدات أكبر من الحد المسموح."},413);
+  const now=new Date().toISOString(),statements=[];
+  for(const item of normalized){
+   statements.push(env.DB.prepare("INSERT INTO tenant_module_data(tenant_id,module_key,revision,payload,updated_at) SELECT ?, ?, 1, ?, ? WHERE ?=0 OR EXISTS(SELECT 1 FROM tenant_module_data WHERE tenant_id=? AND module_key=?) ON CONFLICT(tenant_id,module_key) DO UPDATE SET payload=excluded.payload,revision=tenant_module_data.revision+1,updated_at=excluded.updated_at WHERE tenant_module_data.revision=?").bind(session.tenant,item.module,item.payload,now,item.expectedRevision,session.tenant,item.module,item.expectedRevision));
+   statements.push(env.DB.prepare("INSERT INTO tenant_module_write_guard(id,success) VALUES(1,changes())"));
+   statements.push(env.DB.prepare("DELETE FROM tenant_module_write_guard WHERE id=1"));
+  }
+  try{await env.DB.batch(statements)}catch(error){
+   if(/CHECK constraint failed/i.test(String(error?.message||error)))return reply({error:"تعارض في إصدار إحدى الوحدات؛ تم إلغاء العملية كاملة ولم تُحفظ أي وحدة.",conflict:true},409);
+   throw error;
+  }
+  return reply({ok:true,updatedAt:now,revisions:Object.fromEntries(normalized.map(item=>[item.module,item.expectedRevision+1]))});
+ }
  const moduleDataMatch=path.match(/^\/api\/modules\/([a-z-]+)\/data$/i);
  if(moduleDataMatch){
   const moduleKey=moduleDataMatch[1].toLowerCase();

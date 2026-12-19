@@ -808,3 +808,88 @@ test('team page loads the owner module-permissions editor and its script parses'
  assert.ok(script.includes("'/api/users/'+encodeURIComponent(userId)+'/permissions'"));
  assert.doesNotThrow(()=>new Function(script));
 });
+
+
+function transactionCloudDb(options={}) {
+ const tenantId=options.tenantId||"tenant-transaction",role=options.role||"accountant",permissions=options.permissions||[],moduleRows={...(options.moduleRows||{})};
+ const statements=[];let batchCalls=0;
+ const db={statements,moduleRows,get batchCalls(){return batchCalls;},
+  prepare(sql){const statement={sql,args:[],bind(...args){this.args=args;return this;},
+   async first(){
+    if(sql.includes("SELECT tenant_id,role,is_active FROM users WHERE id=?"))return {tenant_id:tenantId,role,is_active:1};
+    if(sql.includes("SELECT can_read,can_write FROM tenant_module_permissions"))return permissions.find(row=>row.tenant_id===this.args[0]&&row.user_id===this.args[1]&&row.module_key===this.args[2])||null;
+    return null;
+   }};statements.push(statement);return statement;},
+  async batch(batchStatements){
+   batchCalls++;
+   const snapshot=JSON.parse(JSON.stringify(moduleRows));let lastChanges=1;const results=[];
+   try{
+    for(const statement of batchStatements){
+     if(statement.sql.startsWith("INSERT INTO tenant_module_data")){
+      const [tenant,module,payload,updatedAt,expected]=statement.args;
+      const current=moduleRows[module];
+      if(!current&&expected===0){moduleRows[module]={revision:1,payload,updated_at:updatedAt};lastChanges=1}
+      else if(current&&current.revision===statement.args[7]){moduleRows[module]={revision:current.revision+1,payload,updated_at:updatedAt};lastChanges=1}
+      else lastChanges=0;
+      results.push({meta:{changes:lastChanges}});
+     }else if(statement.sql.startsWith("INSERT INTO tenant_module_write_guard")){
+      if(lastChanges!==1){for(const key of Object.keys(moduleRows))delete moduleRows[key];Object.assign(moduleRows,snapshot);throw new Error("CHECK constraint failed: success=1")}
+      lastChanges=1;results.push({meta:{changes:1}});
+     }else if(statement.sql.startsWith("DELETE FROM tenant_module_write_guard")){
+      lastChanges=1;results.push({meta:{changes:1}});
+     }
+    }
+    return results;
+   }catch(error){for(const key of Object.keys(moduleRows))delete moduleRows[key];Object.assign(moduleRows,snapshot);throw error}
+  }
+ };
+ return db;
+}
+
+test('multi-module transaction saves related module payloads together with one revision advance',async()=>{
+ const tenantId="tenant-atomic-success",userId="user-atomic-success";
+ const permissions=["sales","inventory","accounting"].map(module_key=>({tenant_id:tenantId,user_id:userId,module_key,can_read:1,can_write:1}));
+ const db=transactionCloudDb({tenantId,role:"accountant",permissions});
+ const token=await testCloudToken(userId,tenantId),headers={Authorization:"Bearer "+token,"Content-Type":"application/json"};
+ const response=await worker.fetch(new Request("https://cloud.example/api/modules/transaction",{method:"POST",headers,body:JSON.stringify({updates:[
+  {module:"sales",expectedRevision:0,payload:{invoices:[{id:"S-1"}]}},
+  {module:"inventory",expectedRevision:0,payload:{items:[{sku:"A",qty:4}]}},
+  {module:"accounting",expectedRevision:0,payload:{journal:[{debit:100,credit:100}]}}
+ ]})}),{DB:db,SESSION_SECRET:"test-secret"});
+ assert.equal(response.status,200);const data=await response.json();
+ assert.deepEqual(data.revisions,{sales:1,inventory:1,accounting:1});
+ assert.equal(db.batchCalls,1);assert.equal(db.moduleRows.sales.revision,1);assert.equal(db.moduleRows.inventory.revision,1);assert.equal(db.moduleRows.accounting.revision,1);
+});
+
+test('multi-module transaction rolls back earlier module writes when any later expected revision is stale',async()=>{
+ const tenantId="tenant-atomic-conflict",userId="user-atomic-conflict";
+ const permissions=["sales","inventory"].map(module_key=>({tenant_id:tenantId,user_id:userId,module_key,can_read:1,can_write:1}));
+ const db=transactionCloudDb({tenantId,role:"accountant",permissions,moduleRows:{sales:{revision:2,payload:JSON.stringify({invoices:["old"]}),updated_at:"before"}}});
+ const token=await testCloudToken(userId,tenantId),headers={Authorization:"Bearer "+token,"Content-Type":"application/json"};
+ const response=await worker.fetch(new Request("https://cloud.example/api/modules/transaction",{method:"POST",headers,body:JSON.stringify({updates:[
+  {module:"sales",expectedRevision:2,payload:{invoices:["new"]}},
+  {module:"inventory",expectedRevision:9,payload:{items:[{sku:"A",qty:1}]}}
+ ]})}),{DB:db,SESSION_SECRET:"test-secret"});
+ assert.equal(response.status,409);assert.equal((await response.json()).conflict,true);
+ assert.equal(db.moduleRows.sales.revision,2);assert.deepEqual(JSON.parse(db.moduleRows.sales.payload),{invoices:["old"]});
+ assert.equal(db.moduleRows.inventory,undefined);
+});
+
+test('multi-module transaction rejects missing write permission before starting a batch',async()=>{
+ const tenantId="tenant-atomic-deny",userId="user-atomic-deny";
+ const db=transactionCloudDb({tenantId,role:"accountant",permissions:[{tenant_id:tenantId,user_id:userId,module_key:"sales",can_read:1,can_write:1}]});
+ const token=await testCloudToken(userId,tenantId),headers={Authorization:"Bearer "+token,"Content-Type":"application/json"};
+ const response=await worker.fetch(new Request("https://cloud.example/api/modules/transaction",{method:"POST",headers,body:JSON.stringify({updates:[
+  {module:"sales",expectedRevision:0,payload:{invoices:[]}},
+  {module:"inventory",expectedRevision:0,payload:{items:[]}}
+ ]})}),{DB:db,SESSION_SECRET:"test-secret"});
+ assert.equal(response.status,403);assert.equal(db.batchCalls,0);
+});
+
+test('module transaction guard migration defines a checked transient write marker',()=>{
+ const migration=read('cloud/migrations/0005_atomic_module_transactions.sql');
+ assert.match(migration,/PRIMARY KEY \(id\)/);
+ assert.match(migration,/CHECK \(success = 1\)/);
+ const source=read('cloud/src/worker.js');
+ assert.ok(source.includes('INSERT INTO tenant_module_write_guard(id,success) VALUES(1,changes())'));
+});

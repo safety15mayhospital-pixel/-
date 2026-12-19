@@ -275,3 +275,23 @@ test('cloud restore rollback releases the temporary backup before restoring old 
   assert.ok(cloud.includes("backupKey='hesabatak_cloud_backup_'+stamp"), 'cloud restore must track the temporary backup key');
   assert.ok(cloud.includes('localStorage.removeItem(backupKey);for(const [k,v] of Object.entries(KEYS))'), 'rollback must free backup quota before restoring the original local stores');
 });
+
+
+test('cloud backup history and restore routes are tenant-scoped and use optimistic revision checks', () => {
+  const workerSource = read('cloud/src/worker.js');
+  assert.ok(workerSource.includes('if(req.method==="GET"&&path==="/api/versions")'), 'backup history endpoint must exist');
+  assert.ok(workerSource.includes('WHERE tenant_id=? ORDER BY revision DESC LIMIT 20'), 'backup history must be limited to the authenticated tenant');
+  assert.ok(workerSource.includes('if(req.method==="POST"&&path==="/api/restore")'), 'restore endpoint must exist');
+  assert.ok(workerSource.includes('body.expectedRevision') && workerSource.includes('body.targetRevision'), 'restore must require current and target revisions');
+  assert.ok(workerSource.includes('revision=revision+1,updated_at=? WHERE tenant_id=? AND revision=?'), 'restore must use optimistic concurrency and advance the revision');
+  assert.ok(workerSource.includes('INSERT OR REPLACE INTO app_data_versions'), 'restore must archive the current company version before replacement');
+});
+
+test('cloud panel exposes backup history and restores only after explicit confirmation', () => {
+  const cloud = read('cloud-sync.js');
+  assert.ok(cloud.includes("request('/api/versions')"), 'cloud panel must load saved company versions');
+  assert.ok(cloud.includes("request('/api/restore','POST',{expectedRevision:revision,targetRevision})"), 'cloud panel must submit the selected version with the current revision');
+  assert.ok(cloud.includes('سيتم استعادة الإصدار '+ " +targetRevision+ " + ' على مستوى الشركة'), 'restore must require an explicit confirmation');
+  assert.ok(cloud.includes('const latest=await request(\'/api/data\');await pull(latest)'), 'restored company data must be downloaded with a local safety backup');
+  assert.doesNotThrow(() => new Function(cloud), 'cloud sync UI must remain valid JavaScript');
+});

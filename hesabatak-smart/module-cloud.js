@@ -6,7 +6,7 @@ const MODULES=Object.freeze(['accounting','parties','sales','purchases','invento
 const encoder=new TextEncoder();
 function assertModule(module){if(typeof module!=='string'||!MODULES.includes(module))throw new TypeError('وحدة غير معتمدة.');return module}
 function assertPayload(payload){if(!payload||typeof payload!=='object'||Array.isArray(payload))throw new TypeError('بيانات الوحدة يجب أن تكون كائنًا.');return payload}
-function apiBase(){const configured=localStorage.getItem(API_KEY)||DEFAULT_API;return configured.replace(/\\/$/,'')}
+function apiBase(){const configured=localStorage.getItem(API_KEY)||DEFAULT_API;return configured.replace(/\/$/,'')}
 function sessionToken(){const value=sessionStorage.getItem(TOKEN_KEY);if(!value)throw new Error('سجّل الدخول إلى حساب الشركة أولًا.');return value}
 async function request(path,method='GET',body){
  const headers={Authorization:'Bearer '+sessionToken()};

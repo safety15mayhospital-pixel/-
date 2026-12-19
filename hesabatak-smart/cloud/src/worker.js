@@ -8,6 +8,7 @@ async function passwordHash(password,salt){const key=await crypto.subtle.importK
 async function sign(payload,secret){const header=b64u(enc.encode(JSON.stringify({alg:"HS256",typ:"JWT"}))),body=b64u(enc.encode(JSON.stringify(payload))),data=header+"."+body,key=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]),sig=await crypto.subtle.sign("HMAC",key,enc.encode(data));return data+"."+b64u(sig)}
 async function verify(token,secret){try{const [h,p,s]=token.split("."),data=h+"."+p,key=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["verify"]),ok=await crypto.subtle.verify("HMAC",key,unb64u(s),enc.encode(data));if(!ok)return null;const v=JSON.parse(new TextDecoder().decode(unb64u(p)));return v.exp>Date.now()/1000?v:null}catch{return null}}
 async function auth(req,env){const t=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");if(!t)return null;const claims=await verify(t,env.SESSION_SECRET);if(!claims||typeof claims.sub!=="string"||typeof claims.tenant!=="string")return null;const user=await env.DB.prepare("SELECT tenant_id,role FROM users WHERE id=?").bind(claims.sub).first();if(!user||user.tenant_id!==claims.tenant)return null;return {...claims,role:user.role}}
+function canManageCompanyData(session){return session?.role==="owner"}
 function validEmail(s){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)}
 export function validPayload(payload){if(!payload||typeof payload!=="object"||Array.isArray(payload))return false;const keys=Object.keys(payload);if(keys.length!==2||!keys.includes("simple")||!keys.includes("ledger"))return false;return ["simple","ledger"].every(k=>payload[k]===null||(typeof payload[k]==="object"&&!Array.isArray(payload[k])))}
 async function route(req,env){
@@ -52,6 +53,7 @@ async function route(req,env){
   return reply({versions:rows.results||[]});
  }
  if(req.method==="POST"&&path==="/api/restore"){
+  if(!canManageCompanyData(session))return reply({error:"هذه العملية متاحة لمالك الشركة فقط حتى اكتمال نظام صلاحيات الموظفين."},403);
   const body=await req.json().catch(()=>null);
   if(!body||!Number.isInteger(body.expectedRevision)||!Number.isInteger(body.targetRevision)||body.targetRevision<0||body.targetRevision===body.expectedRevision)return reply({error:"حدد إصدارًا سابقًا صالحًا للاستعادة."},400);
   const now=new Date().toISOString();
@@ -65,6 +67,7 @@ async function route(req,env){
   return reply({ok:true,revision:row.revision,restoredFrom:body.targetRevision,updatedAt:now});
  }
  if(req.method==="PUT"&&path==="/api/data"){
+  if(!canManageCompanyData(session))return reply({error:"رفع أو تعديل بيانات الشركة متاح لمالك الشركة فقط حتى اكتمال نظام صلاحيات الموظفين."},403);
   const body=await req.json().catch(()=>null);if(!body||!Number.isInteger(body.expectedRevision)||!validPayload(body.payload))return reply({error:"بيانات المزامنة غير مكتملة أو تحتوي على حقول غير معتمدة."},400);
   const size=enc.encode(JSON.stringify(body.payload)).length;if(size>4_500_000)return reply({error:"حجم البيانات أكبر من الحد المسموح."},413);
   const now=new Date().toISOString(),payload=JSON.stringify(body.payload);

@@ -1,0 +1,664 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import worker, { validPayload } from './cloud/src/worker.js';
+
+const root = dirname(fileURLToPath(import.meta.url));
+const read = (name) => readFileSync(resolve(root, name), 'utf8');
+
+test('module directory links resolve to existing pages and section IDs', () => {
+  const html = read('modules.html');
+  const links = [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
+  const localLinks = links.filter((href) => !/^(?:https?:|mailto:|tel:|#)/i.test(href));
+  assert.ok(localLinks.length >= 10, 'expected the module directory to expose its app sections');
+  for (const href of localLinks) {
+    const [file, fragment] = href.split('#');
+    const target = resolve(root, file || 'index.html');
+    assert.ok(existsSync(target), `missing linked page: ${file}`);
+    if (fragment) {
+      const targetHtml = readFileSync(target, 'utf8');
+      assert.match(targetHtml, new RegExp(`\\bid=["']${fragment.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')}["']`), `missing section #${fragment} in ${file}`);
+    }
+  }
+});
+
+test('home page links to every existing major module without changing its data key', () => {
+  const html = read('index.html');
+  for (const page of ['accounting.html', 'operations.html', 'pos.html', 'production.html', 'team.html', 'modules.html']) {
+    assert.ok(html.includes(`href="${page}"`), `home page is missing ${page}`);
+  }
+  assert.ok(html.includes("const KEY='hesabatak_smart_v1'"), 'existing local data key must remain unchanged');
+});
+
+test('each application page provides a route back to the module directory', () => {
+  for (const page of ['accounting.html', 'operations.html', 'pos.html', 'production.html', 'team.html']) {
+    assert.ok(read(page).includes('href="modules.html"'), `${page} is missing the module directory link`);
+  }
+});
+
+
+test('accounting page preserves its existing data key and includes the new reports', () => {
+  const html = read('accounting.html');
+  assert.ok(html.includes("const KEY='hesabatak_double_entry_v1'"), 'existing accounting data key must remain unchanged');
+  for (const id of ['ledger','statement','income','position','generalLedger','statementResult','incomeResult','balanceSheetResult']) {
+    assert.ok(html.includes(`id="${id}"`), `missing accounting report element: ${id}`);
+  }
+  assert.ok(html.includes('localStorage.getItem(KEY)'), 'existing local data must still be loaded');
+  assert.ok(html.includes('localStorage.setItem(KEY,JSON.stringify(db))'), 'existing local data must still be saved');
+});
+
+test('all application inline scripts parse before deployment', () => {
+  const pages = ['index.html', 'accounting.html', 'operations.html', 'pos.html', 'production.html', 'team.html', 'modules.html'];
+  for (const page of pages) {
+    const html = read(page);
+    for (const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+      if (/\bsrc\s*=/.test(match[1])) continue;
+      assert.doesNotThrow(() => new Function(match[2]), `inline JavaScript syntax error in ${page}`);
+    }
+  }
+});
+
+test('all local page links and their section anchors resolve', () => {
+  const pages = ['index.html', 'accounting.html', 'operations.html', 'pos.html', 'production.html', 'team.html', 'modules.html'];
+  const htmlByPage = Object.fromEntries(pages.map(page => [page, read(page)]));
+  for (const [page, html] of Object.entries(htmlByPage)) {
+    for (const [, href] of html.matchAll(/href=["']([^"']+)["']/g)) {
+      if (/^(?:https?:|mailto:|tel:|javascript:)/i.test(href)) continue;
+      const [file, fragment] = href.split('#');
+      const targetPage = file || page;
+      assert.ok(htmlByPage[targetPage], `missing local page ${targetPage} linked from ${page}`);
+      if (fragment) {
+        const hasDoubleQuotedId = htmlByPage[targetPage].includes(`id="${fragment}"`);
+        const hasSingleQuotedId = htmlByPage[targetPage].includes(`id='${fragment}'`);
+        assert.ok(hasDoubleQuotedId || hasSingleQuotedId, `missing #${fragment} in ${targetPage}`);
+      }
+    }
+  }
+});
+
+test('operations supports direct income and expense vouchers without a customer or supplier', () => {
+  const html = read('operations.html');
+  for (const fragment of [
+    'value="income"', 'value="expense"', 'id="voucherOffsetAccount"',
+    "kind==='income'?'revenue':'expense'",
+    "offsetAccount:direct?offsetCode:null"
+  ]) assert.ok(html.includes(fragment), `missing direct voucher support: ${fragment}`);
+});
+
+test('accounting and operations share the existing ledger key and refresh across open tabs', () => {
+  const accounting = read('accounting.html');
+  const operations = read('operations.html');
+  const key = "const KEY='hesabatak_double_entry_v1'";
+  assert.ok(accounting.includes(key), 'accounting must retain the existing ledger key');
+  assert.ok(operations.includes(key), 'operations must retain the same ledger key');
+  assert.ok(accounting.includes("window.addEventListener('storage'"), 'accounting must refresh when another tab saves');
+  assert.ok(operations.includes("window.addEventListener('storage'"), 'operations must refresh when another tab saves');
+  assert.ok(accounting.includes('renderGeneralLedger();renderStatement();renderIncome();renderBalanceSheet()'), 'accounting reports must refresh from shared data');
+});
+
+test('POS and production refresh from the shared ledger without changing its key', () => {
+  for (const page of ['pos.html', 'production.html']) {
+    const html = read(page);
+    assert.ok(html.includes("const KEY='hesabatak_double_entry_v1'"), `${page} must use the shared ledger`);
+    assert.ok(html.includes("window.addEventListener('storage'"), `${page} must refresh when another tab saves`);
+  }
+});
+
+test('cloud sync defaults to the deployed company service and its script parses', () => {
+  const cloud = read('cloud-sync.js');
+  assert.ok(cloud.includes("const DEFAULT_API='https://hesabatak-smart-db.safety15mayhospital.workers.dev'"), 'cloud sync should be preconfigured with the deployed Worker');
+  assert.ok(cloud.includes('api=localStorage.getItem(API)||DEFAULT_API'), 'a saved custom endpoint must take priority over the default');
+  assert.doesNotThrow(() => new Function(cloud), 'cloud sync script must be valid JavaScript');
+});
+
+test('sales and purchase returns validate quantities against the original invoice line', () => {
+  const html = read('operations.html');
+  assert.ok(
+    html.includes("r.originalEntryId===doc.entryId&&(r.itemIndex===line||(r.itemIndex===undefined&&r.sku===item.sku))"),
+    'return quantity validation must match the original invoice line and support legacy returns'
+  );
+});
+
+test('purchase returns reverse the original invoice price and post weighted-cost differences separately', () => {
+  const html = read('operations.html');
+  assert.ok(html.includes("amountMinor=Math.round(qty*(item.netUnitPrice??item.unitPrice)*100)"), 'supplier balance reversal must use the original net invoice price');
+  assert.ok(html.includes("const varianceMinor=stockCostMinor-amountMinor"), 'inventory is removed at current weighted-average cost');
+  assert.ok(html.includes("accountCode:'5290'"), 'the difference must be posted to the purchase-return cost variance account');
+  assert.ok(html.includes("['5290','فروق تكلفة مرتجعات المشتريات','expense']"), 'the variance account must be available in the ledger');
+});
+
+test('first cloud upload never overwrites an empty company space without explicit user choice', () => {
+  const cloud = read('cloud-sync.js');
+  assert.ok(cloud.includes("يلزم تأكيد أول رفع للبيانات"), 'first upload must expose an explicit choice');
+  assert.ok(cloud.includes("لن نرفعها تلقائيًا"), 'local data must not be uploaded silently into a new company');
+  assert.ok(cloud.includes("if(!localEmpty(local)){conflict=true"), 'existing local data must enter the conflict flow when cloud revision is zero');
+});
+
+test('failed cloud restore rolls back both local stores after a partial LocalStorage write', () => {
+  const cloud = read('cloud-sync.js');
+  assert.ok(cloud.includes('const previous={simple:localStorage.getItem(KEYS.simple),ledger:localStorage.getItem(KEYS.ledger)}'), 'cloud restore must capture both original local stores');
+  assert.ok(cloud.includes('if(previous[k]===null)localStorage.removeItem(k);else localStorage.setItem(k,previous[k])'), 'a failed restore must put back the original values');
+  assert.ok(cloud.includes('تمت إعادة البيانات المحلية السابقة ولم يتم اعتماد الاستبدال'), 'the user must be told when the local restore was rolled back');
+});
+
+test('failed sales or purchase return processing restores the pre-return local ledger snapshot', () => {
+  const html = read('operations.html');
+  assert.ok(html.includes("function saveReturn(){const before=JSON.stringify(db);try{"), 'return processing must snapshot the database before posting');
+  assert.ok(html.includes("db=JSON.parse(before);try{localStorage.setItem(KEY,before)}catch{}"), 'a failed return must restore in-memory and persisted data');
+  assert.ok(html.includes("render();returnOptions();alert(e.message)}}"), 'the page must refresh after rollback');
+});
+
+test('cloud auto-sync polling starts after login and stops on logout or expired session', () => {
+  const cloud = read('cloud-sync.js');
+  assert.ok(cloud.includes('function startPolling(){if(token&&!pollTimer)pollTimer=setInterval(()=>sync(true),15000)}'), 'login should start one 15-second polling timer');
+  assert.ok(cloud.includes('function stopPolling(){if(pollTimer){clearInterval(pollTimer);pollTimer=null}}'), 'polling timer should be safely stoppable');
+  assert.ok(cloud.includes('sync(true);startPolling()}'), 'successful login or registration should start automatic sync');
+  assert.ok(cloud.includes("sessionStorage.removeItem('hesabatak_cloud_token_v1');stopPolling();connected();state('انتهت الجلسة"), 'expired sessions should stop polling');
+  assert.ok(cloud.includes("sessionStorage.removeItem(REV);stopPolling();connected();state('تم تسجيل الخروج"), 'logout should stop polling');
+  assert.doesNotThrow(() => new Function(cloud), 'cloud sync script must remain valid JavaScript');
+});
+
+test('failed invoice posting restores the complete pre-invoice ledger and inventory snapshot', () => {
+  const html = read('operations.html');
+  assert.ok(html.includes("document.getElementById('saveDoc').onclick=()=>{const before=JSON.stringify(db);try{"), 'invoice save must snapshot existing data before posting');
+  assert.ok(html.includes("db=JSON.parse(before);try{localStorage.setItem(KEY,before)}catch{}render();alert(e.message)}};"), 'failed invoice save must restore in-memory and persisted data');
+});
+
+test('failed stock count adjustment restores inventory and ledger snapshot', () => {
+  const html = read('operations.html');
+  assert.ok(html.includes("document.getElementById('saveCount').onclick=()=>{const beforeState=JSON.stringify(db);try{"), 'stock count must snapshot data before posting');
+  assert.ok(html.includes("db=JSON.parse(beforeState);try{localStorage.setItem(KEY,beforeState)}catch{}render();renderWarehouseTools();alert(e.message)}};"), 'failed stock count must restore in-memory and persisted data');
+});
+
+test('failed warehouse transfer restores both warehouse balances and ledger snapshot', () => {
+  const html = read('operations.html');
+  assert.ok(html.includes("document.getElementById('saveTransfer').onclick=()=>{const beforeState=JSON.stringify(db);try{"), 'warehouse transfer must snapshot data before changing stock');
+  assert.ok(html.includes("db=JSON.parse(beforeState);try{localStorage.setItem(KEY,beforeState)}catch{}render();renderWarehouseTools();alert(e.message)}};"), 'failed warehouse transfer must restore in-memory and persisted data');
+});
+
+test('failed production and factory-cost postings restore inventory and ledger snapshots', () => {
+  const html = read('production.html');
+  for (const [handler, label] of [
+    ["document.getElementById('saveProduction').onclick=()=>{const beforeState=JSON.stringify(db);try{", 'production order'],
+    ["document.getElementById('saveFactoryCost').onclick=()=>{const beforeState=JSON.stringify(db);try{", 'factory cost'],
+    ["document.getElementById('allocateFactoryCost').onclick=()=>{const beforeState=JSON.stringify(db);try{", 'factory cost allocation']
+  ]) assert.ok(html.includes(handler), label + ' must snapshot data before posting');
+  assert.ok((html.match(/db=JSON.parse\(beforeState\);try\{save\(\)\}catch\{\}render\(\);alert\(e\.message\)\}\};/g)||[]).length >= 3, 'all production posting failures must restore the saved database snapshot');
+});
+
+test('failed POS checkout restores inventory, shift totals, and ledger snapshot', () => {
+  const html = read('pos.html');
+  assert.ok(html.includes("function checkout(){const beforeState=JSON.stringify(db);try{"), 'POS checkout must snapshot shared data before posting');
+  assert.ok(html.includes("}catch(e){db=JSON.parse(beforeState);try{save()}catch{}fill();msg(e.message)}}\nfunction printReceipt"), 'failed POS checkout must restore persisted and in-memory data');
+});
+
+test('failed voucher and treasury transfer postings restore the shared ledger snapshot', () => {
+  const html = read('operations.html');
+  assert.ok(html.includes("document.getElementById('saveVoucher').onclick=()=>{const beforeState=JSON.stringify(db);try{"), 'voucher posting must snapshot data');
+  assert.ok(html.includes("document.getElementById('saveTreasuryTransfer').onclick=()=>{const beforeState=JSON.stringify(db);try{"), 'treasury transfer must snapshot data');
+});
+test('POS card-sale returns reverse into the original bank account', () => {
+  const pos = read('pos.html');
+  const ops = read('operations.html');
+  assert.ok(pos.includes("settlement:payment==='bank'?'bank':'cash',paymentMethod:payment"), 'POS documents must retain their payment settlement type');
+  assert.ok(ops.includes("doc.paymentMethod==='bank'||doc.settlement==='bank'?'1120':'1110'"), 'card sale returns must credit the bank account, not the cash drawer');
+});
+
+test('failed POS shift open and close restore the saved session state', () => {
+  const html = read('pos.html');
+  assert.ok(html.includes("function openShift(){const beforeState=JSON.stringify(db);try{"), 'opening a POS shift must snapshot data');
+  assert.ok(html.includes("function closeShift(){const beforeState=JSON.stringify(db);try{"), 'closing a POS shift must snapshot data');
+});
+
+test('invoice bank settlement posts to the bank and purchase returns debit the same bank', () => {
+  const html = read('operations.html');
+  assert.ok(html.includes('<option value="bank">بطاقة / تحويل بنكي</option>'), 'invoice settlement must offer bank payments');
+  assert.ok(html.includes("settle==='bank'?'1120'"), 'bank-paid invoices must post to the bank account');
+  assert.ok(html.includes("doc.settlement==='bank'?'1120':'1110'"), 'purchase returns must reverse the original bank or cash account');
+  assert.ok(html.includes("doc.paymentMethod==='bank'||doc.settlement==='bank'?'1120':'1110'"), 'sales returns must reverse the original bank or cash account');
+});
+
+test('cloud API revalidates the signed user and tenant against D1 for every protected request', () => {
+  const worker = read('cloud/src/worker.js');
+  assert.ok(worker.includes('SELECT tenant_id,role,is_active FROM users WHERE id=?'), 'authenticated requests must verify that the user still exists and is active');
+  assert.ok(worker.includes('user.tenant_id!==claims.tenant'), 'a token must not access a different tenant');
+  assert.ok(worker.includes('return {...claims,role:user.role}'), 'the database role must override the role embedded in the token');
+});
+
+test('cloud bearer parsing accepts normal Authorization headers', () => {
+  const worker = read('cloud/src/worker.js');
+  assert.ok(worker.includes(String.raw`replace(/^Bearer\s+/i,"")`), 'bearer prefix must be matched with a whitespace expression, not a literal backslash');
+});
+
+
+test('cloud Worker allows preflight only for the production app origin without touching the database', async () => {
+  const response = await worker.fetch(new Request('https://cloud.example/api/data', {
+    method: 'OPTIONS',
+    headers: { Origin: 'https://safety15mayhospital-pixel.github.io' },
+  }), {});
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get('Access-Control-Allow-Origin'), 'https://safety15mayhospital-pixel.github.io');
+  assert.equal(response.headers.get('Vary'), 'Origin');
+  assert.match(response.headers.get('Access-Control-Allow-Headers') || '', /Authorization/);
+});
+
+test('cloud Worker rejects browser requests from untrusted origins before database access', async () => {
+  const env = { DB: { prepare() { throw new Error('database must not be queried for a blocked origin'); } }, SESSION_SECRET: 'test-secret' };
+  const response = await worker.fetch(new Request('https://cloud.example/api/data', {
+    headers: { Origin: 'https://attacker.example' },
+  }), env);
+  assert.equal(response.status, 403);
+  assert.equal(response.headers.get('Access-Control-Allow-Origin'), null);
+});
+
+test('cloud Worker permits localhost development origins', async () => {
+  const response = await worker.fetch(new Request('https://cloud.example/api/data', {
+    method: 'OPTIONS',
+    headers: { Origin: 'http://localhost:5173' },
+  }), {});
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get('Access-Control-Allow-Origin'), 'http://localhost:5173');
+});
+
+test('cloud Worker refuses protected data requests without a bearer token', async () => {
+  const env = { DB: { prepare() { throw new Error('database must not be queried without a token'); } }, SESSION_SECRET: 'test-secret' };
+  const response = await worker.fetch(new Request('https://cloud.example/api/data'), env);
+  assert.equal(response.status, 401);
+  assert.match((await response.json()).error, /تسجيل الدخول/);
+});
+
+test('cloud Worker health endpoint reports service readiness when required bindings exist', async () => {
+  const env = { DB: {}, SESSION_SECRET: 'test-secret' };
+  const response = await worker.fetch(new Request('https://cloud.example/api/health'), env);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { ok: true, service: 'hesabatak-smart-db', version: 1 });
+});
+
+test('cloud Worker fails closed when required server configuration is missing', async () => {
+  const response = await worker.fetch(new Request('https://cloud.example/api/health'), {});
+  assert.equal(response.status, 503);
+});
+
+
+test('cloud payload validator accepts the two existing company stores and rejects unknown or malformed data', () => {
+  assert.equal(validPayload({ simple: null, ledger: null }), true);
+  assert.equal(validPayload({ simple: {}, ledger: {} }), true);
+  assert.equal(validPayload({ simple: [], ledger: {} }), false);
+  assert.equal(validPayload({ simple: {}, ledger: [], extra: {} }), false);
+  assert.equal(validPayload({ simple: {}, ledger: 'corrupt' }), false);
+  assert.equal(validPayload([]), false);
+  assert.equal(validPayload(null), false);
+});
+
+test('cloud restore rollback releases the temporary backup before restoring old local values', () => {
+  const cloud = read('cloud-sync.js');
+  assert.ok(cloud.includes("backupKey='hesabatak_cloud_backup_'+stamp"), 'cloud restore must track the temporary backup key');
+  assert.ok(cloud.includes('localStorage.removeItem(backupKey);for(const [k,v] of Object.entries(KEYS))'), 'rollback must free backup quota before restoring the original local stores');
+});
+
+
+test('cloud backup history and restore routes are tenant-scoped and use optimistic revision checks', () => {
+  const workerSource = read('cloud/src/worker.js');
+  assert.ok(workerSource.includes('if(req.method==="GET"&&path==="/api/versions")'), 'backup history endpoint must exist');
+  assert.ok(workerSource.includes('WHERE tenant_id=? ORDER BY revision DESC LIMIT 20'), 'backup history must be limited to the authenticated tenant');
+  assert.ok(workerSource.includes('if(req.method==="POST"&&path==="/api/restore")'), 'restore endpoint must exist');
+  assert.ok(workerSource.includes('body.expectedRevision') && workerSource.includes('body.targetRevision'), 'restore must require current and target revisions');
+  assert.ok(workerSource.includes('revision=revision+1,updated_at=? WHERE tenant_id=? AND revision=?'), 'restore must use optimistic concurrency and advance the revision');
+  assert.ok(workerSource.includes('INSERT OR REPLACE INTO app_data_versions'), 'restore must archive the current company version before replacement');
+});
+
+test('cloud panel exposes backup history and restores only after explicit confirmation', () => {
+  const cloud = read('cloud-sync.js');
+  assert.ok(cloud.includes("request('/api/versions')"), 'cloud panel must load saved company versions');
+  assert.ok(cloud.includes("request('/api/restore','POST',{expectedRevision:revision,targetRevision})"), 'cloud panel must submit the selected version with the current revision');
+  assert.ok(cloud.includes("سيتم استعادة الإصدار '+targetRevision+' على مستوى الشركة"), 'restore must require an explicit confirmation');
+  assert.ok(cloud.includes('const latest=await request(\'/api/data\');await pull(latest)'), 'restored company data must be downloaded with a local safety backup');
+  assert.doesNotThrow(() => new Function(cloud), 'cloud sync UI must remain valid JavaScript');
+});
+
+
+async function testCloudToken(sub, tenant, claimedRole) {
+  const enc = new TextEncoder();
+  const encode = (value) => btoa(String.fromCharCode(...(value instanceof Uint8Array ? value : enc.encode(value)))).replaceAll('=', '').replaceAll('+', '-').replaceAll('/', '_');
+  const header = encode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+  const claims = { sub, tenant, exp: Math.floor(Date.now() / 1000) + 300 };
+  if (claimedRole) claims.role = claimedRole;
+  const payload = encode(JSON.stringify(claims));
+  const data = header + '.' + payload;
+  const key = await crypto.subtle.importKey('raw', enc.encode('test-secret'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const signature = await crypto.subtle.sign('HMAC', key, enc.encode(data));
+  return data + '.' + encode(new Uint8Array(signature));
+}
+
+function fakeCloudDb(tenantId, versions = [], restoreChanges = 1, role = 'owner', isActive = 1, employeeActive = 1, employeeRole = 'accountant', employeeTenant = tenantId) {
+  const statements = [];
+  const db = {
+    statements,
+    prepare(sql) {
+      const statement = {
+        sql,
+        args: [],
+        bind(...args) { this.args = args; return this; },
+        async first() {
+          if (sql.includes('SELECT tenant_id,role,is_active FROM users')) return { tenant_id: tenantId, role, is_active: isActive };
+          if (sql.includes('SELECT id,role,is_active FROM users WHERE id=? AND tenant_id=?')) return this.args[1] === employeeTenant ? { id: '11111111-1111-4111-8111-111111111111', role: employeeRole, is_active: employeeActive } : null;
+          if (sql.includes('SELECT revision FROM app_data WHERE tenant_id=?')) return { revision: 9 };
+          return null;
+        },
+        async all() { return { results: versions }; },
+        async run() { return { meta: { changes: 1 } }; },
+      };
+      statements.push(statement);
+      return statement;
+    },
+    async batch(batchStatements) {
+      this.batchStatements = batchStatements;
+      return [{ meta: { changes: 1 } }, { meta: { changes: restoreChanges } }];
+    },
+  };
+  return db;
+}
+
+test('cloud backup history requires authentication and scopes its query to the authenticated tenant', async () => {
+  const tenantId = 'tenant-safe-test';
+  const db = fakeCloudDb(tenantId, [{ revision: 3, updated_at: '2026-12-19T00:00:00.000Z', archived_at: '2026-12-19T01:00:00.000Z' }]);
+  const env = { DB: db, SESSION_SECRET: 'test-secret' };
+  const unauthorized = await worker.fetch(new Request('https://cloud.example/api/versions'), env);
+  assert.equal(unauthorized.status, 401);
+  const token = await testCloudToken('user-safe-test', tenantId);
+  const response = await worker.fetch(new Request('https://cloud.example/api/versions', { headers: { Authorization: 'Bearer ' + token } }), env);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).versions[0].revision, 3);
+  const query = db.statements.find((statement) => statement.sql.includes('FROM app_data_versions'));
+  assert.deepEqual(query.args, [tenantId], 'version query must bind only the authenticated tenant');
+});
+
+test('cloud restore requires a signed-in tenant and advances data only with the supplied expected revision', async () => {
+  const tenantId = 'tenant-restore-test';
+  const db = fakeCloudDb(tenantId);
+  const env = { DB: db, SESSION_SECRET: 'test-secret' };
+  const token = await testCloudToken('user-restore-test', tenantId);
+  const response = await worker.fetch(new Request('https://cloud.example/api/restore', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ expectedRevision: 8, targetRevision: 4 }),
+  }), env);
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.equal(data.ok, true);
+  assert.equal(data.revision, 9);
+  assert.equal(data.restoredFrom, 4);
+  assert.equal(typeof data.updatedAt, 'string');
+  assert.match(data.updatedAt, /^\d{4}-\d{2}-\d{2}T/);
+  assert.equal(db.batchStatements.length, 2, 'restore must archive the current version and update the company data atomically');
+  assert.deepEqual(db.batchStatements[0].args, [data.updatedAt, tenantId, 8]);
+  assert.deepEqual(db.batchStatements[1].args, [tenantId, 4, data.updatedAt, tenantId, 8, tenantId, 4]);
+});
+
+
+test('cloud Worker rejects a valid token whose tenant claim differs from the user record', async () => {
+  const db = fakeCloudDb('tenant-real');
+  const token = await testCloudToken('user-real', 'tenant-forged');
+  const response = await worker.fetch(new Request('https://cloud.example/api/versions', {
+    headers: { Authorization: 'Bearer ' + token },
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(response.status, 401);
+});
+
+test('cloud restore returns a conflict and does not report success when the expected revision is stale', async () => {
+  const tenantId = 'tenant-conflict-test';
+  const db = fakeCloudDb(tenantId, [], 0);
+  const token = await testCloudToken('user-conflict-test', tenantId);
+  const response = await worker.fetch(new Request('https://cloud.example/api/restore', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ expectedRevision: 8, targetRevision: 4 }),
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(response.status, 409);
+  const data = await response.json();
+  assert.equal(data.conflict, true);
+  assert.equal(db.batchStatements.length, 2);
+});
+
+
+test('Cloud Worker deployment is manual, applies migrations before publishing, and reads its token only from Actions secrets', () => {
+  const workflow = readFileSync(resolve(root, '../.github/workflows/deploy-hesabatak-worker.yml'), 'utf8');
+  assert.match(workflow, /workflow_dispatch:/, 'Cloudflare deployment must require an explicit manual run');
+  assert.ok(workflow.includes('CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}'), 'Cloudflare token must come from a protected GitHub Actions secret');
+  assert.ok(workflow.indexOf('wrangler d1 migrations apply hesabatak-smart-db --remote') < workflow.indexOf('wrangler deploy'), 'D1 migrations must run before Worker deployment');
+  assert.ok(workflow.includes('CLOUDFLARE_ACCOUNT_ID:'), 'deployment must target the configured Cloudflare account');
+  assert.equal(JSON.parse(read('cloud/package.json')).type, 'module', 'Worker package must declare ES module mode');
+});
+
+test('cloud company data and backup history reads are owner-only until module-level data isolation exists', async () => {
+  for (const role of ['admin', 'accountant', 'inventory', 'sales', 'cashier', 'viewer', 'unknown']) {
+    const tenantId = 'tenant-read-role-' + role;
+    const db = fakeCloudDb(tenantId, [{ revision: 2 }], 1, role);
+    const token = await testCloudToken('user-read-' + role, tenantId);
+    const headers = { Authorization: 'Bearer ' + token };
+    const data = await worker.fetch(new Request('https://cloud.example/api/data', { headers }), { DB: db, SESSION_SECRET: 'test-secret' });
+    const versions = await worker.fetch(new Request('https://cloud.example/api/versions', { headers }), { DB: db, SESSION_SECRET: 'test-secret' });
+    assert.equal(data.status, 403, role + ' must not read the full company data payload');
+    assert.equal(versions.status, 403, role + ' must not inspect company backup history');
+    assert.equal(db.statements.some(statement => /FROM app_data(?:_versions)? WHERE tenant_id=/.test(statement.sql)), false, 'denied reads must stop before querying company data');
+  }
+});
+
+test('cloud data writes and restores fail closed for every role except the company owner', async () => {
+  for (const role of ['admin', 'accountant', 'inventory', 'sales', 'cashier', 'viewer', 'unknown']) {
+    const tenantId = 'tenant-role-' + role;
+    const db = fakeCloudDb(tenantId, [], 1, role);
+    const token = await testCloudToken('user-' + role, tenantId);
+    const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+    const restore = await worker.fetch(new Request('https://cloud.example/api/restore', {
+      method: 'POST', headers, body: JSON.stringify({ expectedRevision: 8, targetRevision: 4 }),
+    }), { DB: db, SESSION_SECRET: 'test-secret' });
+    assert.equal(restore.status, 403, role + ' must not restore company data before server-side role permissions exist');
+    const put = await worker.fetch(new Request('https://cloud.example/api/data', {
+      method: 'PUT', headers, body: JSON.stringify({ expectedRevision: 8, payload: { simple: {}, ledger: {} } }),
+    }), { DB: db, SESSION_SECRET: 'test-secret' });
+    assert.equal(put.status, 403, role + ' must not overwrite company data before server-side role permissions exist');
+    assert.equal(db.batchStatements, undefined, 'denied roles must not reach a database write batch');
+  }
+});
+
+test('company owner retains permission to restore and synchronize company data', async () => {
+  const tenantId = 'tenant-owner-write';
+  const db = fakeCloudDb(tenantId);
+  const token = await testCloudToken('user-owner', tenantId);
+  const response = await worker.fetch(new Request('https://cloud.example/api/data', {
+    method: 'PUT',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ expectedRevision: 8, payload: { simple: {}, ledger: {} } }),
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(response.status, 200);
+  assert.equal(db.batchStatements.length, 3);
+});
+
+test('cloud employee management is owner-only and scopes employee listing to the authenticated tenant', async () => {
+  const tenantId = 'tenant-staff-owner';
+  const db = fakeCloudDb(tenantId);
+  const ownerToken = await testCloudToken('user-staff-owner', tenantId);
+  const headers = { Authorization: 'Bearer ' + ownerToken, 'Content-Type': 'application/json' };
+  const list = await worker.fetch(new Request('https://cloud.example/api/users', { headers }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(list.status, 200);
+  const listQuery = db.statements.find(statement => statement.sql.includes('FROM users WHERE tenant_id=? ORDER BY created_at'));
+  assert.deepEqual(listQuery.args, [tenantId]);
+  const create = await worker.fetch(new Request('https://cloud.example/api/users', {
+    method: 'POST', headers,
+    body: JSON.stringify({ email: 'accountant@example.com', password: 'A-long-safe-password-2026', role: 'accountant' }),
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(create.status, 201);
+  const result = await create.json();
+  assert.equal(result.user.email, 'accountant@example.com');
+  assert.equal(result.user.role, 'accountant');
+  assert.equal(result.user.is_active, true);
+  assert.equal('password' in result.user, false);
+  const insert = db.statements.find(statement => statement.sql.includes('INSERT INTO users'));
+  assert.equal(insert.args[1], tenantId, 'new employee must be assigned to the authenticated tenant');
+  assert.equal(insert.args[5], 'accountant');
+});
+
+test('cloud employee creation rejects weak passwords and unsupported roles', async () => {
+  const tenantId = 'tenant-staff-validation';
+  const db = fakeCloudDb(tenantId);
+  const token = await testCloudToken('user-staff-validation', tenantId);
+  const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+  for (const body of [
+    { email: 'valid@example.com', password: 'short', role: 'accountant' },
+    { email: 'valid@example.com', password: 'A-long-safe-password-2026', role: 'owner' },
+    { email: 'not-an-email', password: 'A-long-safe-password-2026', role: 'cashier' },
+  ]) {
+    const response = await worker.fetch(new Request('https://cloud.example/api/users', { method: 'POST', headers, body: JSON.stringify(body) }), { DB: db, SESSION_SECRET: 'test-secret' });
+    assert.equal(response.status, 400);
+  }
+});
+
+test('inactive cloud employees cannot authenticate even with a previously valid signed token', async () => {
+  const tenantId = 'tenant-disabled-staff';
+  const db = fakeCloudDb(tenantId, [], 1, 'accountant', 0);
+  const token = await testCloudToken('user-disabled-staff', tenantId);
+  const response = await worker.fetch(new Request('https://cloud.example/api/versions', { headers: { Authorization: 'Bearer ' + token } }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(response.status, 401);
+});
+
+test('cloud employee management endpoints reject non-owner roles', async () => {
+  const tenantId = 'tenant-staff-forbidden';
+  const db = fakeCloudDb(tenantId, [], 1, 'accountant');
+  const token = await testCloudToken('user-staff-forbidden', tenantId);
+  const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+  const list = await worker.fetch(new Request('https://cloud.example/api/users', { headers }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(list.status, 403);
+  const create = await worker.fetch(new Request('https://cloud.example/api/users', { method: 'POST', headers, body: JSON.stringify({ email: 'x@example.com', password: 'A-long-safe-password-2026', role: 'cashier' }) }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(create.status, 403);
+});
+
+test('employee active-status migration is included in the cloud migration sequence', () => {
+  const migration = read('cloud/migrations/0003_user_status.sql');
+  assert.match(migration, /ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1/);
+  assert.match(migration, /idx_users_tenant_active/);
+});
+
+test('company owner can change employee role and deactivate access in one scoped update', async () => {
+  const tenantId = 'tenant-staff-update';
+  const db = fakeCloudDb(tenantId);
+  const token = await testCloudToken('user-staff-update', tenantId);
+  const response = await worker.fetch(new Request('https://cloud.example/api/users/11111111-1111-4111-8111-111111111111', {
+    method: 'PATCH',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ role: 'cashier', isActive: false }),
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.user.role, 'cashier');
+  assert.equal(result.user.is_active, false);
+  const update = db.statements.find(statement => statement.sql.startsWith('UPDATE users SET role='));
+  assert.deepEqual(update.args, ['cashier', 0, '11111111-1111-4111-8111-111111111111', tenantId]);
+  assert.match(update.sql, /role!='owner'/, 'owner account must not be editable through employee management');
+});
+
+test('changing an inactive employee role does not reactivate the account', async () => {
+  const tenantId = 'tenant-staff-role-only';
+  const db = fakeCloudDb(tenantId, [], 1, 'owner', 1, 0);
+  const token = await testCloudToken('user-staff-role-only', tenantId);
+  const response = await worker.fetch(new Request('https://cloud.example/api/users/11111111-1111-4111-8111-111111111111', {
+    method: 'PATCH',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ role: 'sales' }),
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(response.status, 200);
+  const update = db.statements.find(statement => statement.sql.startsWith('UPDATE users SET role='));
+  assert.equal(update.args[1], 0, 'role-only update must preserve inactive status');
+});
+
+test('cloud authorization trusts the current database role rather than a stale owner claim in the JWT', async () => {
+  const tenantId = 'tenant-role-refresh';
+  const db = fakeCloudDb(tenantId, [], 1, 'accountant');
+  const staleOwnerToken = await testCloudToken('user-role-refresh', tenantId, 'owner');
+  const response = await worker.fetch(new Request('https://cloud.example/api/restore', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + staleOwnerToken, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ expectedRevision: 8, targetRevision: 4 }),
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(response.status, 403, 'a stale JWT owner claim must not grant owner-only restore permissions');
+  assert.equal(db.batchStatements, undefined, 'unauthorized restore must not mutate version history');
+});
+
+test('employee management cannot edit an employee belonging to another tenant', async () => {
+  const tenantId = 'tenant-owner-isolated';
+  const db = fakeCloudDb(tenantId, [], 1, 'owner', 1, 1, 'accountant', 'different-tenant');
+  const token = await testCloudToken('user-owner-isolated', tenantId);
+  const response = await worker.fetch(new Request('https://cloud.example/api/users/11111111-1111-4111-8111-111111111111', {
+    method: 'PATCH',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ role: 'sales' }),
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(response.status, 404);
+  const update = db.statements.find(statement => statement.sql.startsWith('UPDATE users SET role='));
+  assert.equal(update, undefined, 'cross-tenant employee must never reach the update statement');
+});
+
+test('employee management refuses to modify the company owner account', async () => {
+  const tenantId = 'tenant-owner-protected';
+  const db = fakeCloudDb(tenantId, [], 1, 'owner', 1, 1, 'owner');
+  const token = await testCloudToken('user-owner-protected', tenantId);
+  const response = await worker.fetch(new Request('https://cloud.example/api/users/11111111-1111-4111-8111-111111111111', {
+    method: 'PATCH',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ isActive: false }),
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(response.status, 403);
+  const update = db.statements.find(statement => statement.sql.startsWith('UPDATE users SET role='));
+  assert.equal(update, undefined, 'owner account must not reach the update statement');
+});
+
+test('non-owner employees cannot change roles or deactivate other accounts', async () => {
+  const tenantId = 'tenant-staff-no-admin';
+  const db = fakeCloudDb(tenantId, [], 1, 'admin');
+  const token = await testCloudToken('user-staff-no-admin', tenantId);
+  const response = await worker.fetch(new Request('https://cloud.example/api/users/11111111-1111-4111-8111-111111111111', {
+    method: 'PATCH',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ role: 'viewer', isActive: false }),
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(response.status, 403);
+  const update = db.statements.find(statement => statement.sql.startsWith('UPDATE users SET role='));
+  assert.equal(update, undefined);
+});
+
+test('cloud login query excludes deactivated employees', () => {
+  const source = read('cloud/src/worker.js');
+  assert.ok(source.includes('WHERE u.email=? AND u.is_active=1'));
+});
+
+test('cloud team page provides its own owner login and keeps cloud employee administration outside local PIN-only panels', () => {
+  const page = read('team.html');
+  assert.ok(page.includes('id="cloudStaffLogin"'));
+  assert.ok(page.includes("fetch(api()+path"));
+  assert.ok(page.includes("'/api/login'"));
+  assert.ok(page.includes("'/api/users'"));
+  assert.ok(page.includes("'/api/users/'+encodeURIComponent(user.id)"));
+  assert.ok(!page.includes('<script src="cloud-sync.js"></script>'), 'team page must not start cloud-sync without its required sync controls');
+  assert.ok(page.indexOf('id="cloudStaffPanel"') < page.indexOf('id="adminArea"'), 'cloud employee administration must be available independently of the local PIN panel');
+});
+
+
+test('cloud login rejects malformed emails and oversized passwords before querying users or running PBKDF2', async () => {
+  const tenantId = 'tenant-login-input-limits';
+  const db = fakeCloudDb(tenantId);
+  const env = { DB: db, SESSION_SECRET: 'test-secret' };
+  for (const body of [
+    { email: 'not-an-email', password: 'some-password' },
+    { email: 'a'.repeat(250) + '@example.com', password: 'some-password' },
+    { email: 'valid@example.com', password: 'x'.repeat(201) },
+    { email: 'valid@example.com', password: '' },
+  ]) {
+    const response = await worker.fetch(new Request('https://cloud.example/api/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    }), env);
+    assert.equal(response.status, 400);
+  }
+  assert.equal(db.statements.length, 0, 'invalid login inputs must be rejected before database access');
+});

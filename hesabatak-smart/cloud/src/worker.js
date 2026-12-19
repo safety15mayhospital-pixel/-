@@ -43,6 +43,7 @@ async function route(req,env){
  }
 
  const session=await auth(req,env);if(!session)return reply({error:"انتهت الجلسة أو يلزم تسجيل الدخول."},401);
+ if((req.method==="GET"&&(path==="/api/data"||path==="/api/versions"))&&!canManageCompanyData(session))return reply({error:"قراءة بيانات الشركة وسجل النسخ متاحة لمالك الشركة فقط حتى فصل البيانات والصلاحيات حسب الوحدة."},403);
  if(path==="/api/users"&&!canManageCompanyData(session))return reply({error:"إدارة الموظفين متاحة لمالك الشركة فقط."},403);
 
  const employeeMatch=path.match(/^\/api\/users\/([0-9a-f-]{36})$/i);

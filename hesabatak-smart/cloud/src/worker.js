@@ -35,6 +35,7 @@ async function route(req,env){
  if(req.method==="POST"&&path==="/api/login"){
   const body=await req.json().catch(()=>null);if(!body)return reply({error:"Invalid JSON."},400);
   const email=String(body.email||"").trim().toLowerCase(),password=String(body.password||"");
+  if(email.length>254||!validEmail(email)||password.length<1||password.length>200)return reply({error:"بيانات الدخول غير صالحة."},400);
   const row=await env.DB.prepare("SELECT u.id,u.tenant_id,u.password_salt,u.password_hash,u.role,t.name AS company_name FROM users u JOIN tenants t ON t.id=u.tenant_id WHERE u.email=? AND u.is_active=1").bind(email).first();
   if(!row)return reply({error:"بيانات الدخول غير صحيحة."},401);
   const digest=await passwordHash(password,unb64u(row.password_salt));if(digest!==row.password_hash)return reply({error:"بيانات الدخول غير صحيحة."},401);

@@ -715,7 +715,7 @@ function moduleCloudDb(options={}) {
  const db={statements,prepare(sql){
   const statement={sql,args:[],bind(...args){this.args=args;return this;},
    async first(){
-    if(sql.includes("SELECT tenant_id,role,is_active FROM users WHERE id=?"))return {tenant_id:tenantId,role,is_active:1};
+    if(sql.includes("SELECT tenant_id,role,is_active FROM users WHERE id=?"))return {tenant_id:tenantId,role,is_active:isActive};
     if(sql.includes("SELECT id,role FROM users WHERE id=? AND tenant_id=?"))return this.args[0]===employeeId&&this.args[1]===employeeTenant?{id:employeeId,role:employeeRole}:null;
     if(sql.includes("SELECT can_read,can_write FROM tenant_module_permissions"))return permissions.find(row=>row.tenant_id===this.args[0]&&row.user_id===this.args[1]&&row.module_key===this.args[2])||null;
     if(sql.includes("SELECT revision,payload,updated_at FROM tenant_module_data"))return moduleRows[this.args[1]]||null;
@@ -811,7 +811,7 @@ test('team page loads the owner module-permissions editor and its script parses'
 
 
 function transactionCloudDb(options={}) {
- const tenantId=options.tenantId||"tenant-transaction",role=options.role||"accountant",permissions=options.permissions||[],moduleRows={...(options.moduleRows||{})};
+ const tenantId=options.tenantId||"tenant-transaction",role=options.role||"accountant",permissions=options.permissions||[],moduleRows={...(options.moduleRows||{})},isActive=options.isActive===undefined?1:options.isActive,revokePermissionBeforeBatch=options.revokePermissionBeforeBatch||null;
  const statements=[];let batchCalls=0;
  const db={statements,moduleRows,get batchCalls(){return batchCalls;},
   prepare(sql){const statement={sql,args:[],bind(...args){this.args=args;return this;},
@@ -823,13 +823,17 @@ function transactionCloudDb(options={}) {
   async batch(batchStatements){
    batchCalls++;
    const snapshot=JSON.parse(JSON.stringify(moduleRows));let lastChanges=1;const results=[];
+   if(revokePermissionBeforeBatch){for(let i=permissions.length-1;i>=0;i--)if(permissions[i].module_key===revokePermissionBeforeBatch)permissions.splice(i,1)}
    try{
     for(const statement of batchStatements){
      if(statement.sql.startsWith("INSERT INTO tenant_module_data")){
-      const [tenant,module,payload,updatedAt,expected]=statement.args;
+      const [tenant,module,payload,updatedAt,expected,legacyTenant,legacyModule,userId,userTenant,userRole,permissionRole,permissionTenant,permissionUser,permissionModule,finalExpected]=statement.args;
       const current=moduleRows[module];
-      if(!current&&expected===0){moduleRows[module]={revision:1,payload,updated_at:updatedAt};lastChanges=1}
-      else if(current&&current.revision===statement.args[7]){moduleRows[module]={revision:current.revision+1,payload,updated_at:updatedAt};lastChanges=1}
+      const userStillValid=userTenant===tenantId&&userId!=="";
+      const permissionStillValid=permissionRole==="owner"||permissions.some(row=>row.tenant_id===permissionTenant&&row.user_id===permissionUser&&row.module_key===permissionModule&&row.can_write===1);
+      const revisionEligible=(!current&&expected===0)||!!current;
+      if(userStillValid&&userRole===role&&isActive===1&&permissionStillValid&&revisionEligible&&!current){moduleRows[module]={revision:1,payload,updated_at:updatedAt};lastChanges=1}
+      else if(userStillValid&&userRole===role&&isActive===1&&permissionStillValid&&current&&current.revision===finalExpected){moduleRows[module]={revision:current.revision+1,payload,updated_at:updatedAt};lastChanges=1}
       else lastChanges=0;
       results.push({meta:{changes:lastChanges}});
      }else if(statement.sql.startsWith("INSERT INTO tenant_module_write_guard")){
@@ -892,4 +896,21 @@ test('module transaction guard migration defines a checked transient write marke
  assert.match(migration,/CHECK \(success = 1\)/);
  const source=read('cloud/src/worker.js');
  assert.ok(source.includes('INSERT INTO tenant_module_write_guard(id,success) VALUES(1,changes())'));
+});
+
+test('multi-module transaction rechecks active account and write permissions inside the atomic batch',async()=>{
+ const tenantId="tenant-atomic-revoked",userId="user-atomic-revoked";
+ const permissions=["sales","inventory"].map(module_key=>({tenant_id:tenantId,user_id:userId,module_key,can_read:1,can_write:1}));
+ const db=transactionCloudDb({tenantId,role:"accountant",permissions,revokePermissionBeforeBatch:"inventory"});
+ const token=await testCloudToken(userId,tenantId),headers={Authorization:"Bearer "+token,"Content-Type":"application/json"};
+ const response=await worker.fetch(new Request("https://cloud.example/api/modules/transaction",{method:"POST",headers,body:JSON.stringify({updates:[
+  {module:"sales",expectedRevision:0,payload:{invoices:[{id:"S-2"}]}},
+  {module:"inventory",expectedRevision:0,payload:{items:[{sku:"B",qty:2}]}}
+ ]})}),{DB:db,SESSION_SECRET:"test-secret"});
+ assert.equal(response.status,409);
+ assert.equal((await response.json()).conflict,true);
+ assert.equal(db.moduleRows.sales,undefined);
+ assert.equal(db.moduleRows.inventory,undefined);
+ assert.ok(db.statements.some(statement=>statement.sql.includes("is_active=1 AND role=?")));
+ assert.ok(db.statements.some(statement=>statement.sql.includes("can_write=1")));
 });

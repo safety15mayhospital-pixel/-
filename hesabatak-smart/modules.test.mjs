@@ -203,3 +203,11 @@ test('failed POS shift open and close restore the saved session state', () => {
   assert.ok(html.includes("function openShift(){const beforeState=JSON.stringify(db);try{"), 'opening a POS shift must snapshot data');
   assert.ok(html.includes("function closeShift(){const beforeState=JSON.stringify(db);try{"), 'closing a POS shift must snapshot data');
 });
+
+test('invoice bank settlement posts to the bank and purchase returns debit the same bank', () => {
+  const html = read('operations.html');
+  assert.ok(html.includes('<option value="bank">بطاقة / تحويل بنكي</option>'), 'invoice settlement must offer bank payments');
+  assert.ok(html.includes("settle==='bank'?'1120'"), 'bank-paid invoices must post to the bank account');
+  assert.ok(html.includes("doc.settlement==='bank'?'1120':'1110'"), 'purchase returns must reverse the original bank or cash account');
+  assert.ok(html.includes("doc.paymentMethod==='bank'||doc.settlement==='bank'?'1120':'1110'"), 'sales returns must reverse the original bank or cash account');
+});

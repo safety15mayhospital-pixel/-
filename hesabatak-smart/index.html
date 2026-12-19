@@ -5,8 +5,24 @@
 <meta name="theme-color" content="#102b46"><title>حساباتك سمارت</title>
 <style>
 :root{font-family:Tahoma,Arial,sans-serif;color:#172536;background:#f4f7fb}*{box-sizing:border-box}body{margin:0}.top{background:#102b46;color:#fff;padding:22px 5vw;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.brand{font-size:24px;font-weight:800}.sub{opacity:.8;font-size:13px;margin-top:5px}.wrap{max-width:1180px;margin:24px auto;padding:0 16px}.nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}.nav button,.btn{border:0;border-radius:10px;padding:11px 15px;background:#e4ebf3;color:#18324b;cursor:pointer;font-weight:700}.nav button.active,.primary{background:#1769aa;color:#fff}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.card,.panel{background:#fff;border:1px solid #e3eaf1;border-radius:15px;padding:17px;box-shadow:0 3px 12px #16324b0a}.metric{font-size:25px;font-weight:800;margin-top:10px}.muted{color:#68798a;font-size:13px}.cols{display:grid;grid-template-columns:1.2fr .8fr;gap:14px;margin-top:14px}.panel h2{font-size:17px;margin:0 0 15px}.form{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.field{display:flex;flex-direction:column;gap:6px}.field.full{grid-column:1/-1}input,select{width:100%;padding:11px;border:1px solid #ccd7e2;border-radius:9px;background:#fff;font:inherit}label{font-size:13px;color:#536779}table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:right;padding:11px 7px;border-bottom:1px solid #edf1f5}th{color:#617487;font-weight:700}.positive{color:#13804b}.negative{color:#bd4b3d}.hidden{display:none}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.notice{background:#fff7e5;border:1px solid #f2d99d;color:#765719;padding:12px;border-radius:10px;font-size:13px;margin-bottom:15px}.empty{text-align:center;padding:24px;color:#718196}.section{display:none}.section.active{display:block}.pill{padding:4px 8px;border-radius:20px;background:#edf4fa;font-size:11px}@media(max-width:800px){.grid{grid-template-columns:repeat(2,1fr)}.cols{grid-template-columns:1fr}}@media(max-width:460px){.grid{grid-template-columns:1fr 1fr}.form{grid-template-columns:1fr}.field.full{grid-column:auto}.metric{font-size:20px}}
-</style></head>
-<body>
+</style><style id="hesabatak-erp-shell">
+:root{--erp-navy:#18344f;--erp-blue:#1769aa;--erp-line:#d6dee7;--erp-bg:#edf1f5}
+body{background:var(--erp-bg)!important;color:#263746}
+.erp-sidebar{position:fixed;z-index:20;inset:0 0 0 auto;width:226px;background:#203b55;color:#fff;padding:18px 12px;overflow:auto;box-shadow:-2px 0 10px #102b4618}
+.erp-brand{font-size:19px;font-weight:800;padding:5px 10px 18px;border-bottom:1px solid #ffffff25;margin-bottom:12px}
+.erp-brand small{display:block;font-size:11px;font-weight:400;color:#c7d5e1;margin-top:6px}
+.erp-nav{display:grid;gap:5px}.erp-nav a{display:block;color:#e9f1f7;text-decoration:none;padding:10px 11px;border-radius:5px;font-size:13px;border:1px solid transparent}
+.erp-nav a:hover,.erp-nav a.current{background:#315675;border-color:#53718b;color:#fff}
+.erp-nav .nav-caption{font-size:10px;color:#9fb4c6;padding:12px 10px 4px}
+.erp-main{margin-right:226px;min-width:0}
+body>.top,body>header.top{padding-right:250px!important}
+.erp-main .wrap{max-width:none;margin:16px 18px;padding:0}
+.panel,.card,.group,.intro,.tile{border-radius:5px!important;box-shadow:none!important;border-color:var(--erp-line)!important}
+button,.btn,input,select{border-radius:4px!important}
+table{background:#fff}th{background:#e8edf2!important;color:#344b60}
+@media(max-width:760px){.erp-sidebar{position:relative;width:auto;inset:auto;padding:8px;box-shadow:none}.erp-brand{padding:5px 8px 9px;margin-bottom:7px}.erp-nav{display:flex;overflow-x:auto;gap:4px}.erp-nav a{white-space:nowrap;padding:9px}.erp-nav .nav-caption{display:none}.erp-main{margin:0}.erp-main .wrap{margin:10px;padding:0}body>.top,body>header.top{padding:14px!important}}
+</style><aside class="erp-sidebar"><div class="erp-brand">حساباتك سمارت<small>نظام الإدارة والحسابات</small></div><nav class="erp-nav"><div class="nav-caption">القائمة الرئيسية</div><a href="index.html">▣　الرئيسية</a><a href="operations.html">▤　المبيعات والمشتريات</a><a href="operations.html#products">▦　الأصناف والمخازن</a><a href="accounting.html">▥　الحسابات والقيود</a><a href="accounting.html#vouchers">▧　سندات القبض والصرف</a><a href="pos.html">▣　نقاط البيع</a><a href="production.html">⚙　التصنيع</a><div class="nav-caption">الإدارة والتقارير</div><a href="team.html">♙　المستخدمون والفريق</a><a href="modules.html">☷　دليل أقسام البرنامج</a></nav></aside></head>
+<body><div class="erp-main">
 <header class="top"><div><div class="brand">حساباتك سمارت</div><div class="sub">إدارة حساباتك وأعمالك من مكان واحد</div></div><span class="pill">نسخة تجريبية محلية</span></header>
 <main class="wrap">
 <div class="notice">تنبيه: هذه نسخة أولية للتجربة تحفظ البيانات على نفس المتصفح والجهاز فقط. لا تستخدمها بعدُ كدفتر حسابات رسمي أو لحفظ بيانات مالية وحيدة قبل إضافة الخادم والمستخدمين والنسخ الاحتياطي.</div>
@@ -58,4 +74,4 @@ document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('ح
 document.getElementById('runReport').onclick=()=>{const a=document.getElementById('from').value,b=document.getElementById('to').value;const list=state.entries.filter(x=>(!a||x.date>=a)&&(!b||x.date<=b));const inc=list.filter(x=>x.type==='income').reduce((s,x)=>s+x.amount,0),out=list.filter(x=>x.type==='expense').reduce((s,x)=>s+x.amount,0);document.getElementById('reportResult').innerHTML='<h3>نتيجة الفترة</h3><p>عدد الحركات: '+list.length+'</p><p>الإيرادات: '+money(inc)+'</p><p>المصروفات: '+money(out)+'</p><p><b>الصافي: '+money(inc-out)+'</b></p>';};
 document.getElementById('export').onclick=()=>{const lines=[['التاريخ','النوع','البيان','التصنيف','الطرف','المبلغ'],...state.entries.map(x=>[x.date,x.type,x.description,x.category,x.party,x.amount])];const csv='\ufeff'+lines.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='hesabatak-smart.csv';a.click();URL.revokeObjectURL(url);};
 render();
-</script><script src="cloud-sync.js"></script></body></html>
+</script><script src="cloud-sync.js"></script></div></body></html>

@@ -308,7 +308,7 @@ async function testCloudToken(sub, tenant) {
   return data + '.' + encode(new Uint8Array(signature));
 }
 
-function fakeCloudDb(tenantId, versions = []) {
+function fakeCloudDb(tenantId, versions = [], restoreChanges = 1) {
   const statements = [];
   const db = {
     statements,
@@ -329,7 +329,7 @@ function fakeCloudDb(tenantId, versions = []) {
     },
     async batch(batchStatements) {
       this.batchStatements = batchStatements;
-      return [{ meta: { changes: 1 } }, { meta: { changes: 1 } }];
+      return [{ meta: { changes: 1 } }, { meta: { changes: restoreChanges } }];
     },
   };
   return db;
@@ -369,4 +369,29 @@ test('cloud restore requires a signed-in tenant and advances data only with the 
   assert.equal(db.batchStatements.length, 2, 'restore must archive the current version and update the company data atomically');
   assert.deepEqual(db.batchStatements[0].args, [data.updatedAt, tenantId, 8]);
   assert.deepEqual(db.batchStatements[1].args, [tenantId, 4, data.updatedAt, tenantId, 8, tenantId, 4]);
+});
+
+
+test('cloud Worker rejects a valid token whose tenant claim differs from the user record', async () => {
+  const db = fakeCloudDb('tenant-real');
+  const token = await testCloudToken('user-real', 'tenant-forged');
+  const response = await worker.fetch(new Request('https://cloud.example/api/versions', {
+    headers: { Authorization: 'Bearer ' + token },
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(response.status, 401);
+});
+
+test('cloud restore returns a conflict and does not report success when the expected revision is stale', async () => {
+  const tenantId = 'tenant-conflict-test';
+  const db = fakeCloudDb(tenantId, [], 0);
+  const token = await testCloudToken('user-conflict-test', tenantId);
+  const response = await worker.fetch(new Request('https://cloud.example/api/restore', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ expectedRevision: 8, targetRevision: 4 }),
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(response.status, 409);
+  const data = await response.json();
+  assert.equal(data.conflict, true);
+  assert.equal(db.batchStatements.length, 2);
 });

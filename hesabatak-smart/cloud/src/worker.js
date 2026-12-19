@@ -11,13 +11,13 @@ const enc=new TextEncoder();
 async function passwordHash(password,salt){const key=await crypto.subtle.importKey("raw",enc.encode(password),"PBKDF2",false,["deriveBits"]);const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:210000,hash:"SHA-256"},key,256);return b64u(bits)}
 async function sign(payload,secret){const header=b64u(enc.encode(JSON.stringify({alg:"HS256",typ:"JWT"}))),body=b64u(enc.encode(JSON.stringify(payload))),data=header+"."+body,key=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]),sig=await crypto.subtle.sign("HMAC",key,enc.encode(data));return data+"."+b64u(sig)}
 async function verify(token,secret){try{const [h,p,s]=token.split("."),data=h+"."+p,key=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["verify"]),ok=await crypto.subtle.verify("HMAC",key,unb64u(s),enc.encode(data));if(!ok)return null;const v=JSON.parse(new TextDecoder().decode(unb64u(p)));return v.exp>Date.now()/1000?v:null}catch{return null}}
-async function auth(req,env){const t=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");if(!t)return null;return verify(t,env.SESSION_SECRET)}
-function validEmail(s){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)}
+async function auth(req,env){const t=(req.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"");if(!t)return null;return verify(t,env.SESSION_SECRET)}
+function validEmail(s){return /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(s)}
 async function route(req,env){
  const url=new URL(req.url),path=url.pathname;
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
  if(!env.DB||!env.SESSION_SECRET)return json({error:"Cloudflare D1 or SESSION_SECRET is not configured."},503);
- if(req.method==="GET"&&path==="/api/health")return json({ok:true,service:"hesabatak-smart-cloud",version:1});
+ if(req.method==="GET"&&path==="/api/health")return json({ok:true,service:"hesabatak-smart-db",version:1});
  if(req.method==="POST"&&path==="/api/register"){
   const body=await req.json().catch(()=>null);if(!body)return json({error:"Invalid JSON."},400);
   const name=String(body.companyName||"").trim(),email=String(body.email||"").trim().toLowerCase(),password=String(body.password||"");

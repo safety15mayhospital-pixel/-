@@ -752,16 +752,16 @@ test('module data is denied by default to employees and denial happens before re
 });
 
 test('module permissions are owner-managed, tenant-scoped, and reject edits to an owner account',async()=>{
- const tenantId="tenant-permission-owner",db=moduleCloudDb({tenantId,employeeId:"employee-1",employeeTenant:tenantId});
+ const tenantId="tenant-permission-owner",db=moduleCloudDb({tenantId,employeeId:"11111111-1111-4111-8111-111111111111",employeeTenant:tenantId});
  const token=await testCloudToken("owner-1",tenantId,"owner"),headers={Authorization:"Bearer "+token,"Content-Type":"application/json"};
  const permissions={accounting:{read:true,write:false},inventory:{read:true,write:true}};
- const response=await worker.fetch(new Request("https://cloud.example/api/users/employee-1/permissions",{method:"PUT",headers,body:JSON.stringify({permissions})}),{DB:db,SESSION_SECRET:"test-secret"});
+ const response=await worker.fetch(new Request("https://cloud.example/api/users/11111111-1111-4111-8111-111111111111/permissions",{method:"PUT",headers,body:JSON.stringify({permissions})}),{DB:db,SESSION_SECRET:"test-secret"});
  assert.equal(response.status,200);const result=await response.json();assert.equal(result.permissions.inventory.write,true);
- assert.ok(db.permissions.some(row=>row.tenant_id===tenantId&&row.user_id==="employee-1"&&row.module_key==="inventory"&&row.can_write===1));
- const invalid=await worker.fetch(new Request("https://cloud.example/api/users/employee-1/permissions",{method:"PUT",headers,body:JSON.stringify({permissions:{payroll:{read:true,write:false}}})}),{DB:db,SESSION_SECRET:"test-secret"});
+ assert.ok(db.permissions.some(row=>row.tenant_id===tenantId&&row.user_id==="11111111-1111-4111-8111-111111111111"&&row.module_key==="inventory"&&row.can_write===1));
+ const invalid=await worker.fetch(new Request("https://cloud.example/api/users/11111111-1111-4111-8111-111111111111/permissions",{method:"PUT",headers,body:JSON.stringify({permissions:{payroll:{read:true,write:false}}})}),{DB:db,SESSION_SECRET:"test-secret"});
  assert.equal(invalid.status,400);
- const ownerTarget=moduleCloudDb({tenantId,employeeId:"owner-target",employeeRole:"owner"});
- const protectedResponse=await worker.fetch(new Request("https://cloud.example/api/users/owner-target/permissions",{method:"PUT",headers,body:JSON.stringify({permissions:{}})}),{DB:ownerTarget,SESSION_SECRET:"test-secret"});
+ const ownerTarget=moduleCloudDb({tenantId,employeeId:"22222222-2222-4222-8222-222222222222",employeeRole:"owner"});
+ const protectedResponse=await worker.fetch(new Request("https://cloud.example/api/users/22222222-2222-4222-8222-222222222222/permissions",{method:"PUT",headers,body:JSON.stringify({permissions:{}})}),{DB:ownerTarget,SESSION_SECRET:"test-secret"});
  assert.equal(protectedResponse.status,403);
 });
 

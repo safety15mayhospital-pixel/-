@@ -70,4 +70,18 @@ document.getElementById('saveFactoryCost').onclick=()=>{try{const type=document.
 document.getElementById('allocateFactoryCost').onclick=()=>{try{const order=db.productionOrders.find(o=>o.id===document.getElementById('allocateOrder').value),cost=db.factoryCosts.find(x=>x.id===document.getElementById('allocateCost').value);if(!order||!cost||cost.allocated)throw Error('اختر أمر إنتاج وتكلفة غير محملة.');const p=product(order.finishedSku),qty=Number(p?.qty||0);if(!p||qty<order.qty||whQty(p,order.warehouseId)+1e-8<order.qty)throw Error('لا يمكن التحميل: يجب بقاء كامل كمية أمر الإنتاج في المخزن المحدد.');const updatedCost=Math.round((qty*p.costMinor+cost.amountMinor)/qty);if(!Number.isSafeInteger(updatedCost)||!Number.isSafeInteger(cost.amountMinor)||cost.amountMinor<=0)throw Error('قيمة التكلفة أو متوسط المخزون غير صالح.');const date=new Date().toISOString().slice(0,10),entry=journalPost(date,'تحميل تكلفة صناعية على '+order.id,[{accountCode:'1140',debitMinor:cost.amountMinor,creditMinor:0,memo:order.id},{accountCode:'5210',debitMinor:0,creditMinor:cost.amountMinor,memo:cost.description}]);p.costMinor=updatedCost;order.totalMinor+=cost.amountMinor;order.unitCostMinor=Math.round(order.totalMinor/order.qty);order.factoryCostIds=order.factoryCostIds||[];order.factoryCostIds.push(cost.id);order.factoryCostId=cost.id;order.factoryAllocationEntryId=entry.id;cost.allocated=true;cost.allocatedOrderId=order.id;cost.allocationEntryId=entry.id;save();render();alert('تم تحميل التكلفة على أمر الإنتاج وترحيل القيد '+entry.id);}catch(e){alert(e.message)}};
 document.getElementById('factoryCostDate').value=new Date().toISOString().slice(0,10);
 document.getElementById('productionDate').value=new Date().toISOString().slice(0,10);if(db.products.length===0)document.getElementById('productionPreview').textContent='أضف الأصناف والخامات أولًا من شاشة المخزون.';refresh();if(db.products.length)addLine();
-</script><script src="cloud-sync.js"></script></body></html>
+</script><script src="cloud-sync.js"></script><script id="mizan-menu-navigation">
+(function(){
+ function openHashView(){
+  var id=decodeURIComponent(location.hash.slice(1));if(!id)return;
+  var target=document.getElementById(id);if(!target)return;
+  var view=target.closest('.view');
+  if(view){var vbtn=document.querySelector('[data-v="'+view.id+'"],[data-view="'+view.id+'"]');if(vbtn)vbtn.click();return;}
+  var section=target.closest('.section');
+  if(section){var tbtn=document.querySelector('[data-tab="'+section.id+'"]');if(tbtn)tbtn.click();return;}
+  var direct=document.querySelector('[data-v="'+id+'"],[data-view="'+id+'"],[data-tab="'+id+'"]');if(direct)direct.click();
+ }
+ window.addEventListener('hashchange',openHashView);
+ openHashView();
+})();
+</script></body></html>

@@ -49,6 +49,23 @@ async function route(req,env){
   let payload;try{payload=JSON.parse(row.payload)}catch{return json({error:"بيانات السحابة غير قابلة للقراءة."},500)}
   return json({revision:row.revision,payload,updatedAt:row.updated_at,companyId:session.tenant});
  }
+ if(req.method==="GET"&&path==="/api/versions"){
+  const rows=await env.DB.prepare("SELECT revision,updated_at,archived_at FROM app_data_versions WHERE tenant_id=? ORDER BY revision DESC LIMIT 20").bind(session.tenant).all();
+  return json({versions:rows.results||[]});
+ }
+ if(req.method==="POST"&&path==="/api/restore"){
+  const body=await req.json().catch(()=>null);
+  if(!body||!Number.isInteger(body.expectedRevision)||!Number.isInteger(body.targetRevision)||body.targetRevision<0||body.targetRevision===body.expectedRevision)return json({error:"حدد إصدارًا سابقًا صالحًا للاستعادة."},400);
+  const now=new Date().toISOString();
+  const results=await env.DB.batch([
+   env.DB.prepare("INSERT OR REPLACE INTO app_data_versions(tenant_id,revision,payload,updated_at,archived_at) SELECT tenant_id,revision,payload,updated_at,? FROM app_data WHERE tenant_id=? AND revision=?").bind(now,session.tenant,body.expectedRevision),
+   env.DB.prepare("UPDATE app_data SET payload=(SELECT payload FROM app_data_versions WHERE tenant_id=? AND revision=?),revision=revision+1,updated_at=? WHERE tenant_id=? AND revision=? AND EXISTS(SELECT 1 FROM app_data_versions WHERE tenant_id=? AND revision=?)").bind(session.tenant,body.targetRevision,now,session.tenant,body.expectedRevision,session.tenant,body.targetRevision)
+  ]);
+  if(!results[1].meta.changes)return json({error:"تعذر الاستعادة: الإصدار المطلوب غير موجود أو تغيرت بيانات الشركة على جهاز آخر. حدّث قائمة النسخ وحاول مجددًا.",conflict:true},409);
+  await env.DB.prepare("DELETE FROM app_data_versions WHERE tenant_id=? AND revision NOT IN (SELECT revision FROM app_data_versions WHERE tenant_id=? ORDER BY revision DESC LIMIT 20)").bind(session.tenant,session.tenant).run();
+  const row=await env.DB.prepare("SELECT revision FROM app_data WHERE tenant_id=?").bind(session.tenant).first();
+  return json({ok:true,revision:row.revision,restoredFrom:body.targetRevision,updatedAt:now});
+ }
  if(req.method==="PUT"&&path==="/api/data"){
   const body=await req.json().catch(()=>null);if(!body||!Number.isInteger(body.expectedRevision)||!validPayload(body.payload))return json({error:"بيانات المزامنة غير مكتملة أو تحتوي على حقول غير معتمدة."},400);
   const size=enc.encode(JSON.stringify(body.payload)).length;if(size>4_500_000)return json({error:"حجم البيانات أكبر من الحد المسموح."},413);

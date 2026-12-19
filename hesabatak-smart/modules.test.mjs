@@ -662,3 +662,19 @@ test('cloud login rejects malformed emails and oversized passwords before queryi
   }
   assert.equal(db.statements.length, 0, 'invalid login inputs must be rejected before database access');
 });
+
+
+test('cloud company registration rejects overlong email addresses before database access', async () => {
+  const db = fakeCloudDb('tenant-register-email-limit');
+  const response = await worker.fetch(new Request('https://cloud.example/api/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      companyName: 'شركة اختبار',
+      email: 'a'.repeat(245) + '@example.com',
+      password: 'A-long-safe-password-2026',
+    }),
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(response.status, 400);
+  assert.equal(db.statements.length, 0, 'invalid registration email must be rejected before database access');
+});

@@ -341,7 +341,7 @@ function fakeCloudDb(tenantId, versions = [], restoreChanges = 1, role = 'owner'
         bind(...args) { this.args = args; return this; },
         async first() {
           if (sql.includes('SELECT tenant_id,role,is_active FROM users')) return { tenant_id: tenantId, role, is_active: isActive };
-          if (sql.includes('SELECT id,role FROM users WHERE id=? AND tenant_id=?')) return { id: '11111111-1111-4111-8111-111111111111', role: 'accountant' };
+          if (sql.includes('SELECT id,role,is_active FROM users WHERE id=? AND tenant_id=?')) return { id: '11111111-1111-4111-8111-111111111111', role: 'accountant', is_active: isActive };
           if (sql.includes('SELECT revision FROM app_data WHERE tenant_id=?')) return { revision: 9 };
           return null;
         },
@@ -541,4 +541,23 @@ test('company owner can change employee role and deactivate access in one scoped
   const update = db.statements.find(statement => statement.sql.startsWith('UPDATE users SET role='));
   assert.deepEqual(update.args, ['cashier', 0, '11111111-1111-4111-8111-111111111111', tenantId]);
   assert.match(update.sql, /role!='owner'/, 'owner account must not be editable through employee management');
+});
+
+test('changing an inactive employee role does not reactivate the account', async () => {
+  const tenantId = 'tenant-staff-role-only';
+  const db = fakeCloudDb(tenantId, [], 1, 'owner', 0);
+  const token = await testCloudToken('user-staff-role-only', tenantId);
+  const response = await worker.fetch(new Request('https://cloud.example/api/users/11111111-1111-4111-8111-111111111111', {
+    method: 'PATCH',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ role: 'sales' }),
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(response.status, 200);
+  const update = db.statements.find(statement => statement.sql.startsWith('UPDATE users SET role='));
+  assert.equal(update.args[1], 0, 'role-only update must preserve inactive status');
+});
+
+test('cloud login query excludes deactivated employees', () => {
+  const source = read('cloud/src/worker.js');
+  assert.match(source, /WHERE u\.email=\? AND u\.is_active=1/);
 });

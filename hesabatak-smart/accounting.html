@@ -69,14 +69,69 @@ let db=JSON.parse(localStorage.getItem(KEY)||'null')||{accounts:seed.map(([code,
 const save=()=>localStorage.setItem(KEY,JSON.stringify(db)),fmt=n=>(n/100).toLocaleString('ar-EG',{minimumFractionDigits:2,maximumFractionDigits:2}),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),normal=t=>['asset','expense'].includes(t)?1:-1;
 const typeName={asset:'أصول',liability:'خصوم',equity:'حقوق ملكية',revenue:'إيرادات',expense:'مصروفات'};
 const entriesBetween=(from='',to='')=>db.entries.filter(e=>e.status==='posted'&&(!from||e.date>=from)&&(!to||e.date<=to));
+async function syncCloudMutation(beforeSnapshot,afterSnapshot){
+ let token=null;
+ try{token=sessionStorage.getItem('hesabatak_cloud_token_v1')}catch{return ' تعذر قراءة جلسة السحابة؛ تم الاحتفاظ بالحفظ المحلي.'}
+ if(!token)return '';
+ const bridge=window.HesabatakLedgerCloud;
+ if(!bridge||typeof bridge.enqueueMutation!=='function')return ' تم الحفظ محليًا؛ مكوّن المزامنة غير متاح حاليًا.';
+ try{
+  const before=typeof beforeSnapshot==='string'?JSON.parse(beforeSnapshot):JSON.parse(JSON.stringify(beforeSnapshot));
+  const after=JSON.parse(JSON.stringify(afterSnapshot===undefined?db:afterSnapshot));
+  const result=await bridge.enqueueMutation(before,after);
+  if(result.synced)return ' وتمت المزامنة الآمنة لوحدة المحاسبة.';
+  if(result.reason==='conflict')return ' تم الحفظ محليًا فقط؛ يوجد اختلاف في بيانات المحاسبة على السحابة ولم يتم استبدال أي بيانات.';
+  if(result.reason==='not-initialized')return ' تم الحفظ محليًا فقط؛ وحدة المحاسبة لم تُهيأ سحابيًا بعد.';
+  if(result.reason==='session-unavailable')return ' تم الحفظ محليًا؛ تعذر الوصول إلى جلسة السحابة.';
+  return '';
+ }catch(error){return ' تم الحفظ محليًا، وتعذرت المزامنة السحابية: '+(error?.message||'خطأ غير معروف')+'.'}
+}
+
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('primary',x===b));document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id===b.dataset.view));render();if(b.dataset.view==='statement')renderStatement();if(b.dataset.view==='ledger')renderGeneralLedger();if(b.dataset.view==='income')renderIncome();if(b.dataset.view==='position')renderBalanceSheet()});
 document.getElementById('jdate').value=new Date().toISOString().slice(0,10);
 function addLine(){const d=document.createElement('div');d.className='line';d.innerHTML='<select class="acc">'+db.accounts.filter(a=>a.active!==false).map(a=>'<option value="'+esc(a.code)+'">'+esc(a.code+' - '+a.name)+'</option>').join('')+'</select><input class="debit" type="number" min="0" step=".01" placeholder="مدين بالجنيه"><input class="credit" type="number" min="0" step=".01" placeholder="دائن بالجنيه"><input class="memo" placeholder="ملاحظة (اختياري)">';d.querySelectorAll('input').forEach(x=>x.oninput=totals);document.getElementById('lines').append(d);totals()}
 function totals(){let d=0,c=0;document.querySelectorAll('.line').forEach(x=>{d+=Math.round(Number(x.querySelector('.debit').value||0)*100);c+=Math.round(Number(x.querySelector('.credit').value||0)*100)});document.getElementById('totals').textContent='المدين: '+fmt(d)+' ج.م | الدائن: '+fmt(c)+' ج.م | الفرق: '+fmt(d-c)+' ج.م';return [d,c]}
 document.getElementById('addline').onclick=addLine;
-document.getElementById('post').onclick=()=>{const date=document.getElementById('jdate').value,description=document.getElementById('jdesc').value.trim(),lines=[...document.querySelectorAll('.line')].map(x=>({accountCode:x.querySelector('.acc').value,debitMinor:Math.round(Number(x.querySelector('.debit').value||0)*100),creditMinor:Math.round(Number(x.querySelector('.credit').value||0)*100),memo:x.querySelector('.memo').value}));const [d,c]=totals();if(!date||!description||lines.length<2||d<=0||d!==c||lines.some(x=>(x.debitMinor>0)===(x.creditMinor>0))){alert('راجع التاريخ والبيان والأسطر. يجب أن يحتوي القيد على سطرين على الأقل وأن يتساوى المدين والدائن، وكل سطر مدين أو دائن فقط.');return}db.entries.push({id:'JE-'+String(db.next).padStart(6,'0'),date,description,lines,status:'posted'});db.next++;save();document.getElementById('jdesc').value='';document.getElementById('lines').innerHTML='';window.addEventListener('storage',event=>{if(event.key!==KEY||!event.newValue)return;try{const incoming=JSON.parse(event.newValue);if(!incoming||!Array.isArray(incoming.accounts)||!Array.isArray(incoming.entries))return;db=incoming;render();renderGeneralLedger();renderStatement();renderIncome();renderBalanceSheet()}catch(error){console.error('تعذر تحديث دفتر الحسابات من تبويب آخر',error)}});
-addLine();addLine();render();alert('تم ترحيل القيد التجريبي بنجاح')};
-document.getElementById('addaccount').onclick=()=>{const code=document.getElementById('acode').value.trim(),name=document.getElementById('aname').value.trim(),type=document.getElementById('atype').value;if(!code||!name||db.accounts.some(a=>a.code===code)){alert('أدخل كودًا واسمًا صحيحين غير مكررين');return}db.accounts.push({code,name,type,active:true});save();document.getElementById('acode').value='';document.getElementById('aname').value='';render()};
+document.getElementById('post').onclick=async()=>{
+ const beforeState=JSON.stringify(db);
+ try{
+  const date=document.getElementById('jdate').value,
+   description=document.getElementById('jdesc').value.trim(),
+   lines=[...document.querySelectorAll('.line')].map(x=>({
+    accountCode:x.querySelector('.acc').value,
+    debitMinor:Math.round(Number(x.querySelector('.debit').value||0)*100),
+    creditMinor:Math.round(Number(x.querySelector('.credit').value||0)*100),
+    memo:x.querySelector('.memo').value
+   }));
+  const [d,c]=totals();
+  if(!date||!description||lines.length<2||d<=0||d!==c||lines.some(x=>(x.debitMinor>0)===(x.creditMinor>0))){
+   alert('راجع التاريخ والبيان والأسطر. يجب أن يحتوي القيد على سطرين على الأقل وأن يتساوى المدين والدائن، وكل سطر مدين أو دائن فقط.');
+   return;
+  }
+  db.entries.push({id:'JE-'+String(db.next).padStart(6,'0'),date,description,lines,status:'posted'});
+  db.next++;
+  save();
+  document.getElementById('jdesc').value='';
+  document.getElementById('lines').innerHTML='';
+  addLine();addLine();render();
+  const cloudMessage=await syncCloudMutation(beforeState,db);
+  alert('تم ترحيل القيد بنجاح.'+cloudMessage);
+ }catch(error){
+  db=JSON.parse(beforeState);
+  try{save()}catch{}
+  render();
+  alert('تعذر حفظ القيد: '+(error?.message||'خطأ غير معروف'));
+ }
+};
+window.addEventListener('storage',event=>{
+ if(event.key!==KEY||!event.newValue)return;
+ try{
+  const incoming=JSON.parse(event.newValue);
+  if(!incoming||!Array.isArray(incoming.accounts)||!Array.isArray(incoming.entries))return;
+  db=incoming;render();renderGeneralLedger();renderStatement();renderIncome();renderBalanceSheet();
+ }catch(error){console.error('تعذر تحديث دفتر الحسابات من تبويب آخر',error)}
+});
+document.getElementById('addaccount').onclick=async()=>{const beforeState=JSON.stringify(db);try{const code=document.getElementById('acode').value.trim(),name=document.getElementById('aname').value.trim(),type=document.getElementById('atype').value;if(!code||!name||db.accounts.some(a=>a.code===code)){alert('أدخل كودًا واسمًا صحيحين غير مكررين');return}db.accounts.push({code,name,type,active:true});save();document.getElementById('acode').value='';document.getElementById('aname').value='';render();const cloudMessage=await syncCloudMutation(beforeState,db);alert('تم إضافة الحساب.'+cloudMessage)}catch(error){db=JSON.parse(beforeState);try{save()}catch{}render();alert('تعذر إضافة الحساب: '+(error?.message||'خطأ غير معروف'))}};
 function balances(from='',to=''){return db.accounts.map(a=>{let debit=0,credit=0;entriesBetween(from,to).forEach(e=>e.lines.forEach(l=>{if(l.accountCode===a.code){debit+=l.debitMinor;credit+=l.creditMinor}}));const signed=(debit-credit)*normal(a.type);return {...a,debit,credit,balance:signed,netDebit:Math.max(signed,0),netCredit:Math.max(-signed,0)}})}
 function render(){document.getElementById('accounttable').innerHTML='<table><tr><th>الكود</th><th>اسم الحساب</th><th>النوع</th><th>الحالة</th></tr>'+db.accounts.map(a=>'<tr><td>'+esc(a.code)+'</td><td>'+esc(a.name)+'</td><td>'+typeName[a.type]+'</td><td>'+(a.active===false?'موقوف':'نشط')+'</td></tr>').join('')+'</table>';
 document.getElementById('entries').innerHTML=db.entries.length?'<table><tr><th>رقم القيد</th><th>التاريخ</th><th>البيان</th><th>المدين</th><th>الدائن</th></tr>'+db.entries.slice().reverse().map(e=>{let d=e.lines.reduce((s,l)=>s+l.debitMinor,0),c=e.lines.reduce((s,l)=>s+l.creditMinor,0);return '<tr><td>'+esc(e.id)+'</td><td>'+esc(e.date)+'</td><td>'+esc(e.description)+'</td><td>'+fmt(d)+'</td><td>'+fmt(c)+'</td></tr>'}).join('')+'</table>':'<p class="empty">لا توجد قيود مرحلة بعد.</p>';
@@ -91,7 +146,7 @@ function renderBalanceSheet(){const date=document.getElementById('bsdate').value
 document.getElementById('refreshTb').onclick=renderTrial;document.getElementById('refreshGl').onclick=renderGeneralLedger;document.getElementById('refreshStatement').onclick=renderStatement;document.getElementById('refreshIncome').onclick=renderIncome;document.getElementById('refreshBalanceSheet').onclick=renderBalanceSheet;
 ['tbfrom','tbto'].forEach(id=>document.getElementById(id).addEventListener('change',renderTrial));
 addLine();addLine();render();
-</script><script src="module-cloud.js"></script><script src="cloud-sync.js"></script></div><script id="mizan-menu-navigation">
+</script><script src="module-cloud.js"></script><script src="cloud-sync.js"></script><script type="module" src="ledger-cloud.mjs"></script></div><script id="mizan-menu-navigation">
 (function(){
  function openHashView(){
   var id=decodeURIComponent(location.hash.slice(1));if(!id)return;

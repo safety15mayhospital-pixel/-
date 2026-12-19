@@ -276,3 +276,50 @@ test('production and POS pages load the shared sync adapter and sync every opera
     'await syncCloudMutation(beforeState,db)'
   ]) assert.ok(pos.includes(fragment), 'POS page missing: ' + fragment);
 });
+
+test('manual journal postings sync only the accounting module', async () => {
+  const before = baselineLedger();
+  const after = structuredClone(before);
+  after.entries.push({
+    id: 'JE-000001',
+    date: '2026-12-20',
+    description: 'قيد يدوي',
+    lines: [
+      { accountCode: '1110', debitMinor: 12500, creditMinor: 0 },
+      { accountCode: '4110', debitMinor: 0, creditMinor: 12500 }
+    ],
+    status: 'posted'
+  });
+  after.next = 2;
+
+  const calls = installCloud('session-token', splitLegacyLedger(before));
+  const result = await syncLedgerMutation(before, after);
+
+  assert.deepEqual(result.modules, ['accounting']);
+  assert.deepEqual(calls.updates.map((item) => item.module), ['accounting']);
+  assert.equal(calls.updates[0].payload.entries[0].id, 'JE-000001');
+  assert.equal(calls.updates[0].payload.next, 2);
+});
+
+test('chart account creation syncs only the accounting module', async () => {
+  const before = baselineLedger();
+  const after = structuredClone(before);
+  after.accounts.push({ code: '1150', name: 'عهد الموظفين', type: 'asset', active: true });
+
+  const calls = installCloud('session-token', splitLegacyLedger(before));
+  const result = await syncLedgerMutation(before, after);
+
+  assert.deepEqual(result.modules, ['accounting']);
+  assert.equal(calls.updates.length, 1);
+  assert.equal(calls.updates[0].payload.accounts.at(-1).code, '1150');
+});
+
+test('accounting page loads the guarded adapter and routes journal and account writes through it', () => {
+  const html = readFileSync(new URL('./accounting.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('async function syncCloudMutation(beforeSnapshot,afterSnapshot)'));
+  assert.ok(html.includes("document.getElementById('post').onclick=async()=>{"));
+  assert.ok(html.includes("document.getElementById('addaccount').onclick=async()=>{"));
+  assert.ok(html.includes('await syncCloudMutation(beforeState,db)'));
+  assert.ok(html.includes('<script type="module" src="ledger-cloud.mjs"></script>'));
+  assert.ok(html.includes("const KEY='hesabatak_double_entry_v1'"));
+});

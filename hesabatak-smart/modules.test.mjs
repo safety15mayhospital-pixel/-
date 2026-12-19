@@ -57,6 +57,10 @@ test('accounting page preserves its existing data key and includes the new repor
   }
   assert.ok(html.includes('localStorage.getItem(KEY)'), 'existing local data must still be loaded');
   assert.ok(html.includes('localStorage.setItem(KEY,JSON.stringify(db))'), 'existing local data must still be saved');
+  assert.ok(html.includes("document.getElementById('post').onclick=async()=>{"), 'manual journal posting must use guarded asynchronous sync');
+  assert.ok(html.includes("document.getElementById('addaccount').onclick=async()=>{"), 'chart account creation must use guarded asynchronous sync');
+  assert.ok(html.includes('async function syncCloudMutation(beforeSnapshot,afterSnapshot)'), 'accounting page must define the shared guarded sync helper');
+  assert.ok(html.includes('<script type="module" src="ledger-cloud.mjs"></script>'), 'accounting page must load the module transaction adapter');
 });
 
 test('all application inline scripts parse before deployment', () => {

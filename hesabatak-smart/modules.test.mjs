@@ -991,3 +991,13 @@ test('multi-module transaction enforces the same per-module payload limit as sin
  ]})}),{DB:db,SESSION_SECRET:"test-secret"});
  assert.equal(response.status,413);assert.equal(db.batchCalls,0,"oversized module payload must be rejected before any D1 batch");
 });
+
+
+test('legacy cloud sync stops polling and hides whole-company controls after employee access is denied',()=>{
+ const source=read('cloud-sync.js');
+ assert.ok(source.includes("else if(e.status===403){stopPolling();"));
+ assert.ok(source.includes("$('hscSync').hidden=true;$('hscVersions').hidden=true;"));
+ assert.ok(source.includes("حسابك لا يملك صلاحية قراءة نسخة الشركة الكاملة"));
+ assert.ok(source.includes("واجهات الوحدات بصلاحياتها المحددة"));
+ assert.ok(!source.includes("e.status===403){token=''"),'a permission denial must not erase a valid employee session');
+});

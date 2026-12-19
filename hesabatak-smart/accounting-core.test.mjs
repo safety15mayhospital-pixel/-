@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createLedger, addAccount, postJournalEntry, reverseJournalEntry, trialBalance, financialSummary } from "./accounting-core.mjs";
+import { createLedger, addAccount, postJournalEntry, reverseJournalEntry, trialBalance, financialSummary, accountStatement, generalLedger, incomeStatement, balanceSheet } from "./accounting-core.mjs";
 
 function sample() {
   const l = createLedger();
@@ -44,4 +44,46 @@ test("calculates revenue, expenses and net profit in minor units", () => {
   assert.equal(s.expenseMinor,5000);
   assert.equal(s.netProfitMinor,15000);
   assert.equal(s.balanceCheckMinor,0);
+});
+
+
+test("builds an account statement with opening, movement and closing balances", () => {
+  const l=sample();
+  postJournalEntry(l,{date:"2026-01-01",description:"افتتاحي",lines:[{accountCode:"1000",debitMinor:100000},{accountCode:"3000",creditMinor:100000}]});
+  postJournalEntry(l,{date:"2026-01-10",description:"بيع",lines:[{accountCode:"1000",debitMinor:25000},{accountCode:"4000",creditMinor:25000}]});
+  postJournalEntry(l,{date:"2026-02-01",description:"مصروف",lines:[{accountCode:"5000",debitMinor:5000},{accountCode:"1000",creditMinor:5000}]});
+  const s=accountStatement(l,"1000",{from:"2026-01-10",to:"2026-01-31"});
+  assert.equal(s.openingMinor,100000);
+  assert.equal(s.movements.length,1);
+  assert.equal(s.closingMinor,125000);
+});
+
+test("returns the general ledger only for accounts with balances or movements", () => {
+  const l=sample();
+  postJournalEntry(l,{date:"2026-01-01",description:"افتتاحي",lines:[{accountCode:"1000",debitMinor:10000},{accountCode:"3000",creditMinor:10000}]});
+  const ledger=generalLedger(l);
+  assert.equal(ledger.length,2);
+  assert.ok(ledger.some(x=>x.account.code==="1000"));
+});
+
+test("calculates income statement and balance sheet from posted entries", () => {
+  const l=sample();
+  postJournalEntry(l,{date:"2026-01-01",description:"رأس مال",lines:[{accountCode:"1000",debitMinor:100000},{accountCode:"3000",creditMinor:100000}]});
+  postJournalEntry(l,{date:"2026-01-10",description:"بيع",lines:[{accountCode:"1000",debitMinor:30000},{accountCode:"4000",creditMinor:30000}]});
+  postJournalEntry(l,{date:"2026-01-12",description:"إيجار",lines:[{accountCode:"5000",debitMinor:5000},{accountCode:"1000",creditMinor:5000}]});
+  const income=incomeStatement(l,{from:"2026-01-01",to:"2026-01-31"});
+  assert.equal(income.revenueMinor,30000);
+  assert.equal(income.expenseMinor,5000);
+  assert.equal(income.netProfitMinor,25000);
+  const sheet=balanceSheet(l,{asOf:"2026-01-31"});
+  assert.equal(sheet.assetsMinor,125000);
+  assert.equal(sheet.totalEquityAndLiabilitiesMinor,125000);
+  assert.equal(sheet.differenceMinor,0);
+});
+
+test("date filters exclude entries outside the requested period", () => {
+  const l=sample();
+  postJournalEntry(l,{date:"2026-01-01",description:"بيع قديم",lines:[{accountCode:"1000",debitMinor:10000},{accountCode:"4000",creditMinor:10000}]});
+  postJournalEntry(l,{date:"2026-02-01",description:"بيع جديد",lines:[{accountCode:"1000",debitMinor:20000},{accountCode:"4000",creditMinor:20000}]});
+  assert.equal(incomeStatement(l,{from:"2026-02-01",to:"2026-02-28"}).revenueMinor,20000);
 });

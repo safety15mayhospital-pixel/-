@@ -981,3 +981,13 @@ test('reports remain read-only even for the owner and cannot receive write permi
  const permissions=await worker.fetch(new Request("https://cloud.example/api/users/11111111-1111-4111-8111-111111111111/permissions",{method:"PUT",headers,body:JSON.stringify({permissions:{reports:{read:true,write:true}}})}),{DB:db,SESSION_SECRET:"test-secret"});
  assert.equal(permissions.status,400);
 });
+
+
+test('multi-module transaction enforces the same per-module payload limit as single-module writes',async()=>{
+ const tenantId="tenant-atomic-size-limit",db=transactionCloudDb({tenantId,role:"owner"});
+ const token=await testCloudToken("owner-atomic-size-limit",tenantId),headers={Authorization:"Bearer "+token,"Content-Type":"application/json"};
+ const response=await worker.fetch(new Request("https://cloud.example/api/modules/transaction",{method:"POST",headers,body:JSON.stringify({updates:[
+  {module:"inventory",expectedRevision:0,payload:{blob:"x".repeat(1_500_001)}}
+ ]})}),{DB:db,SESSION_SECRET:"test-secret"});
+ assert.equal(response.status,413);assert.equal(db.batchCalls,0,"oversized module payload must be rejected before any D1 batch");
+});

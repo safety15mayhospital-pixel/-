@@ -92,9 +92,11 @@ async function route(req,env){
   for(const update of updates){
    const moduleKey=typeof update?.module==="string"?update.module.toLowerCase():"";
    if(!MODULE_KEYS.includes(moduleKey)||seen.has(moduleKey)||!Number.isInteger(update.expectedRevision)||update.expectedRevision<0||!isRecord(update.payload))return reply({error:"بيانات إحدى الوحدات غير صالحة أو مكررة."},400);
+   const serializedPayload=JSON.stringify(update.payload);
+   if(enc.encode(serializedPayload).length>1_500_000)return reply({error:"حجم بيانات الوحدة أكبر من الحد المسموح."},413);
    seen.add(moduleKey);
    if(!await hasModuleAccess(session,moduleKey,"write",env))return reply({error:"لا تملك صلاحية تعديل وحدة "+moduleKey+"."},403);
-   normalized.push({module:moduleKey,expectedRevision:update.expectedRevision,payload:JSON.stringify(update.payload)});
+   normalized.push({module:moduleKey,expectedRevision:update.expectedRevision,payload:serializedPayload});
   }
   if(enc.encode(JSON.stringify(updates)).length>4_500_000)return reply({error:"حجم العملية متعددة الوحدات أكبر من الحد المسموح."},413);
   const now=new Date().toISOString(),statements=[];

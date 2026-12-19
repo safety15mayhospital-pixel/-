@@ -888,7 +888,7 @@ test('multi-module transaction rejects missing write permission before starting 
 
 test('module transaction guard migration defines a checked transient write marker',()=>{
  const migration=read('cloud/migrations/0005_atomic_module_transactions.sql');
- assert.match(migration,/PRIMARY KEY \(id\)/);
+ assert.match(migration,/id INTEGER PRIMARY KEY/);
  assert.match(migration,/CHECK \(success = 1\)/);
  const source=read('cloud/src/worker.js');
  assert.ok(source.includes('INSERT INTO tenant_module_write_guard(id,success) VALUES(1,changes())'));

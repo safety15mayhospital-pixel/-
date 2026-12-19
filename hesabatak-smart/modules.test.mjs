@@ -704,6 +704,63 @@ test('unauthenticated company data and backup-history reads return 401 before qu
   assert.equal(db.statements.length, 0, 'unauthenticated requests must not query company data or backup history');
 });
 
+
+test('legacy whole-company data, versions and restore APIs remain owner-only for employees', async () => {
+  const tenantId = 'tenant-legacy-package-owner-only';
+  const token = await testCloudToken('employee-legacy-package', tenantId);
+  const headers = {
+    Authorization: 'Bearer ' + token,
+    'Content-Type': 'application/json'
+  };
+  const cases = [
+    { path: '/api/data', method: 'GET' },
+    { path: '/api/versions', method: 'GET' },
+    {
+      path: '/api/data',
+      method: 'PUT',
+      body: { expectedRevision: 9, payload: { simple: {}, ledger: {} } }
+    },
+    {
+      path: '/api/restore',
+      method: 'POST',
+      body: { expectedRevision: 9, targetRevision: 3 }
+    }
+  ];
+
+  for (const item of cases) {
+    const db = fakeCloudDb(tenantId, [], 1, 'accountant');
+    const response = await worker.fetch(new Request('https://cloud.example' + item.path, {
+      method: item.method,
+      headers,
+      ...(item.body ? { body: JSON.stringify(item.body) } : {})
+    }), { DB: db, SESSION_SECRET: 'test-secret' });
+
+    assert.equal(response.status, 403, item.method + ' ' + item.path + ' must remain owner-only');
+    assert.equal(db.batchStatements, undefined, 'employee requests must not mutate company data or backup history');
+    assert.equal(
+      db.statements.some(statement =>
+        statement.sql.includes('FROM app_data WHERE') ||
+        statement.sql.includes('FROM app_data_versions')
+      ),
+      false,
+      'employee requests must be denied before reading the whole-company payload or version history'
+    );
+  }
+});
+
+test('legacy simple ledger and local team PIN data keep separate storage keys from the double-entry module ledger', () => {
+  const home = read('index.html');
+  const team = read('team.html');
+  const accounting = read('accounting.html');
+  const simpleCloud = read('cloud-sync.js');
+  assert.ok(home.includes("const KEY='hesabatak_smart_v1'"));
+  assert.ok(team.includes("KEY='hesabatak_team_v1'"));
+  assert.ok(accounting.includes("const KEY='hesabatak_double_entry_v1'"));
+  assert.ok(simpleCloud.includes("simple:'hesabatak_smart_v1',ledger:'hesabatak_double_entry_v1'"));
+  assert.ok(!team.includes('<script src="cloud-sync.js"></script>'), 'local PIN data must not enter the whole-company sync panel');
+});
+
+
 test('cloud employee creation rejects overlong email before checking duplicates or deriving a password hash', async () => {
   const tenantId = 'tenant-staff-email-limit';
   const db = fakeCloudDb(tenantId);

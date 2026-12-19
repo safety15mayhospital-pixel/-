@@ -44,6 +44,22 @@ async function route(req,env){
 
  const session=await auth(req,env);if(!session)return reply({error:"انتهت الجلسة أو يلزم تسجيل الدخول."},401);
  if(path==="/api/users"&&!canManageCompanyData(session))return reply({error:"إدارة الموظفين متاحة لمالك الشركة فقط."},403);
+
+ const employeeMatch=path.match(/^\/api\/users\/([0-9a-f-]{36})$/i);
+ if(req.method==="PATCH"&&employeeMatch){
+  if(!canManageCompanyData(session))return reply({error:"تعديل الموظفين متاح لمالك الشركة فقط."},403);
+  const body=await req.json().catch(()=>null);if(!body)return reply({error:"Invalid JSON."},400);
+  const role=body.role===undefined?null:String(body.role),active=body.isActive===undefined?null:body.isActive;
+  const allowedRoles=["admin","accountant","inventory","sales","cashier","viewer"];
+  if((role!==null&&!allowedRoles.includes(role))||(active!==null&&typeof active!=="boolean")||(role===null&&active===null))return reply({error:"بيانات تعديل الموظف غير صالحة."},400);
+  const current=await env.DB.prepare("SELECT id,role FROM users WHERE id=? AND tenant_id=?").bind(employeeMatch[1],session.tenant).first();
+  if(!current)return reply({error:"الموظف غير موجود داخل شركتك."},404);
+  if(current.role==="owner")return reply({error:"لا يمكن تغيير حساب مالك الشركة من إدارة الموظفين."},403);
+  const nextRole=role??current.role,nextActive=active===null?1:Number(active);
+  const result=await env.DB.prepare("UPDATE users SET role=?,is_active=? WHERE id=? AND tenant_id=? AND role!='owner'").bind(nextRole,nextActive,employeeMatch[1],session.tenant).run();
+  if(!result.meta.changes)return reply({error:"لم يتم تعديل الموظف."},409);
+  return reply({ok:true,user:{id:employeeMatch[1],role:nextRole,is_active:!!nextActive}});
+ }
  if(req.method==="GET"&&path==="/api/users"){
   const rows=await env.DB.prepare("SELECT id,email,role,is_active,created_at FROM users WHERE tenant_id=? ORDER BY created_at ASC").bind(session.tenant).all();
   return reply({users:(rows.results||[]).map(u=>({...u,is_active:!!u.is_active}))});

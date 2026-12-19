@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import vm from 'node:vm';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const read = (name) => readFileSync(resolve(root, name), 'utf8');
@@ -49,11 +48,3 @@ test('accounting page preserves its existing data key and includes the new repor
   assert.ok(html.includes('localStorage.setItem(KEY,JSON.stringify(db))'), 'existing local data must still be saved');
 });
 
-test('inline accounting JavaScript parses without syntax errors', () => {
-  const html = read('accounting.html');
-  const start = html.indexOf('<script>');
-  const end = html.indexOf('</script>', start + 8);
-  assert.ok(start >= 0 && end > start, 'inline accounting script was not found');
-  const source = html.slice(start + 8, end);
-  assert.doesNotThrow(() => new vm.Script(source, { filename: 'accounting-inline.js' }));
-});

@@ -221,5 +221,5 @@ test('cloud API revalidates the signed user and tenant against D1 for every prot
 
 test('cloud bearer parsing accepts normal Authorization headers', () => {
   const worker = read('cloud/src/worker.js');
-  assert.ok(worker.includes('replace(/^Bearer\\\\s+/i,"")'), 'bearer prefix must be matched with a whitespace expression, not a literal backslash');
+  assert.ok(worker.includes(String.raw`replace(/^Bearer\s+/i,"")`), 'bearer prefix must be matched with a whitespace expression, not a literal backslash');
 });

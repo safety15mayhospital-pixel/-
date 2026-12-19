@@ -319,11 +319,11 @@ test('cloud panel exposes backup history and restores only after explicit confir
 });
 
 
-async function testCloudToken(sub, tenant) {
+async function testCloudToken(sub, tenant, claimedRole) {
   const enc = new TextEncoder();
   const encode = (value) => btoa(String.fromCharCode(...(value instanceof Uint8Array ? value : enc.encode(value)))).replaceAll('=', '').replaceAll('+', '-').replaceAll('/', '_');
   const header = encode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
-  const payload = encode(JSON.stringify({ sub, tenant, exp: Math.floor(Date.now() / 1000) + 300 }));
+  const claims = { sub, tenant, exp: Math.floor(Date.now() / 1000) + 300 };\n  if (claimedRole) claims.role = claimedRole;\n  const payload = encode(JSON.stringify(claims));
   const data = header + '.' + payload;
   const key = await crypto.subtle.importKey('raw', enc.encode('test-secret'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const signature = await crypto.subtle.sign('HMAC', key, enc.encode(data));
@@ -555,6 +555,19 @@ test('changing an inactive employee role does not reactivate the account', async
   assert.equal(response.status, 200);
   const update = db.statements.find(statement => statement.sql.startsWith('UPDATE users SET role='));
   assert.equal(update.args[1], 0, 'role-only update must preserve inactive status');
+});
+
+test('cloud authorization trusts the current database role rather than a stale owner claim in the JWT', async () => {
+  const tenantId = 'tenant-role-refresh';
+  const db = fakeCloudDb(tenantId, [], 1, 'accountant');
+  const staleOwnerToken = await testCloudToken('user-role-refresh', tenantId, 'owner');
+  const response = await worker.fetch(new Request('https://cloud.example/api/restore', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + staleOwnerToken, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ expectedRevision: 8, targetRevision: 4 }),
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(response.status, 403, 'a stale JWT owner claim must not grant owner-only restore permissions');
+  assert.equal(db.batchStatements, undefined, 'unauthorized restore must not mutate version history');
 });
 
 test('employee management cannot edit an employee belonging to another tenant', async () => {

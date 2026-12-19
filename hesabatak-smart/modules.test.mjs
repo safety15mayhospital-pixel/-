@@ -85,3 +85,14 @@ test('operations supports direct income and expense vouchers without a customer 
     "offsetAccount:direct?offsetCode:null"
   ]) assert.ok(html.includes(fragment), `missing direct voucher support: ${fragment}`);
 });
+
+test('accounting and operations share the existing ledger key and refresh across open tabs', () => {
+  const accounting = read('accounting.html');
+  const operations = read('operations.html');
+  const key = "const KEY='hesabatak_double_entry_v1'";
+  assert.ok(accounting.includes(key), 'accounting must retain the existing ledger key');
+  assert.ok(operations.includes(key), 'operations must retain the same ledger key');
+  assert.ok(accounting.includes("window.addEventListener('storage'"), 'accounting must refresh when another tab saves');
+  assert.ok(operations.includes("window.addEventListener('storage'"), 'operations must refresh when another tab saves');
+  assert.ok(accounting.includes('renderGeneralLedger();renderStatement();renderIncome();renderBalanceSheet()'), 'accounting reports must refresh from shared data');
+});

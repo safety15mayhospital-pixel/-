@@ -64,7 +64,7 @@ td,th{border-color:#eadcb7!important}
 </main>
 <script>
 const KEY='hesabatak_double_entry_v1';
-const seed=[['1110','الصندوق','asset'],['1120','البنك','asset'],['1130','العملاء','asset'],['1140','المخزون','asset'],['2110','الموردون','liability'],['3110','رأس المال','equity'],['4110','إيرادات المبيعات','revenue'],['4120','إيرادات الخدمات','revenue'],['5110','تكلفة المبيعات','expense'],['5210','مصروفات تشغيلية','expense'],['5220','الرواتب','expense']];
+const seed=[['1110','الصندوق','asset'],['1120','البنك','asset'],['1130','العملاء','asset'],['1140','المخزون','asset'],['2110','الموردون','liability'],['3110','رأس المال','equity'],['4110','إيرادات المبيعات','revenue'],['4120','إيرادات الخدمات','revenue'],['5110','تكلفة المبيعات','expense'],['5210','مصروفات تشغيلية','expense'],['5220','الرواتب','expense'],['5290','فروق تكلفة مرتجعات المشتريات','expense']];
 let db=JSON.parse(localStorage.getItem(KEY)||'null')||{accounts:seed.map(([code,name,type])=>({code,name,type,active:true})),entries:[],next:1};
 const save=()=>localStorage.setItem(KEY,JSON.stringify(db)),fmt=n=>(n/100).toLocaleString('ar-EG',{minimumFractionDigits:2,maximumFractionDigits:2}),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),normal=t=>['asset','expense'].includes(t)?1:-1;
 const typeName={asset:'أصول',liability:'خصوم',equity:'حقوق ملكية',revenue:'إيرادات',expense:'مصروفات'};

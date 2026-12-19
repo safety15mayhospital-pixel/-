@@ -643,3 +643,22 @@ test('cloud team page provides its own owner login and keeps cloud employee admi
   assert.ok(!page.includes('<script src="cloud-sync.js"></script>'), 'team page must not start cloud-sync without its required sync controls');
   assert.ok(page.indexOf('id="cloudStaffPanel"') < page.indexOf('id="adminArea"'), 'cloud employee administration must be available independently of the local PIN panel');
 });
+
+
+test('cloud login rejects malformed emails and oversized passwords before querying users or running PBKDF2', async () => {
+  const tenantId = 'tenant-login-input-limits';
+  const db = fakeCloudDb(tenantId);
+  const env = { DB: db, SESSION_SECRET: 'test-secret' };
+  for (const body of [
+    { email: 'not-an-email', password: 'some-password' },
+    { email: 'a'.repeat(250) + '@example.com', password: 'some-password' },
+    { email: 'valid@example.com', password: 'x'.repeat(201) },
+    { email: 'valid@example.com', password: '' },
+  ]) {
+    const response = await worker.fetch(new Request('https://cloud.example/api/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    }), env);
+    assert.equal(response.status, 400);
+  }
+  assert.equal(db.statements.length, 0, 'invalid login inputs must be rejected before database access');
+});

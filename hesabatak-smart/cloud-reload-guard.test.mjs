@@ -48,6 +48,7 @@ test('business form edits defer reload and show a deliberate refresh action', ()
   assert.equal(h.window.HesabatakCloudReloadGuard.deferReload(), true);
   const notice = h.document.getElementById('hscCloudReloadNotice');
   assert.ok(notice);
+  assert.ok(notice.children[0].textContent.includes('انسخ'), 'notice must explain that stale drafts cannot be saved over the new cloud snapshot');
   const refresh = notice.children.find(child => child.textContent === 'تحديث الصفحة');
   assert.ok(refresh);
   refresh.handlers.click();

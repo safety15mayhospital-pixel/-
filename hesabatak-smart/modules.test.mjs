@@ -1305,7 +1305,9 @@ test('module cloud client exposes only allowlisted module APIs and keeps legacy 
  assert.ok(source.includes("'/api/modules/'+module+'/data'"));
  assert.ok(source.includes("'/api/modules/transaction'"));
  assert.ok(source.includes("sessionStorage.getItem(TOKEN_KEY)"));
- assert.ok(!source.includes("'/api/data'"));
+ assert.ok(source.includes("async function readLegacyCompany()"));
+ assert.ok(source.includes("request('/api/data')"));
+ assert.ok(!source.includes("request('/api/data','PUT'"), 'the module client may read the legacy bundle but must not write it');
  assert.ok(source.includes("localStorage.setItem(LOCAL_TENANT_KEY,status.sessionTenant)"), 'the adapter may persist only the tenant binding, never ledger contents');
  assert.ok(!source.includes("localStorage.setItem('hesabatak_smart_v1'"));
  assert.ok(!source.includes("localStorage.setItem('hesabatak_double_entry_v1'"));
@@ -2362,4 +2364,19 @@ test('new-device download requires all modules or none, backs up before replacin
   assert.ok(source.includes('globalThis.sessionStorage.setItem(REVISION_KEY, String(legacy?.revision ?? 0))'));
   assert.ok(source.includes('cloud.markLocalTenant()'));
   assert.ok(source.includes('localTenant: globalThis.localStorage.getItem(LOCAL_TENANT_KEY)'));
+  assert.ok(source.includes('source: globalThis.localStorage.getItem(SOURCE_KEY)'));
+});
+
+test('module-backed devices keep legacy sync from replacing the module ledger', () => {
+  const sync = read('cloud-sync.js');
+  const history = read('module-history.mjs');
+  const client = read('module-cloud.js');
+  assert.ok(sync.includes("localStorage.getItem(MODULE_SOURCE)==='modules'"));
+  assert.ok(sync.includes('await syncModuleBackedSimple(remote,silent)'));
+  assert.ok(sync.includes('const payload={simple:local.simple,ledger:data.payload?.ledger??null}'));
+  assert.ok(sync.includes('if(localStorage.getItem(MODULE_SOURCE)===\'modules\')return pullModuleBackedSimple(data)'));
+  assert.ok(sync.includes('لم يتم رفع أو استبدال دفتر الوحدات السحابية'));
+  assert.ok(client.includes("localStorage.setItem('hesabatak_local_data_source_v1','modules')"));
+  assert.ok(history.includes("setItem(SOURCE_KEY, 'modules')"));
+  assert.ok(history.indexOf('localStorage.setItem(backupKey') < history.indexOf("setItem(SOURCE_KEY, 'modules')"));
 });

@@ -1,6 +1,6 @@
 (()=>{'use strict';
 const KEYS={simple:'hesabatak_smart_v1',ledger:'hesabatak_double_entry_v1'};
-const BASE='hesabatak_cloud_baseline_v1',REV='hesabatak_cloud_revision_v1',API='hesabatak_cloud_api_v1',TENANT='hesabatak_cloud_tenant_v1',LOCAL_TENANT='hesabatak_local_data_tenant_v1';
+const BASE='hesabatak_cloud_baseline_v1',REV='hesabatak_cloud_revision_v1',API='hesabatak_cloud_api_v1',TENANT='hesabatak_cloud_tenant_v1',LOCAL_TENANT='hesabatak_local_data_tenant_v1',MODULE_SOURCE='hesabatak_local_data_source_v1';
 const DEFAULT_API='https://hesabatak-smart-db.safety15mayhospital.workers.dev';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}};
@@ -26,9 +26,80 @@ function connected(){ $('hscSync').hidden=!token;$('hscInitModules').hidden=!tok
 function loginDone(data){const previousTenant=localStorage.getItem(TENANT),localTenant=localStorage.getItem(LOCAL_TENANT);if(!localTenant&&previousTenant)localStorage.setItem(LOCAL_TENANT,previousTenant);accountChanged=!!((localTenant||previousTenant)&&(localTenant||previousTenant)!==data.company.id);localStorage.setItem(TENANT,data.company.id);if(accountChanged)localStorage.removeItem(BASE);token=data.token;sessionStorage.setItem('hesabatak_cloud_token_v1',token);revision=0;sessionStorage.setItem(REV,'0');connected();$('hscBody').hidden=false;state('متصل بحساب الشركة: '+data.company.name);msg('تم تسجيل الدخول. جارٍ فحص البيانات قبل المزامنة.');sync(true);startPolling()}
 async function register(){try{api=$('hscApi').value.trim().replace(/\/$/,'');localStorage.setItem(API,api);const data=await request('/api/register','POST',{companyName:$('hscCompany').value.trim(),email:$('hscEmail').value.trim(),password:$('hscPass').value});loginDone(data)}catch(e){msg(e.message)}}
 async function login(){try{api=$('hscApi').value.trim().replace(/\/$/,'');localStorage.setItem(API,api);const data=await request('/api/login','POST',{email:$('hscEmail').value.trim(),password:$('hscPass').value});loginDone(data)}catch(e){msg(e.message)}}
-async function pull(data){setSnapshot(data.payload);const binding=window.HesabatakModuleCloud?.tenantStatus?.();if(binding?.sessionTenant){localStorage.setItem(LOCAL_TENANT,binding.sessionTenant);localStorage.setItem(TENANT,binding.sessionTenant)}window.dispatchEvent(new Event('hesabatak:cloud-snapshot-updated'));revision=data.revision;sessionStorage.setItem(REV,String(revision));localStorage.setItem(BASE,serial(data.payload));conflict=false;accountChanged=false;$('hscConflict').hidden=true;state('تم تحميل نسخة السحابة — الإصدار '+revision);msg('تم حفظ نسخة احتياطية محلية قبل تحميل بيانات الشركة. إذا كان لديك إدخال غير محفوظ في هذه الصفحة، انسخ تفاصيله خارجها قبل التحديث؛ والصفحات الأخرى المفتوحة ستقرأ النسخة الجديدة.')}
-async function push(data,force=false){const binding=window.HesabatakModuleCloud?.tenantStatus?.();if(binding?.mismatch||binding?.unbound){if(!force)throw Error('تم إيقاف الرفع لأن البيانات المحلية غير مرتبطة بهذه الشركة أو مرتبطة بشركة أخرى. استخدم تحميل بيانات الشركة أو أكّد الاستيراد اليدوي بعد مراجعة النسخة الاحتياطية.');const confirmed=confirm('تحذير مهم: البيانات المحلية مرتبطة بشركة أخرى أو لم يتم ربطها بشركة. هذا الإجراء سيرفع الحزمة المحلية كاملة إلى الشركة الحالية. هل راجعت نسخة الأمان وتتأكد أن هذه البيانات تخص الشركة الحالية؟');if(!confirmed)return}const local=snapshot();const result=await request('/api/data','PUT',{expectedRevision:data.revision,payload:local});const currentBinding=window.HesabatakModuleCloud?.tenantStatus?.();if(currentBinding?.sessionTenant){localStorage.setItem(LOCAL_TENANT,currentBinding.sessionTenant);localStorage.setItem(TENANT,currentBinding.sessionTenant)}revision=result.revision;sessionStorage.setItem(REV,String(revision));localStorage.setItem(BASE,serial(local));conflict=false;accountChanged=false;$('hscConflict').hidden=true;state('تمت المزامنة — الإصدار '+revision);msg(force?'تم رفع بيانات هذا الجهاز بعد تأكيد الاستبدال.':'تم حفظ التغييرات في السحابة.')}
-async function sync(silent=false){if(!token||busy||conflict)return;busy=true;$('hscSync').disabled=true;try{const remote=await request('/api/data'),local=snapshot(),baseline=base(),localText=serial(local),baseText=baseline===null?null:serial(baseline),localChanged=baseText!==null&&localText!==baseText,remoteChanged=baseline!==null&&remote.revision!==revision;
+async function pull(data){if(localStorage.getItem(MODULE_SOURCE)==='modules')return pullModuleBackedSimple(data);setSnapshot(data.payload);const binding=window.HesabatakModuleCloud?.tenantStatus?.();if(binding?.sessionTenant){localStorage.setItem(LOCAL_TENANT,binding.sessionTenant);localStorage.setItem(TENANT,binding.sessionTenant)}window.dispatchEvent(new Event('hesabatak:cloud-snapshot-updated'));revision=data.revision;sessionStorage.setItem(REV,String(revision));localStorage.setItem(BASE,serial(data.payload));conflict=false;accountChanged=false;$('hscConflict').hidden=true;state('تم تحميل نسخة السحابة — الإصدار '+revision);msg('تم حفظ نسخة احتياطية محلية قبل تحميل بيانات الشركة. إذا كان لديك إدخال غير محفوظ في هذه الصفحة، انسخ تفاصيله خارجها قبل التحديث؛ والصفحات الأخرى المفتوحة ستقرأ النسخة الجديدة.')}
+async function push(data,force=false){if(localStorage.getItem(MODULE_SOURCE)==='modules')return pushModuleBackedSimple(data,force);const binding=window.HesabatakModuleCloud?.tenantStatus?.();if(binding?.mismatch||binding?.unbound){if(!force)throw Error('تم إيقاف الرفع لأن البيانات المحلية غير مرتبطة بهذه الشركة أو مرتبطة بشركة أخرى. استخدم تحميل بيانات الشركة أو أكّد الاستيراد اليدوي بعد مراجعة النسخة الاحتياطية.');const confirmed=confirm('تحذير مهم: البيانات المحلية مرتبطة بشركة أخرى أو لم يتم ربطها بشركة. هذا الإجراء سيرفع الحزمة المحلية كاملة إلى الشركة الحالية. هل راجعت نسخة الأمان وتتأكد أن هذه البيانات تخص الشركة الحالية؟');if(!confirmed)return}const local=snapshot();const result=await request('/api/data','PUT',{expectedRevision:data.revision,payload:local});const currentBinding=window.HesabatakModuleCloud?.tenantStatus?.();if(currentBinding?.sessionTenant){localStorage.setItem(LOCAL_TENANT,currentBinding.sessionTenant);localStorage.setItem(TENANT,currentBinding.sessionTenant)}revision=result.revision;sessionStorage.setItem(REV,String(revision));localStorage.setItem(BASE,serial(local));conflict=false;accountChanged=false;$('hscConflict').hidden=true;state('تمت المزامنة — الإصدار '+revision);msg(force?'تم رفع بيانات هذا الجهاز بعد تأكيد الاستبدال.':'تم حفظ التغييرات في السحابة.')}
+async function pullModuleBackedSimple(data){
+ const local=snapshot(),previous=localStorage.getItem(KEYS.simple),stamp=new Date().toISOString().replace(/[:.]/g,'-'),backupKey='hesabatak_cloud_simple_backup_'+stamp;
+ try{localStorage.setItem(backupKey,serial(local))}catch{throw Error('تعذر حفظ نسخة أمان محلية قبل تنزيل الدفتر المبسّط. لم يتم تغيير البيانات.')};
+ try{
+  if(data.payload?.simple===null||data.payload?.simple===undefined)localStorage.removeItem(KEYS.simple);
+  else localStorage.setItem(KEYS.simple,serial(data.payload.simple));
+ }catch(error){
+  try{if(previous===null)localStorage.removeItem(KEYS.simple);else localStorage.setItem(KEYS.simple,previous)}catch{}
+  throw Error('تعذر تحديث الدفتر المبسّط؛ بقي دفتر الوحدات دون تغيير. احتفظ بنسخة الأمان '+backupKey+'. '+(error?.message||''));
+ }
+ const next=snapshot();
+ revision=data.revision;sessionStorage.setItem(REV,String(revision));localStorage.setItem(BASE,serial(next));
+ const binding=window.HesabatakModuleCloud?.tenantStatus?.();
+ if(binding?.sessionTenant){localStorage.setItem(LOCAL_TENANT,binding.sessionTenant);localStorage.setItem(TENANT,binding.sessionTenant)}
+ conflict=false;accountChanged=false;$('hscConflict').hidden=true;
+ window.dispatchEvent(new Event('hesabatak:cloud-snapshot-updated'));
+ state('تم تحديث الدفتر المبسّط فقط — وحدات الشركة محفوظة كما هي');
+ msg('تم تنزيل الدفتر المبسّط. لم يتم استبدال دفتر القيود أو بيانات الوحدات السحابية.');
+}
+async function pushModuleBackedSimple(data,force=false){
+ const binding=window.HesabatakModuleCloud?.tenantStatus?.();
+ if(binding?.mismatch||binding?.unbound||accountChanged)throw Error('تم إيقاف رفع الدفتر المبسّط لأن هذا الجهاز غير مرتبط بالشركة الحالية. نزّل بيانات الشركة أولًا.');
+ const local=snapshot();
+ const payload={simple:local.simple,ledger:data.payload?.ledger??null};
+ const result=await request('/api/data','PUT',{expectedRevision:data.revision,payload});
+ revision=result.revision;sessionStorage.setItem(REV,String(revision));localStorage.setItem(BASE,serial(local));
+ conflict=false;accountChanged=false;$('hscConflict').hidden=true;state('تمت مزامنة الدفتر المبسّط — الإصدار '+revision);
+ msg('تم حفظ الدفتر المبسّط فقط؛ لم يتم رفع أو استبدال دفتر الوحدات السحابية.');
+}
+async function syncModuleBackedSimple(remote,silent=false){
+ const local=snapshot(),baseline=base();
+ if(baseline===null){
+  conflict=true;$('hscConflict').hidden=false;state('يلزم تنزيل بيانات الشركة على هذا الجهاز');
+  msg('لا يوجد خط أساس محلي موثوق. استخدم تنزيل بيانات الشركة قبل استئناف المزامنة.');
+  return;
+ }
+ const baseSimple=baseline.simple??null,localSimple=local.simple??null,remoteSimple=remote.payload?.simple??null;
+ const localSimpleChanged=serial(localSimple)!==serial(baseSimple);
+ const remoteSimpleChanged=serial(remoteSimple)!==serial(baseSimple);
+ const remoteChanged=remote.revision!==revision;
+ if(remote.revision===0){
+  if(localSimpleChanged){await pushModuleBackedSimple(remote);return;}
+  revision=0;sessionStorage.setItem(REV,'0');localStorage.setItem(BASE,serial(local));
+  state('متصل — دفتر الوحدات محفوظ محليًا وسحابيًا');if(!silent)msg('لا توجد تعديلات على الدفتر المبسّط.');
+  return;
+ }
+ if(remoteChanged&&localSimpleChanged&&remoteSimpleChanged){
+  conflict=true;$('hscConflict').hidden=false;state('تعارض في الدفتر المبسّط');
+  msg('توجد تعديلات على الدفتر المبسّط على هذا الجهاز وفي السحابة. راجع التعارض؛ دفتر الوحدات لم يتغير.');
+  return;
+ }
+ if(remoteChanged&&remoteSimpleChanged){await pullModuleBackedSimple(remote);return;}
+ if(localSimpleChanged){await pushModuleBackedSimple(remote);return;}
+ if(remoteChanged){
+  revision=remote.revision;sessionStorage.setItem(REV,String(revision));localStorage.setItem(BASE,serial(local));
+ }
+ state('متصل — مزامنة الدفتر المبسّط مستقلة عن وحدات الشركة');
+ if(!silent)msg('الدفتر المبسّط متزامن. لم يتم استبدال بيانات الوحدات.');
+}
+async function sync(silent=false){if(!token||busy||conflict)return;busy=true;$('hscSync').disabled=true;try{
+ if(localStorage.getItem(MODULE_SOURCE)==='modules'){
+  const binding=window.HesabatakModuleCloud?.tenantStatus?.();
+  if(binding?.mismatch||binding?.unbound||accountChanged){
+   conflict=true;$('hscConflict').hidden=false;state('هذا الجهاز مرتبط بشركة أخرى أو يحتاج تنزيل بيانات الشركة الحالية');
+   msg('تم إيقاف المزامنة لحماية دفتر الوحدات. استخدم زر تنزيل بيانات الشركة الحالية بعد حفظ نسخة محلية.');
+   return;
+  }
+  const remote=await request('/api/data');
+  await syncModuleBackedSimple(remote,silent);
+  return;
+ }
+ const remote=await request('/api/data'),local=snapshot(),baseline=base(),localText=serial(local),baseText=baseline===null?null:serial(baseline),localChanged=baseText!==null&&localText!==baseText,remoteChanged=baseline!==null&&remote.revision!==revision;
  if(remote.revision===0){if(accountChanged&&!localEmpty(local)){conflict=true;$('hscConflict').hidden=false;state('حساب شركة مختلف — يلزم اختيار يدوي');msg('هذا المتصفح كان متصلًا بشركة أخرى. اختر رفع بيانات هذا الجهاز أو تحميل نسخة الشركة الجديدة.');return}if(!localEmpty(local)){conflict=true;$('hscConflict').hidden=false;state('يلزم تأكيد أول رفع للبيانات');msg('السحابة فارغة لكن هذا الجهاز يحتوي على بيانات. لن نرفعها تلقائيًا؛ راجع البيانات ثم اختر رفع بيانات هذا الجهاز أو تحميل نسخة الشركة.');return}const emptyBinding=window.HesabatakModuleCloud?.tenantStatus?.();if(emptyBinding?.sessionTenant)localStorage.setItem(LOCAL_TENANT,emptyBinding.sessionTenant);state('متصل — لا توجد بيانات بعد');msg('يمكنك بدء العمل؛ أول بيانات ستُحفظ تلقائيًا.');localStorage.setItem(BASE,localText);revision=0;sessionStorage.setItem(REV,'0');return}
  if(baseline===null){if(localEmpty(local)){await pull(remote);return}conflict=true;$('hscConflict').hidden=false;state('مطلوب اختيار آمن لأول مزامنة');msg('وجدنا بيانات على الجهاز والسحابة. اختر التحميل أو الرفع يدويًا؛ لم نستبدل شيئًا.');return}
  if(remoteChanged&&localChanged){conflict=true;$('hscConflict').hidden=false;state('تعارض بين تعديلات الأجهزة');msg('توجد تعديلات على هذا الجهاز وعلى جهاز آخر. اختر النسخة التي تريد اعتمادها.');return}

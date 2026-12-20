@@ -9,6 +9,7 @@ const MODULES = Object.freeze([
 const LEDGER_KEY = 'hesabatak_double_entry_v1';
 const SIMPLE_KEY = 'hesabatak_smart_v1';
 const LOCAL_TENANT_KEY = 'hesabatak_local_data_tenant_v1';
+const SOURCE_KEY = 'hesabatak_local_data_source_v1';
 const TENANT_KEY = 'hesabatak_cloud_tenant_v1';
 const BASELINE_KEY = 'hesabatak_cloud_baseline_v1';
 const REVISION_KEY = 'hesabatak_cloud_revision_v1';
@@ -277,6 +278,7 @@ if (doc?.body && !doc.getElementById('hsmModuleHistoryPanel')) {
         simple: globalThis.localStorage.getItem(SIMPLE_KEY),
         ledger: globalThis.localStorage.getItem(LEDGER_KEY),
         localTenant: globalThis.localStorage.getItem(LOCAL_TENANT_KEY),
+        source: globalThis.localStorage.getItem(SOURCE_KEY),
         tenant: globalThis.localStorage.getItem(TENANT_KEY),
         baseline: globalThis.localStorage.getItem(BASELINE_KEY),
         revision: globalThis.sessionStorage.getItem(REVISION_KEY)
@@ -297,6 +299,8 @@ if (doc?.body && !doc.getElementById('hsmModuleHistoryPanel')) {
         if (nextSnapshot.ledger === null) globalThis.localStorage.removeItem(LEDGER_KEY);
         else globalThis.localStorage.setItem(LEDGER_KEY, JSON.stringify(nextSnapshot.ledger));
         cloud.markLocalTenant();
+        if (initializedCount === WRITABLE.length) globalThis.localStorage.setItem(SOURCE_KEY, 'modules');
+        else globalThis.localStorage.removeItem(SOURCE_KEY);
         globalThis.localStorage.setItem(TENANT_KEY, binding.sessionTenant);
         globalThis.localStorage.setItem(BASELINE_KEY, JSON.stringify(nextSnapshot));
         globalThis.sessionStorage.setItem(REVISION_KEY, String(legacy?.revision ?? 0));
@@ -308,6 +312,8 @@ if (doc?.body && !doc.getElementById('hsmModuleHistoryPanel')) {
           else globalThis.localStorage.setItem(LEDGER_KEY, previous.ledger);
           if (previous.localTenant === null) globalThis.localStorage.removeItem(LOCAL_TENANT_KEY);
           else globalThis.localStorage.setItem(LOCAL_TENANT_KEY, previous.localTenant);
+          if (previous.source === null) globalThis.localStorage.removeItem(SOURCE_KEY);
+          else globalThis.localStorage.setItem(SOURCE_KEY, previous.source);
           if (previous.tenant === null) globalThis.localStorage.removeItem(TENANT_KEY);
           else globalThis.localStorage.setItem(TENANT_KEY, previous.tenant);
           if (previous.baseline === null) globalThis.localStorage.removeItem(BASELINE_KEY);

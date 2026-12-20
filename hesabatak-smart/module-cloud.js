@@ -42,7 +42,10 @@ function assertTenantBinding(options={}){
 }
 function markLocalTenant(){
  const status=tenantStatus();
- if(status.sessionTenant)localStorage.setItem(LOCAL_TENANT_KEY,status.sessionTenant);
+ if(status.sessionTenant){
+  localStorage.setItem(LOCAL_TENANT_KEY,status.sessionTenant);
+  localStorage.setItem('hesabatak_local_data_source_v1','modules');
+ }
  return status.sessionTenant;
 }
 async function request(path,method='GET',body){

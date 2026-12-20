@@ -385,7 +385,18 @@ test('company owner can view every branch together in read-only aggregate mode',
   assert.equal(branches.setActive('ALL'), true);
   assert.equal(branches.getActiveCode(), 'ALL');
   const db = {
-    entries: [{ id: 'JE-MAIN', branchCode: 'MAIN' }, { id: 'JE-NORTH', branchCode: 'NORTH' }],
+    accounts: [
+      { code: '1110', name: 'نقدية', type: 'asset' },
+      { code: '4100', name: 'إيرادات', type: 'revenue' },
+      { code: '5200', name: 'مصروفات', type: 'expense' },
+    ],
+    entries: [
+      { id: 'JE-MAIN-REV', branchCode: 'MAIN', status: 'posted', date: '2026-12-10', lines: [{ accountCode: '1110', debitMinor: 10000, creditMinor: 0 }, { accountCode: '4100', debitMinor: 0, creditMinor: 10000 }] },
+      { id: 'JE-MAIN-EXP', branchCode: 'MAIN', status: 'posted', date: '2026-12-11', lines: [{ accountCode: '5200', debitMinor: 4000, creditMinor: 0 }, { accountCode: '1110', debitMinor: 0, creditMinor: 4000 }] },
+      { id: 'JE-NORTH-REV', branchCode: 'NORTH', status: 'posted', date: '2026-12-10', lines: [{ accountCode: '1110', debitMinor: 5000, creditMinor: 0 }, { accountCode: '4100', debitMinor: 0, creditMinor: 5000 }] },
+      { id: 'JE-NORTH-EXP', branchCode: 'NORTH', status: 'posted', date: '2026-12-11', lines: [{ accountCode: '5200', debitMinor: 1000, creditMinor: 0 }, { accountCode: '1110', debitMinor: 0, creditMinor: 1000 }] },
+      { id: 'JE-DRAFT', branchCode: 'MAIN', status: 'draft', date: '2026-12-11', lines: [{ accountCode: '1110', debitMinor: 900000, creditMinor: 0 }] },
+    ],
     warehouses: [
       { id: 'WH-MAIN', branchCode: 'MAIN', active: true },
       { id: 'WH-NORTH', branchCode: 'NORTH', active: true },
@@ -396,6 +407,21 @@ test('company owner can view every branch together in read-only aggregate mode',
   assert.deepEqual(branches.filter(db.entries).map(row => row.id), ['JE-MAIN', 'JE-NORTH']);
   assert.deepEqual(branches.visibleWarehouseList(db).map(row => row.id), ['WH-MAIN', 'WH-NORTH']);
   assert.equal(branches.branchQty(db.products[0], db), 14);
+  const comparison = branches.summarizeBranches(db, '2026-12-01', '2026-12-31');
+  assert.deepEqual(comparison.branches.map(row => row.code), ['MAIN', 'NORTH']);
+  assert.equal(comparison.branches[0].entries, 2);
+  assert.equal(comparison.branches[0].revenueMinor, 10000);
+  assert.equal(comparison.branches[0].expenseMinor, 4000);
+  assert.equal(comparison.branches[0].profitMinor, 6000);
+  assert.equal(comparison.branches[0].assetsMinor, 6000);
+  assert.equal(comparison.branches[0].balanceDifferenceMinor, 0);
+  assert.equal(comparison.branches[1].profitMinor, 4000);
+  assert.equal(comparison.totals.entries, 4, 'draft entries must not be included');
+  assert.equal(comparison.totals.revenueMinor, 15000);
+  assert.equal(comparison.totals.expenseMinor, 5000);
+  assert.equal(comparison.totals.profitMinor, 10000);
+  assert.equal(comparison.totals.assetsMinor, 10000);
+  assert.equal(comparison.totals.balanceDifferenceMinor, 0);
   branches.prepareSave(db);
   db.entries[0].description = 'forbidden edit';
   assert.throws(() => branches.prepareSave(db), /عرض كل الفروع مخصص للقراءة فقط/);
@@ -557,6 +583,11 @@ test('branch selection is wired into accounting, operations, POS, production and
   assert.ok(accounting.includes('HesabatakBranchContext?.prepareSave(db)'));
   assert.ok(accounting.includes('HesabatakBranchContext.isCurrent(e)'));
   assert.ok(accounting.includes('branchPayrollRuns'));
+  assert.ok(accounting.includes('id="branchCompareTab"'));
+  assert.ok(accounting.includes('id="branchCompareResult"'));
+  assert.ok(accounting.includes('summarizeBranches(db,from,to)'));
+  assert.ok(accounting.includes('القراءة فقط'));
+  assert.ok(accounting.includes('refreshBranchCompare'));
   assert.ok(operations.includes('HesabatakBranchContext.visibleWarehouseList(db)'));
   assert.ok(operations.includes('const branchDocuments='));
   assert.ok(operations.includes('HesabatakBranchContext.filter(db.returns)'));

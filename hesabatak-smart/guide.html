@@ -37,7 +37,7 @@ table{width:100%;border-collapse:collapse;margin:10px 0}th,td{border:1px solid #
   <details><summary>ملف</summary><div class="mizan-drop"><a href="index.html">الرئيسية</a><a href="modules.html">كل أقسام البرنامج</a><a href="guide.html">دليل التشغيل والعمل</a></div></details>
   <details><summary>بيانات أساسية</summary><div class="mizan-drop"><a href="operations.html#products">الأصناف والأسعار</a><a href="operations.html#parties">العملاء والموردون</a><a href="operations.html#warehouses">المخازن</a><a href="accounting.html#accounts">دليل الحسابات</a></div></details>
   <details><summary>الحسابات</summary><div class="mizan-drop"><a href="accounting.html#journal">قيود اليومية</a><a href="accounting.html#balance">ميزان المراجعة</a><a href="accounting.html#ledger">الأستاذ العام</a><a href="accounting.html#statement">كشف الحساب</a><a href="accounting.html#income">قائمة الدخل</a><a href="accounting.html#position">المركز المالي</a></div></details>
-  <details><summary>المبيعات والمشتريات</summary><div class="mizan-drop"><a href="operations.html#doc">فواتير البيع والشراء</a><a href="operations.html#returns">مرتجعات البيع والشراء</a><a href="operations.html#history">سجل الفواتير والمستندات</a></div></details>
+  <details><summary>المبيعات والمشتريات</summary><div class="mizan-drop"><a href="operations.html#doc">فواتير البيع والشراء</a><a href="operations.html#returns">مرتجعات البيع والشراء</a><a href="operations.html#history">سجل الفواتير والمستندات</a><a href="operations.html#quotations">عروض الأسعار وأوامر البيع</a></div></details>
   <details><summary>الخزينة والبنوك</summary><div class="mizan-drop"><a href="operations.html#vouchers">سندات القبض والصرف</a><a href="operations.html#treasury">الخزائن والحسابات البنكية</a></div></details>
   <details><summary>المخازن</summary><div class="mizan-drop"><a href="operations.html#products">الأصناف وأرصدة المخزون</a><a href="operations.html#warehouses">إدارة المخازن والتحويلات</a></div></details>
   <details><summary>الكاشير</summary><div class="mizan-drop"><a href="pos.html">شاشة الكاشير والورديات</a></div></details>
@@ -102,6 +102,10 @@ table{width:100%;border-collapse:collapse;margin:10px 0}th,td{border:1px solid #
 </section>
 <section class="section" id="daily">
 <h2>4. الشغل اليومي: بيع وشراء وقبض وصرف</h2>
+<h3>عروض الأسعار وأوامر البيع</h3>
+<ol><li>افتح «عروض الأسعار وأوامر البيع» من قائمة المبيعات والمشتريات.</li><li>اختر العميل، وحدد تاريخ العرض وتاريخ انتهاء الصلاحية والمخزن، ثم أضف الأصناف والكميات والأسعار والخصم.</li><li>احفظ العرض؛ حفظ العرض لا يخصم المخزون ولا ينشئ قيدًا محاسبيًا.</li><li>بعد موافقة العميل، غيّر حالة العرض إلى «مقبول» قبل انتهاء صلاحيته، ثم أنشئ أمر بيع.</li><li>تابع أمر البيع حتى التجهيز، واضغط «تجهيز فاتورة البيع» لمراجعة بياناته.</li><li>راجع الكميات والأسعار وطريقة السداد، ثم احفظ فاتورة البيع لترحيل القيد وتحديث المخزون وربط الفاتورة بأمر البيع.</li></ol>
+<div class="warning">أمر البيع لا يحجز الكمية فعليًا في المخزون في هذه النسخة، لذلك راجع الرصيد قبل اعتماد الفاتورة. لا تعتبر عرض السعر أو أمر البيع فاتورة ضريبية.</div>
+<div class="links"><a href="operations.html#quotations">فتح عروض الأسعار وأوامر البيع</a></div>
 <h3>فاتورة بيع</h3>
 <ol><li>افتح شاشة المبيعات والمشتريات واختر «فاتورة بيع».</li><li>اكتب التاريخ واسم العميل وطريقة السداد والمخزن.</li><li>أضف الأصناف والكميات والأسعار والخصم إن وجد، وراجع صافي الفاتورة.</li><li>احفظ الفاتورة، ثم راجع سجل المستندات وحركة المخزون.</li></ol>
 <h3>فاتورة شراء</h3>

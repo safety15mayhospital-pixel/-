@@ -364,6 +364,45 @@ test('branch context reconnects after offline startup and keeps legacy data in M
   assert.deepEqual(db.entries.map(entry => entry.branchCode), ['MAIN', 'NORTH']);
 });
 
+test('company owner can view every branch together in read-only aggregate mode', async () => {
+  const local = new Map();
+  const session = new Map([['hesabatak_cloud_token_v1', tenantTestToken('tenant-owner-all-branches')]]);
+  const document = { readyState: 'loading', addEventListener() {}, getElementById() { return null; }, querySelector() { return null; } };
+  const window = { dispatchEvent() {}, addEventListener() {} };
+  const context = {
+    window, document, URL, atob,
+    CustomEvent: class CustomEvent { constructor(type, options = {}) { this.type = type; this.detail = options.detail; } },
+    sessionStorage: { getItem: key => session.get(key) || null, setItem: (key, value) => session.set(key, String(value)) },
+    localStorage: { getItem: key => local.has(key) ? local.get(key) : null, setItem: (key, value) => local.set(key, String(value)) },
+    fetch: async () => ({ ok: true, json: async () => ({ isOwner: true, branches: [
+      { id: 'branch-main', code: 'MAIN', name: 'الرئيسي', is_main: 1, is_active: 1 },
+      { id: 'branch-north', code: 'NORTH', name: 'الشمال', is_main: 0, is_active: 1 },
+    ] }) }),
+  };
+  runInNewContext(read('branch-context.js'), context);
+  const branches = window.HesabatakBranchContext;
+  assert.equal((await branches.refresh()).ok, true);
+  assert.equal(branches.setActive('ALL'), true);
+  assert.equal(branches.getActiveCode(), 'ALL');
+  const db = {
+    entries: [{ id: 'JE-MAIN', branchCode: 'MAIN' }, { id: 'JE-NORTH', branchCode: 'NORTH' }],
+    warehouses: [
+      { id: 'WH-MAIN', branchCode: 'MAIN', active: true },
+      { id: 'WH-NORTH', branchCode: 'NORTH', active: true },
+    ],
+    products: [{ sku: 'A', qty: 14, warehouseQty: { 'WH-MAIN': 10, 'WH-NORTH': 4 } }],
+  };
+  branches.bindDatabase(db);
+  assert.deepEqual(branches.filter(db.entries).map(row => row.id), ['JE-MAIN', 'JE-NORTH']);
+  assert.deepEqual(branches.visibleWarehouseList(db).map(row => row.id), ['WH-MAIN', 'WH-NORTH']);
+  assert.equal(branches.branchQty(db.products[0], db), 14);
+  branches.prepareSave(db);
+  db.entries[0].description = 'forbidden edit';
+  assert.throws(() => branches.prepareSave(db), /عرض كل الفروع مخصص للقراءة فقط/);
+  assert.equal(branches.setActive('NORTH'), true);
+  assert.equal(branches.getActiveCode(), 'NORTH');
+});
+
 test('employee branch context accepts a secondary branch without requiring MAIN and isolates user caches', async () => {
   const local = new Map([['afs_active_branch_v1:tenant-secondary:user-tenant-secondary', 'NORTH']]);
   const session = new Map([['hesabatak_cloud_token_v1', tenantTestToken('tenant-secondary')]]);
@@ -383,6 +422,7 @@ test('employee branch context accepts a secondary branch without requiring MAIN 
   assert.equal(refreshed.ok, true);
   assert.equal(branchContext.getActiveCode(), 'NORTH');
   assert.equal(branchContext.setActive('MAIN'), false, 'an unassigned main branch cannot be selected');
+  assert.equal(branchContext.setActive('ALL'), false, 'employees must not see the company aggregate branch option');
 
   const db = { entries: [{ id: 'JE-MAIN' }] };
   branchContext.bindDatabase(db);

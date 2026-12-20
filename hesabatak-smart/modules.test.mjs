@@ -2828,8 +2828,7 @@ test('owner-triggered cloud backfill imports the server legacy snapshot without 
     'cloud.backfillLegacy()',
     'localStorage',
     'ترحيل بيانات الشركة القديمة',
-    'result.sourceRevision',
-    'legacySnapshotPreserved'
+    'result.sourceRevision'
   ]) {
     if (fragment === 'localStorage') assert.ok(!init.includes(fragment), 'backfill UI must not upload or alter local ledger data');
     else assert.ok(init.includes(fragment), 'missing safe cloud backfill behavior: ' + fragment);
@@ -2838,6 +2837,7 @@ test('owner-triggered cloud backfill imports the server legacy snapshot without 
   assert.ok(init.includes("const isOperationsPage = Boolean(globalThis.document?.getElementById?.('saveDoc'))"), 'backfill action must be restricted to the operations page');
   assert.ok(init.includes('if (button && status && isOperationsPage)') && init.includes('else if (button)'), 'hide backfill action on all other pages');
   assert.ok(client.includes("request('/api/modules/backfill','POST',{})"), 'module client must call the dedicated server backfill endpoint');
+  assert.ok(client.includes('legacySnapshotPreserved'), 'client must verify the original company snapshot is retained');
   assert.ok(client.includes('backfillLegacy,write'), 'module client must expose the owner backfill method');
   assert.ok(cloud.includes('id="hscInitModules"') && cloud.includes('ترحيل بيانات الشركة القديمة'), 'cloud panel must expose a clearly named migration action');
   assert.ok(workerSource.includes('path==="/api/modules/backfill"') && workerSource.includes('!canManageCompanyData(session)'), 'Worker must enforce owner-only backfill');

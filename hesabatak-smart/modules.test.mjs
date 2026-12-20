@@ -1360,6 +1360,50 @@ test('module cloud adapter submits several modules in one atomic transaction', a
  ]});
 });
 
+test('module cloud adapter initializes all eight writable modules in one explicit request', async () => {
+ let captured;
+ const client=createModuleCloudHarness(async (url,options)=>{
+  captured={url,options};
+  return {ok:true,json:async()=>({ok:true,revisions:{accounting:1,parties:1,sales:1,purchases:1,inventory:1,treasury:1,production:1,pos:1}})};
+ });
+ const modules=['accounting','parties','sales','purchases','inventory','treasury','production','pos'];
+ const updates=modules.map((module,index)=>({module,expectedRevision:index===2?7:0,payload:{rows:[]}}));
+ const result=await client.initialize(updates);
+ assert.equal(result.ok,true);
+ assert.equal(captured.url,'https://cloud.example/api/modules/initialize');
+ assert.equal(captured.options.method,'POST');
+ assert.deepEqual(JSON.parse(captured.options.body),{updates});
+});
+
+test('module cloud initialization rejects incomplete, duplicate, read-only and invalid revision requests before fetch', async () => {
+ let calls=0;
+ const client=createModuleCloudHarness(async()=>{calls++;return {ok:true,json:async()=>({})}});
+ const modules=['accounting','parties','sales','purchases','inventory','treasury','production','pos'];
+ const valid=modules.map(module=>({module,expectedRevision:0,payload:{}}));
+ await assert.rejects(client.initialize(valid.slice(1)),/الوحدات الثماني/);
+ const duplicate=valid.map(item=>({...item}));
+ duplicate[7]={...duplicate[7],module:'accounting'};
+ await assert.rejects(client.initialize(duplicate),/غير معتمدة أو مكررة/);
+ const reports=valid.slice();reports[7]={module:'reports',expectedRevision:0,payload:{}};
+ await assert.rejects(client.initialize(reports),/غير معتمدة أو مكررة/);
+ const unsafe=valid.slice();unsafe[3]={...unsafe[3],expectedRevision:-1};
+ await assert.rejects(client.initialize(unsafe),/إصدار إحدى وحدات التهيئة غير صالح/);
+ const noSession=createModuleCloudHarness(async()=>{calls++;return {ok:true,json:async()=>({})}},null);
+ await assert.rejects(noSession.initialize(valid),/سجّل الدخول/);
+ assert.equal(calls,0);
+});
+
+test('module cloud initialization enforces per-module and total payload limits before fetch', async () => {
+ let calls=0;
+ const client=createModuleCloudHarness(async()=>{calls++;return {ok:true,json:async()=>({})}});
+ const modules=['accounting','parties','sales','purchases','inventory','treasury','production','pos'];
+ const tooLargeModule=modules.map((module,index)=>({module,expectedRevision:0,payload:index===0?{value:'x'.repeat(1_500_001)}:{}}));
+ await assert.rejects(client.initialize(tooLargeModule),/حجم بيانات إحدى الوحدات/);
+ const tooLargeTotal=modules.map(module=>({module,expectedRevision:0,payload:{value:'x'.repeat(600_000)}}));
+ await assert.rejects(client.initialize(tooLargeTotal),/حجم التهيئة أكبر/);
+ assert.equal(calls,0);
+});
+
 test('module cloud adapter refuses duplicate modules and missing sessions before network access', async () => {
  let calls=0;
  const fetchImpl=async()=>{calls++;return {ok:true,json:async()=>({})}};

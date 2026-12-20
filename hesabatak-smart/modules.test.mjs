@@ -800,7 +800,7 @@ function moduleCloudDb(options={}) {
      if(revokePermissionBeforeRead===moduleKey){for(let i=permissions.length-1;i>=0;i--)if(permissions[i].tenant_id===userTenant&&permissions[i].user_id===userId&&permissions[i].module_key===moduleKey)permissions.splice(i,1);}
      const row=moduleRows[moduleKey]||null,active=options.isActive===undefined?1:options.isActive;
      const authorized=userTenant===tenantId&&dataTenant===tenantId&&dataModule===moduleKey&&active===1&&(role==="owner"||permissions.some(p=>p.tenant_id===userTenant&&p.user_id===userId&&p.module_key===moduleKey&&p.can_read===1));
-     return {revision:row?.revision??null,payload:row?.payload??null,updated_at:row?.updated_at??null,authorized:authorized?1:0};
+     return {revision:authorized?(row?.revision??null):null,payload:authorized?(row?.payload??null):null,updated_at:authorized?(row?.updated_at??null):null,authorized:authorized?1:0};
     }
     if(sql.includes("SELECT revision,payload,updated_at FROM tenant_module_data"))return moduleRows[this.args[1]]||null;
     if(sql.includes("SELECT revision FROM tenant_module_data"))return moduleRows[this.args[1]]?{revision:moduleRows[this.args[1]].revision}:null;

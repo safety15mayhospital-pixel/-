@@ -38,19 +38,20 @@ WHERE tenant_module_data.revision=?
 """
 
 MODULE_READ_SQL = """
+WITH access AS (
+  SELECT 1 FROM users u
+  WHERE u.id=? AND u.tenant_id=? AND u.is_active=1
+    AND (u.role='owner' OR EXISTS(
+      SELECT 1 FROM tenant_module_permissions p
+      WHERE p.tenant_id=u.tenant_id AND p.user_id=u.id
+        AND p.module_key=? AND p.can_read=1
+    ))
+)
 SELECT d.revision,d.payload,d.updated_at,
-       CASE WHEN EXISTS(
-         SELECT 1 FROM users u
-         WHERE u.id=? AND u.tenant_id=? AND u.is_active=1
-           AND (u.role='owner' OR EXISTS(
-             SELECT 1 FROM tenant_module_permissions p
-             WHERE p.tenant_id=u.tenant_id AND p.user_id=u.id
-               AND p.module_key=? AND p.can_read=1
-           ))
-       ) THEN 1 ELSE 0 END AS authorized
+       CASE WHEN EXISTS(SELECT 1 FROM access) THEN 1 ELSE 0 END AS authorized
 FROM (SELECT 1) AS request_guard
 LEFT JOIN tenant_module_data d
-  ON d.tenant_id=? AND d.module_key=?
+  ON d.tenant_id=? AND d.module_key=? AND EXISTS(SELECT 1 FROM access)
 """
 
 

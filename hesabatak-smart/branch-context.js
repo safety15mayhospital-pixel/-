@@ -13,27 +13,28 @@ const COLLECTIONS=[
  'crmTasks','serviceTickets','crmInteractions','vouchers','returns',
  'treasuryTransfers','productionOrders','factoryCosts','posSessions'
 ];
-let tenantId='offline',branches=[{id:'LOCAL-MAIN',code:'MAIN',name:'الفرع الرئيسي',is_main:true,is_active:true}],activeCode='MAIN',baseline=null,refreshPromise=null;
+let tenantId='offline',userId='offline',branches=[{id:'LOCAL-MAIN',code:'MAIN',name:'الفرع الرئيسي',is_main:true,is_active:true}],activeCode='MAIN',baseline=null,refreshPromise=null;
 const clone=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value));
-function decodeTokenTenant(){
+function decodeTokenIdentity(){
  try{
   const token=sessionStorage.getItem(TOKEN_KEY)||'',part=token.split('.')[1];
-  if(!part)return '';
+  if(!part)return null;
   const value=part.replace(/-/g,'+').replace(/_/g,'/');
   const padded=value+'='.repeat((4-value.length%4)%4);
   const payload=JSON.parse(atob(padded));
-  return typeof payload.tenant==='string'?payload.tenant:'';
- }catch{return ''}
+  if(typeof payload.tenant!=='string'||!payload.tenant||typeof payload.sub!=='string'||!payload.sub)return null;
+  return {tenant:payload.tenant,user:payload.sub};
+ }catch{return null}
 }
 function storageTenant(){
- const tokenTenant=decodeTokenTenant();
- if(tokenTenant){tenantId=tokenTenant;try{localStorage.setItem('afs_last_tenant_v1',tenantId)}catch{}}
- else{try{tenantId=localStorage.getItem('afs_last_tenant_v1')||'offline'}catch{tenantId='offline'}}
+ const identity=decodeTokenIdentity();
+ if(identity){tenantId=identity.tenant;userId=identity.user;try{localStorage.setItem('afs_last_tenant_v1',tenantId)}catch{}}
+ else{userId='offline';try{tenantId=localStorage.getItem('afs_last_tenant_v1')||'offline'}catch{tenantId='offline'}}
  return tenantId;
 }
-function cacheKey(){return CACHE_PREFIX+tenantId}
-function activeKey(){return ACTIVE_PREFIX+tenantId}
-function activeBranch(){return branches.find(x=>x.code===activeCode&&x.is_active!==false)||branches.find(x=>x.code==='MAIN')||branches[0]}
+function cacheKey(){return CACHE_PREFIX+tenantId+':'+userId}
+function activeKey(){return ACTIVE_PREFIX+tenantId+':'+userId}
+function activeBranch(){return branches.find(x=>x.code===activeCode&&x.is_active!==false)||branches.find(x=>x.code==='MAIN'&&x.is_active!==false)||branches.find(x=>x.is_active!==false)||null}
 function emitChange(){
  const branch=activeBranch();
  window.dispatchEvent(new CustomEvent('afs-branch-change',{detail:{code:branch?.code||'MAIN',name:branch?.name||'الفرع الرئيسي'}}));
@@ -65,13 +66,13 @@ function mountSelector(){
  paintSelector();
 }
 function loadCache(){
- try{
-  const parsed=JSON.parse(localStorage.getItem(cacheKey())||'null');
-  if(Array.isArray(parsed)&&parsed.length)branches=parsed.filter(x=>x&&typeof x.code==='string'&&typeof x.name==='string');
- }catch{}
- if(!branches.some(x=>x.code==='MAIN'))branches.unshift({id:'LOCAL-MAIN',code:'MAIN',name:'الفرع الرئيسي',is_main:true,is_active:true});
- try{activeCode=localStorage.getItem(activeKey())||'MAIN'}catch{activeCode='MAIN'}
- if(!branches.some(x=>x.code===activeCode&&x.is_active!==false))activeCode='MAIN';
+ let cached=null;
+ try{cached=JSON.parse(localStorage.getItem(cacheKey())||'null')}catch{}
+ if(Array.isArray(cached))branches=cached.filter(x=>x&&typeof x.code==='string'&&typeof x.name==='string');
+ else if(userId==='offline')branches=[{id:'LOCAL-MAIN',code:'MAIN',name:'الفرع الرئيسي',is_main:true,is_active:true}];
+ else branches=[];
+ try{activeCode=localStorage.getItem(activeKey())||branches.find(x=>x.is_active!==false)?.code||''}catch{activeCode=branches.find(x=>x.is_active!==false)?.code||''}
+ if(!branches.some(x=>x.code===activeCode&&x.is_active!==false))activeCode=branches.find(x=>x.is_active!==false)?.code||'';
 }
 function normalizeApi(){
  let value=DEFAULT_API;
@@ -96,12 +97,11 @@ async function refresh(){
    const response=await fetch(normalizeApi()+'/api/branches',{method:'GET',credentials:'omit',cache:'no-store',headers:{Authorization:'Bearer '+token}});
    const data=await response.json().catch(()=>({}));
    if(!response.ok)throw Object.assign(new Error(data.error||'تعذر تحميل الفروع.'),{status:response.status});
-   if(!Array.isArray(data.branches)||!data.branches.length)throw new Error('لم يسترجع الخادم فروع الشركة.');
+   if(!Array.isArray(data.branches)||!data.branches.length)throw new Error('لم يتم تعيين أي فرع نشط لهذا الحساب.');
    branches=data.branches.map(x=>({...x,is_main:x.is_main===true||Number(x.is_main)===1,is_active:x.is_active!==false&&Number(x.is_active)!==0}));
-   if(!branches.some(x=>x.code==='MAIN'))throw new Error('الفرع الرئيسي غير موجود في سجل الشركة.');
    try{localStorage.setItem(cacheKey(),JSON.stringify(branches))}catch{}
-   try{activeCode=localStorage.getItem(activeKey())||'MAIN'}catch{activeCode='MAIN'}
-   if(!branches.some(x=>x.code===activeCode&&x.is_active))activeCode='MAIN';
+   try{activeCode=localStorage.getItem(activeKey())||branches.find(x=>x.is_active)?.code||''}catch{activeCode=branches.find(x=>x.is_active)?.code||''}
+   if(!branches.some(x=>x.code===activeCode&&x.is_active))activeCode=branches.find(x=>x.is_active)?.code||'';
    paintSelector();emitChange();
    const status=document.getElementById('afsBranchStatus');
    if(status)status.textContent='تم تحميل '+branches.filter(x=>x.is_active).length+' فرع. الحركات الجديدة تُربط بالفرع المختار.';
@@ -123,6 +123,7 @@ function recordKey(item,index){
 function bindDatabase(db){baseline=clone(db||{});}
 function prepareSave(db){
  if(!db||typeof db!=='object')return;
+ if(userId!=='offline'&&!activeBranch())throw new Error('لا يمكن الحفظ قبل تحميل فرع مصرح به لهذا الحساب. تواصل مع مالك الشركة لتعيين فرع.');
  if(!baseline)baseline=clone(db);
  for(const name of COLLECTIONS){
   if(!Array.isArray(db[name]))continue;
@@ -165,7 +166,7 @@ function init(){
  refresh();
 }
 window.HesabatakBranchContext={
- refresh,getActiveCode:()=>activeCode,getActive:activeBranch,setActive,
+ refresh,getActiveCode:()=>activeBranch()?.code||'',getActive:activeBranch,setActive,
  bindDatabase,prepareSave,recordSaved,rollbackDatabase,
  isCurrent,filter,codeForWarehouse,isWarehouseCurrent,visibleWarehouseList,branchQty
 };

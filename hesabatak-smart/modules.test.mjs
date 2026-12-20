@@ -159,9 +159,9 @@ test('failed cloud restore rolls back both local stores after a partial LocalSto
 
 test('failed sales or purchase return processing restores the pre-return local ledger snapshot', () => {
   const html = read('operations.html');
-  assert.ok(html.includes("function saveReturn(){const before=JSON.stringify(db);try{"), 'return processing must snapshot the database before posting');
+  assert.ok(html.includes("async function saveReturn(){if(returnSaving)return;returnSaving=true;const submitButton=document.getElementById('saveReturn');submitButton.disabled=true;const before=JSON.stringify(db);try{"), 'return processing must snapshot the database before posting');
   assert.ok(html.includes("db=JSON.parse(before);try{localStorage.setItem(KEY,before)}catch{}"), 'a failed return must restore in-memory and persisted data');
-  assert.ok(html.includes("render();returnOptions();alert(e.message)}}"), 'the page must refresh after rollback');
+  assert.ok(html.includes("render();returnOptions();alert(e.message)}finally{returnSaving=false;submitButton.disabled=false}}"), 'the page must refresh after rollback');
 });
 
 test('cloud auto-sync polling starts after login and stops on logout or expired session', () => {
@@ -176,8 +176,8 @@ test('cloud auto-sync polling starts after login and stops on logout or expired 
 
 test('failed invoice posting restores the complete pre-invoice ledger and inventory snapshot', () => {
   const html = read('operations.html');
-  assert.ok(html.includes("document.getElementById('saveDoc').onclick=async()=>{const before=JSON.stringify(db);try{"), 'invoice save must snapshot existing data before posting');
-  assert.ok(html.includes("db=JSON.parse(before);try{localStorage.setItem(KEY,before)}catch{}render();alert(e.message)}};"), 'failed invoice save must restore in-memory and persisted data');
+  assert.ok(html.includes("document.getElementById('saveDoc').onclick=async()=>{if(invoiceSaving)return;invoiceSaving=true;const submitButton=document.getElementById('saveDoc');submitButton.disabled=true;const before=JSON.stringify(db);try{"), 'invoice save must snapshot existing data before posting');
+  assert.ok(html.includes("db=JSON.parse(before);try{localStorage.setItem(KEY,before)}catch{}render();alert(e.message)}finally{invoiceSaving=false;submitButton.disabled=false}};"), 'failed invoice save must restore in-memory and persisted data');
 });
 
 test('failed stock count adjustment restores inventory and ledger snapshot', () => {
@@ -204,13 +204,13 @@ test('failed production and factory-cost postings restore inventory and ledger s
 
 test('failed POS checkout restores inventory, shift totals, and ledger snapshot', () => {
   const html = read('pos.html');
-  assert.ok(html.includes("async function checkout(){const beforeState=JSON.stringify(db);try{"), 'POS checkout must snapshot shared data before posting');
-  assert.ok(html.includes("}catch(e){db=JSON.parse(beforeState);try{save()}catch{}fill();msg(e.message)}}\nfunction printReceipt"), 'failed POS checkout must restore persisted and in-memory data');
+  assert.ok(html.includes("async function checkout(){if(checkoutSaving)return;checkoutSaving=true;const submitButton=document.getElementById('checkout');submitButton.disabled=true;const beforeState=JSON.stringify(db);try{"), 'POS checkout must snapshot shared data before posting');
+  assert.ok(html.includes("}catch(e){db=JSON.parse(beforeState);try{save()}catch{}fill();msg(e.message)}finally{checkoutSaving=false;submitButton.disabled=false}}\nfunction printReceipt"), 'failed POS checkout must restore persisted and in-memory data');
 });
 
 test('failed voucher and treasury transfer postings restore the shared ledger snapshot', () => {
   const html = read('operations.html');
-  assert.ok(html.includes("document.getElementById('saveVoucher').onclick=async()=>{const beforeState=JSON.stringify(db);try{"), 'voucher posting must snapshot data');
+  assert.ok(html.includes("document.getElementById('saveVoucher').onclick=async()=>{if(voucherSaving)return;voucherSaving=true;const submitButton=document.getElementById('saveVoucher');submitButton.disabled=true;const beforeState=JSON.stringify(db);try{"), 'voucher posting must snapshot data');
   assert.ok(html.includes("document.getElementById('saveTreasuryTransfer').onclick=async()=>{const beforeState=JSON.stringify(db);try{"), 'treasury transfer must snapshot data');
 });
 test('POS card-sale returns reverse into the original bank account', () => {

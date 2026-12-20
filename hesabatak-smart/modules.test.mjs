@@ -301,6 +301,29 @@ test('cloud Worker rejects browser requests from untrusted origins before databa
   assert.equal(response.headers.get('Access-Control-Allow-Origin'), null);
 });
 
+test('cloud Worker rejects lookalike and suffix-spoofed GitHub Pages origins', async () => {
+  const blockedOrigins = [
+    'https://safety15mayhospital-pixel.github.io.attacker.example',
+    'https://attacker-safety15mayhospital-pixel.github.io',
+    'https://safety15mayhospital-pixel.github.io@attacker.example',
+    'http://safety15mayhospital-pixel.github.io',
+    'https://github.io',
+    'http://localhost.attacker.example',
+    'null'
+  ];
+  for (const origin of blockedOrigins) {
+    const env = {
+      DB: { prepare() { throw new Error('database must not be queried for spoofed CORS origin: ' + origin); } },
+      SESSION_SECRET: 'test-secret'
+    };
+    const response = await worker.fetch(new Request('https://cloud.example/api/health', {
+      headers: { Origin: origin }
+    }), env);
+    assert.equal(response.status, 403, 'lookalike origin must be rejected: ' + origin);
+    assert.equal(response.headers.get('Access-Control-Allow-Origin'), null);
+  }
+});
+
 test('cloud Worker permits localhost development origins', async () => {
   const response = await worker.fetch(new Request('https://cloud.example/api/data', {
     method: 'OPTIONS',

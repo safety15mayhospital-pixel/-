@@ -29,14 +29,15 @@
 
 1. افتح إعدادات المستودع في GitHub: **Settings → Secrets and variables → Actions**.
 2. أضف Repository secret باسم `CLOUDFLARE_API_TOKEN`. استخدم Cloudflare API Token محدودًا على حساب الشركة، بصلاحيات **Workers Scripts: Edit** و**D1: Edit**. لا تضع قيمة التوكن في ملفات المستودع أو المحادثة.
-3. افتح **Actions → Deploy Hesabatak Smart Cloud Worker → Run workflow** وشغّل النشر من فرع التطوير `feat/hesabatak-smart-mvp`.
-4. راجع نتيجة الخطوات: **Apply D1 migrations** ثم **Deploy Worker**. لا تعتبر النشر ناجحًا إلا إذا انتهت الخطوتان بنجاح.
+3. افتح **Actions → Deploy Hesabatak Smart Cloud Worker → Run workflow** واختر فرع التطوير `feat/hesabatak-smart-mvp`.
+4. لن يبدأ النشر إلا بعد تفعيل الخيار `confirm_production_changes` يدويًا. يظل الخيار مغلقًا افتراضيًا؛ إذا لم يتم تفعيله يتوقف Workflow قبل تطبيق أي ترحيل بعيد.
+5. لا تفعّل التأكيد إلا بعد مراجعة نسخة احتياطية وخطة الترحيل واعتماد تغيير الإنتاج. بعد ذلك راجع نتيجتي **Apply D1 migrations** ثم **Deploy Worker**.
 
 معرّف قاعدة D1 الحالية مضبوط بالفعل في `wrangler.toml`. لا تنشئ قاعدة جديدة ولا تستبدل المعرّف الحالي أثناء هذا النشر.
 
 ## النشر اليدوي من Windows PowerShell
 
-افتح PowerShell داخل مجلد `hesabatak-smart/cloud` ثم نفّذ:
+افتح PowerShell داخل مجلد `hesabatak-smart/cloud` ثم نفّذ الأوامر يدويًا فقط بعد مراجعة نسخة D1 الاحتياطية واعتماد التغيير الإنتاجي. أوامر PowerShell لا تمر عبر حاجز التأكيد الموجود في GitHub Actions:
 
 ```powershell
 npm install

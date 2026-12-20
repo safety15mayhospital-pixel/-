@@ -2,6 +2,12 @@ name: Deploy Hesabatak Smart Cloud Worker
 
 on:
   workflow_dispatch:
+    inputs:
+      confirm_production_changes:
+        description: 'Confirm that remote D1 migrations and the Worker deployment may change production.'
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -26,6 +32,14 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Require explicit production deployment confirmation
+        env:
+          CONFIRM_PRODUCTION_CHANGES: ${{ inputs.confirm_production_changes }}
+        run: |
+          if [ "$CONFIRM_PRODUCTION_CHANGES" != "true" ]; then
+            echo "::error::Set confirm_production_changes to true only after reviewing the production backup and migration plan."
+            exit 1
+          fi
       - name: Validate deployment credentials
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then

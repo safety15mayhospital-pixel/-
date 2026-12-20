@@ -437,9 +437,12 @@ test('cloud restore returns a conflict and does not report success when the expe
 });
 
 
-test('Cloud Worker deployment is manual, applies migrations before publishing, and reads its token only from Actions secrets', () => {
+test('Cloud Worker deployment requires an explicit production confirmation before remote migrations', () => {
   const workflow = readFileSync(resolve(root, '../.github/workflows/deploy-hesabatak-worker.yml'), 'utf8');
   assert.match(workflow, /workflow_dispatch:/, 'Cloudflare deployment must require an explicit manual run');
+  assert.match(workflow, /confirm_production_changes:[\\s\\S]*?required: true[\\s\\S]*?type: boolean[\\s\\S]*?default: false/, 'production confirmation must be required and default to false');
+  assert.ok(workflow.includes('CONFIRM_PRODUCTION_CHANGES: ${{ inputs.confirm_production_changes }}'), 'the dispatch input must be passed to the gate');
+  assert.ok(workflow.indexOf('Require explicit production deployment confirmation') < workflow.indexOf('wrangler d1 migrations apply hesabatak-smart-db --remote'), 'confirmation must run before any remote migration');
   assert.ok(workflow.includes('CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}'), 'Cloudflare token must come from a protected GitHub Actions secret');
   assert.ok(workflow.indexOf('wrangler d1 migrations apply hesabatak-smart-db --remote') < workflow.indexOf('wrangler deploy'), 'D1 migrations must run before Worker deployment');
   assert.ok(workflow.includes('CLOUDFLARE_ACCOUNT_ID:'), 'deployment must target the configured Cloudflare account');

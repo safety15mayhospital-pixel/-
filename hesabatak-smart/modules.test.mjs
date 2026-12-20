@@ -957,19 +957,37 @@ test('cloud branch registry is owner-only and creates branches under the authent
   assert.equal(insert.args[9], tenantId);
 });
 
-test('non-owner employees cannot list or create company branches', async () => {
+test('authenticated employees can read only their company branch list but cannot manage branches', async () => {
   const tenantId = 'tenant-branches-denied';
-  const db = fakeCloudDb(tenantId, [], 1, 'accountant');
+  const branch = { id: '44444444-4444-4444-8444-444444444444', code: 'MAIN', name: 'الشركة', is_main: 1, is_active: 1 };
+  const db = fakeCloudDb(tenantId, [], 1, 'accountant', 1, 1, 'accountant', tenantId, [branch], tenantId);
   const token = await testCloudToken('user-branches-denied', tenantId);
   const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
   const list = await worker.fetch(new Request('https://cloud.example/api/branches', { headers }), { DB: db, SESSION_SECRET: 'test-secret' });
-  assert.equal(list.status, 403);
+  assert.equal(list.status, 200);
+  assert.equal((await list.json()).branches[0].code, 'MAIN');
+  const listQuery = db.statements.find(statement => statement.sql.includes('FROM tenant_branches WHERE tenant_id=? ORDER BY'));
+  assert.deepEqual(listQuery.args, [tenantId]);
   const create = await worker.fetch(new Request('https://cloud.example/api/branches', {
     method: 'POST', headers,
     body: JSON.stringify({ code: 'EAST', name: 'فرع الشرق' }),
   }), { DB: db, SESSION_SECRET: 'test-secret' });
   assert.equal(create.status, 403);
-  assert.equal(db.statements.some(statement => statement.sql.includes('tenant_branches')), false, 'denied users must not query or mutate branch records');
+  assert.equal(db.statements.some(statement => statement.sql.includes('INSERT INTO tenant_branches')), false, 'employees must not create branches');
+});
+
+test('branch identifiers from another tenant cannot be listed by employee sessions', async () => {
+  const tenantId = 'tenant-branches-list-a';
+  const foreign = { id: '55555555-5555-4555-8555-555555555555', code: 'WEST', name: 'فرع الشركة الأخرى', is_main: 0, is_active: 1 };
+  const db = fakeCloudDb(tenantId, [], 1, 'accountant', 1, 1, 'accountant', tenantId, [foreign], 'tenant-branches-list-b');
+  const token = await testCloudToken('user-branches-list-a', tenantId);
+  const response = await worker.fetch(new Request('https://cloud.example/api/branches', {
+    headers: { Authorization: 'Bearer ' + token },
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).branches, []);
+  const query = db.statements.find(statement => statement.sql.includes('FROM tenant_branches WHERE tenant_id=? ORDER BY'));
+  assert.deepEqual(query.args, [tenantId]);
 });
 
 test('branch edits are tenant-scoped and the main branch cannot be deactivated', async () => {
@@ -1004,6 +1022,11 @@ test('branch edits are tenant-scoped and the main branch cannot be deactivated',
   const statement = db.statements.find(item => item.sql.startsWith('UPDATE tenant_branches'));
   assert.equal(statement.args[7], tenantId);
   assert.equal(statement.args[10], tenantId);
+
+  const immutableCode = await worker.fetch(new Request('https://cloud.example/api/branches/' + childBranch.id, {
+    method: 'PATCH', headers, body: JSON.stringify({ code: 'SOUTH' }),
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(immutableCode.status, 400);
 });
 
 test('branch identifiers from another tenant cannot be read or updated', async () => {

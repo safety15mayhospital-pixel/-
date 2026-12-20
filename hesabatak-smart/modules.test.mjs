@@ -225,6 +225,16 @@ test('accounting page provides attendance, payroll posting and payment with dupl
   }
 });
 
+test('payroll provides an employee-specific printable payslip with journal references', () => {
+  const html = read('accounting.html');
+  for (const id of ['payrollSlipPanel','payrollRunDetails']) {
+    assert.ok(html.includes(`id="${id}"`), `missing payslip element: ${id}`);
+  }
+  for (const token of ['function renderPayrollSlip(', 'data-payroll-slip=', 'مفردات مرتب', 'الراتب الشهري التعاقدي', 'الأساسي المستحق عن الشهر', 'run.postedEntryId', 'run.paidEntryId', 'window.print()', '@media print', '#payrollSlipPanel']) {
+    assert.ok(html.includes(token), `missing payslip behavior: ${token}`);
+  }
+});
+
 test('guide documents HR attendance and the basic payroll approval and payment sequence', () => {
   const guide = read('guide.html');
   assert.ok(guide.includes('accounting.html#hr'));

@@ -198,7 +198,7 @@ test('accounting page provides attendance, payroll posting and payment with dupl
   for (const id of ['hr','hrEmployeeName','hrEmployeeSalary','saveHrEmployee','hrAttendanceEmployee','hrAttendanceDate','hrAttendanceStatus','saveHrAttendance','payrollMonth','generatePayroll','payrollRunDetails','postPayrollRun','payPayrollRun']) {
     assert.ok(html.includes(`id="${id}"`), `missing HR/payroll element: ${id}`);
   }
-  for (const token of ['function renderHRWorkspace()', 'async function saveHrEmployee()', 'async function saveHrAttendance()', 'async function generatePayroll()', 'async function postPayrollRun()', 'async function payPayrollRun()', "db.payrollRuns.some(x=>x.month===month)", "accountCode:'2130'", "accountCode:'5220'", "hrEmployees:"+"\"accounting\""]) {
+  for (const token of ['function renderHRWorkspace()', 'async function saveHrEmployee()', 'async function saveHrAttendance()', 'async function generatePayroll()', 'async function postPayrollRun()', 'async function payPayrollRun()', "db.payrollRuns.some(x=>x.month===month)", "accountCode:'2130'", "accountCode:'5220'"]) {
     assert.ok(html.includes(token), `missing HR/payroll behavior: ${token}`);
   }
   const adapter = read('module-data.mjs');

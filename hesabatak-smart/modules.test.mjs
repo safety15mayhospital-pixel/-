@@ -107,6 +107,18 @@ test('Al-Fath Smart identity is applied consistently across all application page
   assert.equal(manifest.short_name, 'الفتح سمارت');
 });
 
+test('IBM Plex Sans Arabic is loaded and applied consistently across every page', () => {
+  const pages = ['index.html', 'accounting.html', 'operations.html', 'pos.html', 'production.html', 'team.html', 'modules.html', 'guide.html'];
+  for (const page of pages) {
+    const html = read(page);
+    assert.ok(html.includes('family=IBM+Plex+Sans+Arabic'), `IBM Plex Sans Arabic font link missing in ${page}`);
+    assert.ok(html.includes('href="brand.css"'), `brand stylesheet missing from ${page}`);
+  }
+  const css = read('brand.css');
+  assert.match(css, /font-family:\s*"IBM Plex Sans Arabic",Tahoma,Arial,sans-serif!important/);
+  assert.match(css, /button,input,select,textarea/);
+});
+
 test('open navigation menus close on any click except a menu title, on every page', () => {
   const pages = ['index.html', 'accounting.html', 'operations.html', 'pos.html', 'production.html', 'team.html', 'modules.html', 'guide.html'];
   for (const page of pages) {

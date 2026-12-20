@@ -1989,7 +1989,7 @@ test('module restore validates revisions and performs an owner-checked compare-a
       const statement = { sql, args: [], bind(...args) { this.args = args; return this; },
         async first() {
           if (sql.includes('SELECT tenant_id,role,is_active FROM users WHERE id=?')) return { tenant_id: tenantId, role: 'owner', is_active: 1 };
-          if (sql.startsWith('UPDATE tenant_module_data')) return changes ? { revision: 4, payload: JSON.stringify({ items: [{ sku: 'RESTORED', qty: 2 }] }), updated_at: '2026-12-20T00:00:00.000Z' } : null;
+          if (sql.startsWith('UPDATE tenant_module_data')) return changes ? { revision: 4, payload: JSON.stringify({ items: [{ sku: 'RESTORED', qty: 2 }] }), updated_at: this.args[3] } : null;
           return null;
         }
       };

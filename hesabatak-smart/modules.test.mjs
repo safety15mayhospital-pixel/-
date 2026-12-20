@@ -178,6 +178,43 @@ test('guide documents CRM pipeline, customer follow-up and after-sales tickets',
   assert.ok(modules.includes('operations.html#crm'), 'module directory must link to CRM');
 });
 
+test('HR employees, attendance and payroll runs stay in the accounting cloud module and survive legacy round-trip', () => {
+  const ledger = {
+    accounts: [{ code: '2130', name: 'رواتب مستحقة', type: 'liability' }],
+    entries: [],
+    hrEmployees: [{ id: 'HR-000001', name: 'موظف تجريبي', monthlySalaryMinor: 1200000 }],
+    hrAttendance: [{ id: 'ATT-HR-000001-2026-12-01', employeeId: 'HR-000001', date: '2026-12-01', status: 'حاضر' }],
+    payrollRuns: [{ id: 'PAY-202612', month: '2026-12', status: 'مسودة', items: [{ employeeId: 'HR-000001', baseSalaryMinor: 1200000 }] }]
+  };
+  const split = splitLegacyLedger(ledger);
+  for (const field of ['hrEmployees','hrAttendance','payrollRuns']) {
+    assert.deepEqual(split.accounting[field], ledger[field]);
+  }
+  assert.deepEqual(mergeLegacyLedger(split), ledger);
+});
+
+test('accounting page provides attendance, payroll posting and payment with duplicate-period and status guards', () => {
+  const html = read('accounting.html');
+  for (const id of ['hr','hrEmployeeName','hrEmployeeSalary','saveHrEmployee','hrAttendanceEmployee','hrAttendanceDate','hrAttendanceStatus','saveHrAttendance','payrollMonth','generatePayroll','payrollRunDetails','postPayrollRun','payPayrollRun']) {
+    assert.ok(html.includes(`id="${id}"`), `missing HR/payroll element: ${id}`);
+  }
+  for (const token of ['function renderHRWorkspace()', 'async function saveHrEmployee()', 'async function saveHrAttendance()', 'async function generatePayroll()', 'async function postPayrollRun()', 'async function payPayrollRun()', "db.payrollRuns.some(x=>x.month===month)", "accountCode:'2130'", "accountCode:'5220'", "hrEmployees:"+"\"accounting\""]) {
+    assert.ok(html.includes(token), `missing HR/payroll behavior: ${token}`);
+  }
+  const adapter = read('module-data.mjs');
+  for (const field of ['hrEmployees','hrAttendance','payrollRuns']) {
+    assert.ok(adapter.includes(`${field}:"accounting"`), `${field} must sync through accounting module`);
+  }
+});
+
+test('guide documents HR attendance and the basic payroll approval and payment sequence', () => {
+  const guide = read('guide.html');
+  assert.ok(guide.includes('accounting.html#hr'));
+  assert.ok(guide.includes('الحضور والانصراف'));
+  assert.ok(guide.includes('مسير الرواتب'));
+  assert.ok(guide.includes('التأمينات الاجتماعية'));
+});
+
 test('home page links to every existing major module without changing its data key', () => {
   const html = read('index.html');
   for (const page of ['accounting.html', 'operations.html', 'pos.html', 'production.html', 'team.html', 'modules.html']) {

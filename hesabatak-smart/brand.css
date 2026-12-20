@@ -77,3 +77,37 @@ input::placeholder,textarea::placeholder{font-family:inherit}
 h1,h2,h3,h4,h5,h6,.afs-title,.afs-brand-name,.brand{
  font-weight:700;
 }
+
+/* In-app tab workspace */
+.mizan-sticky-nav .afs-tabs-strip{
+ display:flex;align-items:center;gap:10px;min-height:43px;padding:5px 10px 6px;
+ background:#f2f9fc;border-top:1px solid #d4e8ef;border-bottom:1px solid #c8e3ec;
+ overflow:hidden;
+}
+.afs-tabs-list{display:flex;align-items:center;gap:6px;min-width:0;overflow-x:auto;flex:1;scrollbar-width:thin}
+.afs-tab{
+ display:inline-flex;align-items:center;gap:10px;flex:0 0 auto;max-width:220px;
+ border:1px solid #cbdfe8;border-bottom:2px solid transparent;border-radius:9px 9px 3px 3px;
+ padding:7px 12px;background:#e7f1f6;color:#34425e;font-size:13px;font-weight:500;
+ cursor:pointer;white-space:nowrap;
+}
+.afs-tab:hover{background:#fff;border-color:#9ccbdc}
+.afs-tab.active{background:#fff;color:#24215b;border-color:#8bcddd;border-bottom-color:#35b8db;font-weight:700;box-shadow:0 2px 6px #1b426010}
+.afs-tab-label{overflow:hidden;text-overflow:ellipsis}
+.afs-tab-close{display:inline-flex;align-items:center;justify-content:center;width:19px;height:19px;border-radius:50%;font-size:17px;line-height:1;color:#71869a}
+.afs-tab-close:hover{background:#fbe3e5;color:#a12635}
+.afs-tabs-hint{font-size:10px;color:#71879a;white-space:nowrap;padding-inline:3px}
+.afs-tabs-stage{width:100%;min-height:calc(100vh - 155px)}
+.afs-tab-pane{width:100%;min-height:calc(100vh - 155px)}
+.afs-tab-pane[hidden]{display:none!important}
+.afs-tab-root-content{width:100%;min-height:calc(100vh - 155px)}
+.afs-tab-frame{display:block;width:100%;height:calc(100vh - 155px);min-height:620px;border:0;background:var(--afs-bg)}
+.afs-tab-embedded .mizan-sticky-nav{display:none!important}
+.afs-tab-embedded body{margin:0}
+@media(max-width:650px){
+ .mizan-sticky-nav .afs-tabs-strip{min-height:40px;padding:4px 6px;gap:4px}
+ .afs-tab{max-width:160px;padding:7px 9px;font-size:12px}
+ .afs-tabs-hint{display:none}
+ .afs-tabs-stage,.afs-tab-pane,.afs-tab-root-content{min-height:calc(100vh - 150px)}
+ .afs-tab-frame{height:calc(100vh - 150px);min-height:540px}
+}

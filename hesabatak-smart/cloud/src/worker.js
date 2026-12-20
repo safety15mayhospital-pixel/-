@@ -96,7 +96,7 @@ function branchRecordKey(row){
 function denyBranchWrite(message="لا تملك صلاحية تعديل بيانات هذا الفرع."){
  const error=new Error(message);error.code="BRANCH_ACCESS_DENIED";return error;
 }
-function mergeBranchRows(existingRows,incomingRows,allowedCodes,field){
+function mergeBranchRows(existingRows,incomingRows,allowedCodes,field,isOwner){
  const oldRows=Array.isArray(existingRows)?existingRows:[];
  if(!Array.isArray(incomingRows))throw new TypeError("بيانات "+field+" يجب أن تكون قائمة.");
  const protectedRows=oldRows.filter(row=>!allowedCodes.has(branchCodeOf(row)));
@@ -104,6 +104,7 @@ function mergeBranchRows(existingRows,incomingRows,allowedCodes,field){
  for(const row of incomingRows){
   const key=branchRecordKey(row);
   const oldMatch=key!==null?oldRows.find(old=>branchRecordKey(old)===key):oldRows.find(old=>stableJson(old)===stableJson(row));
+  if(oldMatch&&!isOwner&&branchCodeOf(oldMatch)!==branchCodeOf(row))throw denyBranchWrite("نقل الحركة من فرع إلى آخر متاح لمالك الشركة فقط.");
   if(oldMatch&&!allowedCodes.has(branchCodeOf(oldMatch))){
    if(stableJson(oldMatch)!==stableJson(row))throw denyBranchWrite();
    continue;
@@ -180,7 +181,7 @@ export function mergeBranchScopedPayload(moduleKey,existingPayload,incomingPaylo
    if(Array.isArray(existing[field]))result[field]=JSON.parse(JSON.stringify(existing[field]));
    continue;
   }
-  result[field]=mergeBranchRows(existing[field],incomingPayload[field],allowed,field);
+  result[field]=mergeBranchRows(existing[field],incomingPayload[field],allowed,field,isOwner);
  }
  if(moduleKey==="inventory"){
   const warehouses=Array.isArray(result.warehouses)?result.warehouses:[];

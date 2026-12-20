@@ -835,7 +835,7 @@ test('module data reads use only the requested tenant module store and never fal
  const token=await testCloudToken("user-module-owner",tenantId);
  const response=await worker.fetch(new Request("https://cloud.example/api/modules/inventory/data",{headers:{Authorization:"Bearer "+token}}),{DB:db,SESSION_SECRET:"test-secret"});
  assert.equal(response.status,200);const data=await response.json();assert.equal(data.revision,3);assert.equal(data.payload.items[0].qty,5);
- assert.deepEqual(db.statements.find(s=>s.sql.includes("FROM tenant_module_data")).args,["user-module-owner",tenantId,"inventory",tenantId,"inventory"]);
+ assert.deepEqual(db.statements.find(s=>s.sql.includes("LEFT JOIN tenant_module_data")).args,["user-module-owner",tenantId,"inventory",tenantId,"inventory"]);
  assert.equal(db.statements.some(s=>s.sql.includes("FROM app_data WHERE")),false);
 });
 

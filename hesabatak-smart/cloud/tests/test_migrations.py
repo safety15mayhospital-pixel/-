@@ -386,6 +386,34 @@ class D1MigrationTests(unittest.TestCase):
         )
 
 
+
+    def test_permission_primary_key_index_covers_lookup_without_duplicate_secondary_index(self):
+        indexes = self.db.execute(
+            "PRAGMA index_list('tenant_module_permissions')"
+        ).fetchall()
+        names = {row["name"] for row in indexes}
+        self.assertNotIn(
+            "idx_tenant_module_permissions_user",
+            names,
+            "the explicit index duplicates the tenant/user/module primary-key index",
+        )
+        primary_key_indexes = [row for row in indexes if row["origin"] == "pk"]
+        self.assertEqual(len(primary_key_indexes), 1)
+        primary_key_columns = [
+            row["name"]
+            for row in self.db.execute(
+                'PRAGMA index_info("' + primary_key_indexes[0]["name"] + '")'
+            ).fetchall()
+        ]
+        self.assertEqual(
+            primary_key_columns,
+            ["tenant_id", "user_id", "module_key"],
+            "the primary key itself must cover tenant-scoped permission lookups",
+        )
+
+if __name__ == "__main__":
+    unittest.main()
+
 if __name__ == "__main__":
     unittest.main()
 

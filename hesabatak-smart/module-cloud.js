@@ -26,6 +26,18 @@ async function request(path,method='GET',body){
  if(!response.ok){const error=new Error(data.error||'فشل طلب الوحدة.');error.status=response.status;error.conflict=response.status===409||data.conflict===true;throw error}
  return data
 }
+async function listVersions(module){
+ assertModule(module);
+ const result=await request('/api/modules/'+module+'/versions');
+ if(result.module!==module||!Array.isArray(result.versions))throw new Error('استجابة سجل إصدارات الوحدة غير صالحة.');
+ for(const item of result.versions)if(!Number.isSafeInteger(item.revision)||item.revision<1||typeof item.updatedAt!=='string'||typeof item.archivedAt!=='string')throw new Error('أحد إصدارات الوحدة غير صالح.');
+ return result;
+}
+async function restore(module,expectedRevision,targetRevision){
+ assertModule(module);
+ if(!Number.isSafeInteger(expectedRevision)||expectedRevision<0||!Number.isSafeInteger(targetRevision)||targetRevision<1||targetRevision===expectedRevision)throw new TypeError('إصدارات استعادة الوحدة غير صالحة.');
+ return request('/api/modules/'+module+'/restore','POST',{expectedRevision,targetRevision});
+}
 async function read(module){assertModule(module);const result=await request('/api/modules/'+module+'/data');if(result.module!==module||!Number.isSafeInteger(result.revision)||result.revision<0)throw new Error('استجابة الوحدة غير صالحة.');assertPayload(result.payload);return result}
 async function write(module,expectedRevision,payload){assertModule(module);assertPayload(payload);if(!Number.isSafeInteger(expectedRevision)||expectedRevision<0)throw new TypeError('رقم إصدار الوحدة غير صالح.');if(encoder.encode(JSON.stringify(payload)).length>1500000)throw new RangeError('حجم بيانات الوحدة أكبر من الحد المسموح.');return request('/api/modules/'+module+'/data','PUT',{expectedRevision,payload})}
 async function transaction(updates){
@@ -86,5 +98,5 @@ async function syncParties(localParties){
  }
  return {parties:merged.parties,revision,uploaded,downloaded:merged.localAdded};
 }
-globalThis.HesabatakModuleCloud=Object.freeze({modules:MODULES,read,write,transaction,initialize,mergeAppendOnlyParties,syncParties});
+globalThis.HesabatakModuleCloud=Object.freeze({modules:MODULES,read,write,transaction,initialize,listVersions,restore,mergeAppendOnlyParties,syncParties});
 })();

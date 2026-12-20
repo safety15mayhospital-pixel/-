@@ -15,6 +15,7 @@ MIGRATION_FILES = (
     "0003_user_status.sql",
     "0004_module_isolation.sql",
     "0005_atomic_module_transactions.sql",
+    "0006_module_data_versions.sql",
 )
 
 UPSERT_MODULE_SQL = """
@@ -361,6 +362,13 @@ class D1MigrationTests(unittest.TestCase):
             0,
             "the transient check row must not survive the transaction",
         )
+        self.assertEqual(
+            self.db.execute(
+                "SELECT COUNT(*) FROM tenant_module_data_versions WHERE tenant_id='tenant-a'"
+            ).fetchone()[0],
+            0,
+            "a failed atomic batch must roll back the history trigger insert too",
+        )
 
     def test_inactive_employee_cannot_create_module_data_even_with_a_saved_permission(self):
         self.db.execute(
@@ -411,32 +419,35 @@ class D1MigrationTests(unittest.TestCase):
             "the primary key itself must cover tenant-scoped permission lookups",
         )
 
-if __name__ == "__main__":
-    unittest.main()
 
-if __name__ == "__main__":
-    unittest.main()
-
-    def test_permission_primary_key_index_covers_lookup_without_duplicate_secondary_index(self):
-        indexes = self.db.execute(
-            "PRAGMA index_list('tenant_module_permissions')"
+    def test_module_history_trigger_archives_previous_payloads_and_keeps_only_twenty(self):
+        self.db.execute(
+            """INSERT INTO tenant_module_data(tenant_id,module_key,revision,payload,updated_at)
+               VALUES(?,?,?,?,?)""",
+            ("tenant-a", "inventory", 1, '{"value":1}', "time-1"),
+        )
+        for revision in range(2, 26):
+            self.db.execute(
+                """UPDATE tenant_module_data
+                   SET revision=?,payload=?,updated_at=?
+                   WHERE tenant_id=? AND module_key=? AND revision=?""",
+                (revision, '{"value":%d}' % revision, "time-%d" % revision,
+                 "tenant-a", "inventory", revision - 1),
+            )
+        versions = self.db.execute(
+            """SELECT revision,payload,updated_at,archived_at
+               FROM tenant_module_data_versions
+               WHERE tenant_id=? AND module_key=? ORDER BY revision""",
+            ("tenant-a", "inventory"),
         ).fetchall()
-        names = {row["name"] for row in indexes}
-        self.assertNotIn(
-            "idx_tenant_module_permissions_user",
-            names,
-            "the explicit index duplicates the tenant/user/module primary-key index",
-        )
-        primary_key_indexes = [row for row in indexes if row["origin"] == "pk"]
-        self.assertEqual(len(primary_key_indexes), 1)
-        primary_key_columns = [
-            row["name"]
-            for row in self.db.execute(
-                'PRAGMA index_info("' + primary_key_indexes[0]["name"] + '")'
-            ).fetchall()
-        ]
-        self.assertEqual(
-            primary_key_columns,
-            ["tenant_id", "user_id", "module_key"],
-            "the primary key itself must cover tenant-scoped permission lookups",
-        )
+        self.assertEqual(len(versions), 20)
+        self.assertEqual([row["revision"] for row in versions], list(range(5, 25)))
+        self.assertEqual(versions[0]["payload"], '{"value":5}')
+        self.assertEqual(versions[-1]["payload"], '{"value":24}')
+        self.assertTrue(all(row["archived_at"] for row in versions))
+        current = self.module_row("tenant-a", "inventory")
+        self.assertEqual(current["revision"], 25)
+        self.assertEqual(current["payload"], '{"value":25}')
+
+if __name__ == "__main__":
+    unittest.main()

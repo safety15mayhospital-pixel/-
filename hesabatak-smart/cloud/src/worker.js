@@ -198,6 +198,35 @@ async function route(req,env){
   }
   return reply({ok:true,updatedAt:now,revisions:Object.fromEntries(normalized.map(item=>[item.module,item.expectedRevision+1]))});
  }
+ const moduleVersionsMatch=path.match(/^\/api\/modules\/([a-z-]+)\/versions$/i);
+ if(moduleVersionsMatch){
+  const moduleKey=moduleVersionsMatch[1].toLowerCase();
+  if(req.method!=="GET")return reply({error:"طريقة الطلب غير مدعومة."},405);
+  if(!MODULE_KEYS.includes(moduleKey))return reply({error:"الوحدة المطلوبة غير معتمدة."},404);
+  if(!await hasModuleAccess(session,moduleKey,"read",env))return reply({error:"لا تملك صلاحية قراءة سجل إصدارات هذه الوحدة."},403);
+  const rows=await env.DB.prepare("WITH access AS (SELECT 1 FROM users u WHERE u.id=? AND u.tenant_id=? AND u.is_active=1 AND (u.role='owner' OR EXISTS(SELECT 1 FROM tenant_module_permissions p WHERE p.tenant_id=u.tenant_id AND p.user_id=u.id AND p.module_key=? AND p.can_read=1))) SELECT v.revision,v.updated_at,v.archived_at,CASE WHEN EXISTS(SELECT 1 FROM access) THEN 1 ELSE 0 END AS authorized FROM (SELECT 1) AS request_guard LEFT JOIN tenant_module_data_versions v ON v.tenant_id=? AND v.module_key=? AND EXISTS(SELECT 1 FROM access) ORDER BY v.revision DESC LIMIT 20").bind(session.sub,session.tenant,moduleKey,session.tenant,moduleKey).all();
+  const resultRows=rows.results||[];
+  if(Number(resultRows[0]?.authorized)!==1)return reply({error:"لا تملك صلاحية قراءة سجل إصدارات هذه الوحدة أو تم إيقاف حسابك."},403);
+  const versions=resultRows.filter(row=>row.revision!==null&&row.revision!==undefined).map(row=>({revision:row.revision,updatedAt:row.updated_at,archivedAt:row.archived_at}));
+  return reply({module:moduleKey,versions});
+ }
+
+ const moduleRestoreMatch=path.match(/^\/api\/modules\/([a-z-]+)\/restore$/i);
+ if(moduleRestoreMatch){
+  const moduleKey=moduleRestoreMatch[1].toLowerCase();
+  if(req.method!=="POST")return reply({error:"طريقة الطلب غير مدعومة."},405);
+  if(!MODULE_KEYS.includes(moduleKey))return reply({error:"الوحدة المطلوبة غير معتمدة."},404);
+  if(!canManageCompanyData(session))return reply({error:"استعادة إصدارات الوحدات متاحة لمالك الشركة فقط."},403);
+  const parsed=await readJsonRecord(req,16_384);
+  if(parsed.error)return reply({error:jsonInputError(parsed)},parsed.status);
+  const body=parsed.value;
+  if(!Number.isSafeInteger(body.expectedRevision)||body.expectedRevision<0||!Number.isSafeInteger(body.targetRevision)||body.targetRevision<1||body.targetRevision===body.expectedRevision)return reply({error:"حدد الإصدار الحالي والإصدار السابق المطلوب استعادته بصورة صحيحة."},400);
+  const now=new Date().toISOString();
+  const restored=await env.DB.prepare("UPDATE tenant_module_data SET payload=(SELECT payload FROM tenant_module_data_versions WHERE tenant_id=? AND module_key=? AND revision=?),revision=revision+1,updated_at=? WHERE tenant_id=? AND module_key=? AND revision=? AND EXISTS(SELECT 1 FROM tenant_module_data_versions WHERE tenant_id=? AND module_key=? AND revision=?) AND EXISTS(SELECT 1 FROM users WHERE id=? AND tenant_id=? AND is_active=1 AND role='owner')").bind(session.tenant,moduleKey,body.targetRevision,now,session.tenant,moduleKey,body.expectedRevision,session.tenant,moduleKey,body.targetRevision,session.sub,session.tenant).run();
+  if(!restored.meta?.changes)return reply({error:"تعذرت الاستعادة: الإصدار المطلوب غير موجود أو تغير الإصدار الحالي. حدّث السجل وحاول مجددًا.",conflict:true},409);
+  return reply({ok:true,module:moduleKey,revision:body.expectedRevision+1,restoredFrom:body.targetRevision,updatedAt:now});
+ }
+
  const moduleDataMatch=path.match(/^\/api\/modules\/([a-z-]+)\/data$/i);
  if(moduleDataMatch){
   const moduleKey=moduleDataMatch[1].toLowerCase();

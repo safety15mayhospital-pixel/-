@@ -822,7 +822,7 @@ test('cloud employee creation rejects overlong email before checking duplicates 
 
 function moduleCloudDb(options={}) {
  const tenantId=options.tenantId||"tenant-module-test",role=options.role||"owner",employeeId=options.employeeId||"employee-module-test",employeeRole=options.employeeRole||"accountant",employeeTenant=options.employeeTenant||tenantId,revokePermissionBeforeWrite=options.revokePermissionBeforeWrite||null,revokePermissionBeforeRead=options.revokePermissionBeforeRead||null;
- const permissions=(options.permissions||[]).map(row=>({...row})),moduleRows={...(options.moduleRows||{})},statements=[];
+ const permissions=(options.permissions||[]).map(row=>({...row})),moduleRows={...(options.moduleRows||{})},moduleVersions=options.moduleVersions||[],statements=[];
  const db={statements,prepare(sql){
   const statement={sql,args:[],bind(...args){this.args=args;return this;},
    async first(){
@@ -840,7 +840,7 @@ function moduleCloudDb(options={}) {
     if(sql.includes("SELECT revision FROM tenant_module_data"))return moduleRows[this.args[1]]?{revision:moduleRows[this.args[1]].revision}:null;
     return null;
    },
-   async all(){if(sql.includes("SELECT module_key,can_read,can_write FROM tenant_module_permissions"))return {results:permissions.filter(row=>row.tenant_id===this.args[0]&&row.user_id===this.args[1])};return {results:[]};},
+   async all(){if(sql.includes("tenant_module_data_versions"))return {results:moduleVersions};if(sql.includes("SELECT module_key,can_read,can_write FROM tenant_module_permissions"))return {results:permissions.filter(row=>row.tenant_id===this.args[0]&&row.user_id===this.args[1])};return {results:[]};},
    async run(){
     if(sql.startsWith("INSERT INTO tenant_module_data")||sql.startsWith("UPDATE tenant_module_data")){
      const isInsert=sql.startsWith("INSERT INTO"),key=this.args[isInsert?1:3],authOffset=isInsert?4:5;
@@ -1941,4 +1941,108 @@ test('team admin and module permission clients validate API URL before reading a
   assert.ok(permissions.includes('const base=api(),token=accessToken()'));
   assert.ok(permissions.includes("credentials:'omit',cache:'no-store'"));
   assert.ok(permissions.includes('HesabatakCloudApiBase?.normalize'));
+});
+
+test('module version listing is tenant-scoped and rechecks active read permission in its query', async () => {
+  const tenantId = 'tenant-module-history-auth';
+  const employeeId = 'employee-module-history';
+  const history = [
+    { revision: 2, updated_at: '2026-12-20T00:00:00.000Z', archived_at: '2026-12-20T00:01:00.000Z', authorized: 1 },
+    { revision: 1, updated_at: '2026-12-19T00:00:00.000Z', archived_at: '2026-12-19T00:01:00.000Z', authorized: 1 }
+  ];
+  const db = moduleCloudDb({ tenantId, role: 'accountant', employeeId, moduleVersions: history,
+    permissions: [{ tenant_id: tenantId, user_id: employeeId, module_key: 'inventory', can_read: 1, can_write: 0 }]
+  });
+  const token = await testCloudToken(employeeId, tenantId);
+  const response = await worker.fetch(new Request('https://cloud.example/api/modules/inventory/versions', {
+    headers: { Authorization: 'Bearer ' + token }
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.module, 'inventory');
+  assert.deepEqual(result.versions.map(item => item.revision), [2, 1]);
+  const query = db.statements.find(statement => statement.sql.includes('tenant_module_data_versions'));
+  assert.deepEqual(query.args, [employeeId, tenantId, 'inventory', tenantId, 'inventory']);
+  assert.ok(query.sql.includes('u.is_active=1') && query.sql.includes('p.can_read=1'));
+});
+
+test('module version history is denied without explicit employee read permission', async () => {
+  const tenantId = 'tenant-module-history-denied', employeeId = 'employee-module-history-denied';
+  const db = moduleCloudDb({ tenantId, role: 'accountant', employeeId,
+    moduleVersions: [{ revision: 1, updated_at: 'now', archived_at: 'now', authorized: 1 }]
+  });
+  const token = await testCloudToken(employeeId, tenantId);
+  const response = await worker.fetch(new Request('https://cloud.example/api/modules/inventory/versions', {
+    headers: { Authorization: 'Bearer ' + token }
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(response.status, 403);
+  assert.equal(db.statements.some(statement => statement.sql.includes('tenant_module_data_versions')), false);
+});
+
+test('module restore validates revisions and performs an owner-checked compare-and-swap update', async () => {
+  const tenantId = 'tenant-module-restore', userId = 'owner-module-restore';
+  const token = await testCloudToken(userId, tenantId, 'owner');
+  const statements = []; let changes = 1;
+  const db = {
+    statements,
+    prepare(sql) {
+      const statement = { sql, args: [], bind(...args) { this.args = args; return this; },
+        async first() { if (sql.includes('SELECT tenant_id,role,is_active FROM users WHERE id=?')) return { tenant_id: tenantId, role: 'owner', is_active: 1 }; return null; },
+        async run() { return { meta: { changes } }; }
+      };
+      statements.push(statement); return statement;
+    }
+  };
+  const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+  const invalid = await worker.fetch(new Request('https://cloud.example/api/modules/inventory/restore', {
+    method: 'POST', headers, body: JSON.stringify({ expectedRevision: 3, targetRevision: 0 })
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(invalid.status, 400);
+  assert.equal(statements.filter(s => s.sql.startsWith('UPDATE tenant_module_data')).length, 0);
+
+  const restored = await worker.fetch(new Request('https://cloud.example/api/modules/inventory/restore', {
+    method: 'POST', headers, body: JSON.stringify({ expectedRevision: 3, targetRevision: 1 })
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(restored.status, 200);
+  const result = await restored.json();
+  assert.deepEqual({ module: result.module, revision: result.revision, restoredFrom: result.restoredFrom }, { module: 'inventory', revision: 4, restoredFrom: 1 });
+  const update = statements.find(statement => statement.sql.startsWith('UPDATE tenant_module_data'));
+  assert.ok(update.sql.includes('FROM tenant_module_data_versions'));
+  assert.ok(update.sql.includes("u.is_active=1 AND u.role='owner'"));
+  assert.deepEqual(update.args, [tenantId, 'inventory', 1, result.updatedAt, tenantId, 'inventory', 3, tenantId, 'inventory', 1, userId, tenantId]);
+});
+
+test('module restore reports a conflict if the live expected revision changed', async () => {
+  const tenantId = 'tenant-module-restore-conflict', userId = 'owner-module-restore-conflict';
+  const token = await testCloudToken(userId, tenantId, 'owner');
+  const db = { prepare(sql) { return { sql, args: [], bind(...args) { this.args = args; return this; },
+    async first() { if (sql.includes('SELECT tenant_id,role,is_active FROM users WHERE id=?')) return { tenant_id: tenantId, role: 'owner', is_active: 1 }; return null; },
+    async run() { return { meta: { changes: 0 } }; } }; } };
+  const response = await worker.fetch(new Request('https://cloud.example/api/modules/inventory/restore', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ expectedRevision: 8, targetRevision: 2 })
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).conflict, true);
+});
+
+test('module cloud client lists module history and restores with the expected live revision', async () => {
+  const calls = [];
+  const client = createModuleCloudHarness(async (url, options) => {
+    calls.push({ url, options });
+    if (url.endsWith('/versions')) return { ok: true, json: async () => ({ module: 'inventory', versions: [
+      { revision: 2, updatedAt: '2026-12-20T00:00:00.000Z', archivedAt: '2026-12-20T00:01:00.000Z' }
+    ] }) };
+    return { ok: true, json: async () => ({ ok: true, module: 'inventory', revision: 5, restoredFrom: 2 }) };
+  });
+  const versions = await client.listVersions('inventory');
+  assert.equal(versions.versions[0].revision, 2);
+  const result = await client.restore('inventory', 4, 2);
+  assert.equal(result.revision, 5);
+  assert.equal(calls[0].url, 'https://cloud.example/api/modules/inventory/versions');
+  assert.equal(calls[1].url, 'https://cloud.example/api/modules/inventory/restore');
+  assert.equal(calls[1].options.method, 'POST');
+  assert.deepEqual(JSON.parse(calls[1].options.body), { expectedRevision: 4, targetRevision: 2 });
+  await assert.rejects(client.restore('inventory', 4, 0), /غير صالحة/);
+  await assert.rejects(client.listVersions('unknown'), /غير معتمدة/);
 });

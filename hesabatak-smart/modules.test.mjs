@@ -324,6 +324,36 @@ test('shared branch context loads the signed-in tenant branch list and scopes ne
   assert.deepEqual(branches.visibleWarehouseList(db).map(warehouse => warehouse.id), ['WH-NORTH', 'WH-NORTH-2']);
   assert.equal(branches.branchQty({ warehouseQty: { 'WH-MAIN': 50, 'WH-NORTH': 8, 'WH-NORTH-2': 4 } }, db), 12);
 
+  const priced = {
+    sku: 'COSTED', qty: 14, costMinor: 1429,
+    warehouseQty: { 'WH-MAIN': 10, 'WH-NORTH': 4 },
+    branchCostMinor: { MAIN: 1000, NORTH: 2500 },
+  };
+  db.products = [priced];
+  branches.bindDatabase(db);
+  assert.equal(branches.getWarehouseCostMinor(priced, db, 'WH-MAIN'), 1000);
+  assert.equal(branches.getWarehouseCostMinor(priced, db, 'WH-NORTH'), 2500);
+  assert.equal(branches.getActiveCostMinor(priced, db), 2500, 'active branch cost must not use the company average');
+
+  const receivedCost = branches.receiveInventory(priced, db, 'WH-NORTH', 2, 8000);
+  assert.equal(receivedCost, 3000, 'branch receipt recalculates a weighted average from that branch only');
+  assert.equal(priced.qty, 16);
+  assert.equal(priced.costMinor, 1750, 'legacy company cost remains the weighted average across all branch stock');
+
+  const transfer = branches.transferInventory(priced, db, 'WH-NORTH', 'WH-MAIN', 1);
+  assert.equal(transfer.unitCostMinor, 3000);
+  assert.equal(transfer.sourceBranchCode, 'NORTH');
+  assert.equal(transfer.targetBranchCode, 'MAIN');
+  assert.equal(priced.warehouseQty['WH-MAIN'], 11);
+  assert.equal(priced.warehouseQty['WH-NORTH'], 5);
+  assert.equal(priced.branchCostMinor.MAIN, 1182, 'cross-branch transfer carries source cost into the destination branch average');
+  assert.equal(priced.branchCostMinor.NORTH, 3000, 'source branch average remains stable after quantity leaves');
+  assert.equal(priced.costMinor, 1750);
+
+  assert.equal(branches.addBranchCostValue(priced, db, 'NORTH', 1000), 3200);
+  assert.equal(branches.setBranchCostMinor(priced, db, 'NORTH', 3400), 3400);
+  assert.equal(branches.getActiveCostMinor(priced, db), 3400);
+
   branches.recordSaved(db);
   assert.equal(branches.setActive('MAIN'), true);
   assert.deepEqual(branches.filter(db.entries).map(entry => entry.id), ['JE-OLD']);
@@ -1855,6 +1885,76 @@ test('branch scoped merge preserves inaccessible rows and refuses edits to anoth
     entries: [{ id: 'JE-NORTH', branchCode: 'SOUTH', memo: 'owner moved record' }],
   }, { codes: new Set(['MAIN', 'NORTH', 'SOUTH']), isOwner: true });
   assert.equal(ownerMove.entries.find(row => row.id === 'JE-NORTH').branchCode, 'SOUTH');
+});
+
+test('branch inventory reads expose only the assigned branch average cost', () => {
+  const result = filterBranchScopedPayload('inventory', {
+    warehouses: [
+      { id: 'WH-MAIN', branchCode: 'MAIN' },
+      { id: 'WH-NORTH', branchCode: 'NORTH' },
+      { id: 'WH-SOUTH', branchCode: 'SOUTH' },
+    ],
+    products: [{
+      sku: 'A', qty: 19, costMinor: 2368,
+      warehouseQty: { 'WH-MAIN': 10, 'WH-NORTH': 7, 'WH-SOUTH': 2 },
+      branchCostMinor: { MAIN: 1000, NORTH: 2500, SOUTH: 4000 },
+    }],
+  }, ['NORTH']);
+  assert.deepEqual(result.warehouses.map(row => row.id), ['WH-NORTH']);
+  assert.deepEqual(result.products[0].warehouseQty, { 'WH-NORTH': 7 });
+  assert.deepEqual(result.products[0].branchCostMinor, { NORTH: 2500 });
+  assert.equal(result.products[0].costMinor, 2500, 'company-wide average must not be exposed to a single-branch employee');
+  assert.equal(result.products[0].qty, 7);
+});
+
+test('branch inventory merge preserves hidden branch costs and recalculates weighted company cost', () => {
+  const existing = {
+    warehouses: [
+      { id: 'WH-MAIN', branchCode: 'MAIN' },
+      { id: 'WH-NORTH', branchCode: 'NORTH' },
+      { id: 'WH-SOUTH', branchCode: 'SOUTH' },
+    ],
+    products: [{
+      sku: 'A', name: 'منتج', qty: 16, costMinor: 1875,
+      warehouseQty: { 'WH-MAIN': 10, 'WH-NORTH': 4, 'WH-SOUTH': 2 },
+      branchCostMinor: { MAIN: 1000, NORTH: 2500, SOUTH: 4000 },
+    }],
+  };
+  const merged = mergeBranchScopedPayload('inventory', existing, {
+    warehouses: [{ id: 'WH-NORTH', branchCode: 'NORTH', name: 'مخزن شمال معدل' }],
+    products: [{
+      sku: 'A', name: 'منتج معدل', costMinor: 999999,
+      warehouseQty: { 'WH-NORTH': 8 },
+      branchCostMinor: { NORTH: 3000 },
+    }],
+  }, { codes: new Set(['NORTH']), isOwner: false });
+  const product = merged.products[0];
+  assert.deepEqual(product.warehouseQty, { 'WH-MAIN': 10, 'WH-NORTH': 8, 'WH-SOUTH': 2 });
+  assert.deepEqual(product.branchCostMinor, { MAIN: 1000, NORTH: 3000, SOUTH: 4000 });
+  assert.equal(product.qty, 20);
+  assert.equal(product.costMinor, 2100, 'legacy company average is derived from every branch stock and cost, not trusted from the employee request');
+
+  assert.throws(() => mergeBranchScopedPayload('inventory', existing, {
+    warehouses: [{ id: 'WH-NORTH', branchCode: 'NORTH' }],
+    products: [{
+      sku: 'A', warehouseQty: { 'WH-NORTH': 8 },
+      branchCostMinor: { NORTH: 3000, MAIN: 9999 },
+    }],
+  }, { codes: new Set(['NORTH']), isOwner: false }), error => error.code === 'BRANCH_ACCESS_DENIED',
+  'employees cannot change another branch average even when they send the full map manually');
+});
+
+test('branch inventory merge rejects invalid negative or unsafe branch unit costs', () => {
+  const existing = {
+    warehouses: [{ id: 'WH-NORTH', branchCode: 'NORTH' }],
+    products: [{ sku: 'A', qty: 1, warehouseQty: { 'WH-NORTH': 1 }, branchCostMinor: { NORTH: 1000 }, costMinor: 1000 }],
+  };
+  for (const invalidCost of [-1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+    assert.throws(() => mergeBranchScopedPayload('inventory', existing, {
+      warehouses: existing.warehouses,
+      products: [{ sku: 'A', qty: 1, warehouseQty: { 'WH-NORTH': 1 }, branchCostMinor: { NORTH: invalidCost } }],
+    }, { codes: new Set(['NORTH']), isOwner: false }), /متوسط تكلفة الفرع غير صالح/);
+  }
 });
 
 test('branch scoped inventory merge preserves other branch stock and blocks unauthorized warehouse writes', () => {

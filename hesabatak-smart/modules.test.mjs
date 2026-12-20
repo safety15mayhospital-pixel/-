@@ -2287,7 +2287,7 @@ test('cloud sync reconciles the tenant marker on startup and blocks automatic or
  assert.ok(cloud.includes('function reconcileSessionTenant()'));
  assert.ok(cloud.includes("localStorage.setItem(LOCAL_TENANT,previousTenant)"));
  assert.ok(cloud.includes('if(binding?.mismatch||binding?.unbound){conflict=true;'));
- assert.ok(cloud.includes('async function push(data,force=false){if(localStorage.getItem(MODULE_SOURCE)==='modules')return pushModuleBackedSimple(data,force);const binding=window.HesabatakModuleCloud?.tenantStatus?.();if(binding?.mismatch||binding?.unbound)'));
+ assert.ok(cloud.includes("async function push(data,force=false){if(localStorage.getItem(MODULE_SOURCE)==='modules')return pushModuleBackedSimple(data,force);const binding=window.HesabatakModuleCloud?.tenantStatus?.();if(binding?.mismatch||binding?.unbound)"));
  assert.ok(cloud.includes('localStorage.setItem(LOCAL_TENANT,binding.sessionTenant)'));
 });
 

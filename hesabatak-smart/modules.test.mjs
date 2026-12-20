@@ -67,6 +67,38 @@ test('guide documents the quotation to sales invoice process', () => {
   assert.ok(guide.includes('تجهيز فاتورة البيع'));
 });
 
+test('purchase orders and receipts are isolated in the purchases cloud module and survive legacy round-trip', () => {
+  const ledger = {
+    accounts: [{ code: '2150', name: 'بضاعة مستلمة غير مفوترة', type: 'liability' }],
+    entries: [],
+    purchaseOrders: [{ id: 'PO-000001', ref: 'PO-1', supplier: 'مورد تجريبي', items: [{ sku: 'A', qty: 5, receivedQty: 2 }] }],
+    purchaseReceipts: [{ id: 'PRC-000001', orderId: 'PO-000001', items: [{ sku: 'A', qty: 2, invoiceEntryId: null }] }]
+  };
+  const split = splitLegacyLedger(ledger);
+  assert.deepEqual(split.purchases.purchaseOrders, ledger.purchaseOrders);
+  assert.deepEqual(split.purchases.purchaseReceipts, ledger.purchaseReceipts);
+  assert.deepEqual(mergeLegacyLedger(split), ledger);
+});
+
+test('operations page provides guarded purchase orders, partial receipts and matched supplier invoices', () => {
+  const html = read('operations.html');
+  for (const id of ['purchases','purchaseOrderSupplier','purchaseOrderDate','purchaseOrderExpected','purchaseOrderWarehouse','purchaseOrderRef','purchaseOrderItems','savePurchaseOrder','purchaseOrdersList','purchaseReceiptEditor','purchaseReceiptsList']) {
+    assert.ok(html.includes(`id="${id}"`), `missing purchase workflow element: ${id}`);
+  }
+  for (const token of ['async function savePurchaseOrder()', 'async function approvePurchaseOrder(', 'async function savePurchaseReceipt()', 'function fillInvoiceFromPurchaseOrder(', "accountCode:'2150'", "sourcePurchaseOrder?'2150':'1140'", 'purchaseOrderId:activePurchaseOrderId', 'pendingPurchaseReceiptLines(sourcePurchaseOrder.id)', 'stock was posted once when the goods receipt was recorded', "invoiceWarehouse').value!==sourcePurchaseOrder.warehouseId", "date<order.date"]) {
+    assert.ok(html.includes(token), `missing purchase workflow behavior: ${token}`);
+  }
+  assert.ok(html.includes('operations.html#purchases'), 'main operations menu must link to purchase orders');
+});
+
+test('guide documents the purchase order, receipt and supplier invoice controls', () => {
+  const guide = read('guide.html');
+  assert.ok(guide.includes('operations.html#purchases'));
+  assert.ok(guide.includes('الاستلام الفعلي'));
+  assert.ok(guide.includes('بضاعة مستلمة غير مفوترة'));
+  assert.ok(guide.includes('لا تضيف المخزون مرة ثانية'));
+});
+
 test('home page links to every existing major module without changing its data key', () => {
   const html = read('index.html');
   for (const page of ['accounting.html', 'operations.html', 'pos.html', 'production.html', 'team.html', 'modules.html']) {

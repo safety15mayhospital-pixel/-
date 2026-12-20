@@ -1443,3 +1443,42 @@ test('POS journal helper rejects invalid dates, unsafe amounts, and inactive acc
   assert.equal(sandbox.db.entries.length, 1);
   assert.equal(sandbox.db.next, 2);
 });
+
+
+test('document references are normalized and duplicate invoice references are rejected', () => {
+  const html = read('operations.html');
+  const start = html.indexOf('function duplicateDocumentReference(');
+  const end = html.indexOf('function post(', start);
+  assert.ok(start >= 0 && end > start, 'invoice reference helper must be present');
+  const helper = runInNewContext('(() => {' + html.slice(start, end) + '; return duplicateDocumentReference; })()');
+  const rows = [
+    { type: 'بيع', ref: ' INV-100 ' },
+    { type: 'شراء', ref: 'PO-100' }
+  ];
+  assert.equal(helper('بيع', 'inv-100', rows), true);
+  assert.equal(helper('بيع', ' INV-100 ', rows), true);
+  assert.equal(helper('شراء', 'inv-100', rows), false);
+  assert.equal(helper('بيع', '', rows), false);
+  assert.equal(helper('بيع', 'INV-101', rows), false);
+  assert.ok(html.includes('if(invoiceSaving)return;invoiceSaving=true;'));
+  assert.ok(html.includes('finally{invoiceSaving=false;submitButton.disabled=false}'));
+  assert.ok(html.includes('if(returnSaving)return;returnSaving=true;'));
+  assert.ok(html.includes('if(voucherSaving)return;voucherSaving=true;'));
+});
+
+test('POS checkout locks against repeated submit and generates non-colliding receipt references', () => {
+  const html = read('pos.html');
+  const start = html.indexOf('function nextPOSReference(');
+  const end = html.indexOf('function validPOSDate(', start);
+  assert.ok(start >= 0 && end > start, 'POS reference generator must be present');
+  const nextReference = runInNewContext('(() => {' + html.slice(start, end) + '; return nextPOSReference; })()');
+  const documents = [
+    { pos: true, ref: 'POS-000001' },
+    { pos: true, ref: 'POS-000003' },
+    { pos: false, ref: 'POS-000004' }
+  ];
+  assert.equal(nextReference(documents), 'POS-000004');
+  assert.equal(nextReference([{ pos: true, ref: 'POS-000001' }]), 'POS-000002');
+  assert.ok(html.includes('if(checkoutSaving)return;checkoutSaving=true;'));
+  assert.ok(html.includes('finally{checkoutSaving=false;submitButton.disabled=false}'));
+});

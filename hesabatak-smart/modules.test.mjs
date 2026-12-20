@@ -94,17 +94,19 @@ test('Al-Fath Smart identity is applied consistently across all application page
     assert.ok(html.includes('<title>الفتح سمارت'), `wrong browser title in ${page}`);
     assert.ok(html.includes('href="brand.css"'), `missing shared brand stylesheet in ${page}`);
     assert.ok(html.includes('href="manifest.webmanifest"'), `missing app manifest in ${page}`);
-    assert.ok(html.includes('src="brand-logo.svg"'), `missing Al-Fath Smart logo in ${page}`);
+    assert.ok(html.includes('src="brand-mark.svg"'), `missing Al-Fath Smart logo in ${page}`);
+    assert.ok(html.includes('brand-identity-v2.css'), `missing identity stylesheet in ${page}`);
     assert.ok(html.includes('شركة الفتح للأنظمة الذكية'), `missing company attribution in ${page}`);
   }
-  const css = read('brand.css');
-  assert.ok(css.includes('--afs-navy:#24215b'));
-  assert.ok(css.includes('--afs-cyan:#35b8db'));
-  const logo = read('brand-logo.svg');
-  assert.ok(logo.includes('<svg') && logo.includes('viewBox="0 0 128 128"'));
+  const css = read('brand-identity-v2.css');
+  assert.ok(css.includes('--afs-night:#14213e'));
+  assert.ok(css.includes('--afs-cyan:#20b8d2'));
+  const logo = read('brand-mark.svg');
+  assert.ok(logo.includes('<svg') && logo.includes('viewBox="0 0 160 160"'));
   const manifest = JSON.parse(read('manifest.webmanifest'));
   assert.equal(manifest.name, 'الفتح سمارت - نظام الإدارة والحسابات الذكي');
   assert.equal(manifest.short_name, 'الفتح سمارت');
+  assert.ok(manifest.icons[0].src.endsWith('brand-mark.svg'));
 });
 
 test('IBM Plex Sans Arabic is loaded and applied consistently across every page', () => {

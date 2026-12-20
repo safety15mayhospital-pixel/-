@@ -1480,12 +1480,11 @@ function moduleCloudDb(options={}) {
  const tenantId=options.tenantId||"tenant-module-test",role=options.role||"owner",employeeId=options.employeeId||"employee-module-test",employeeRole=options.employeeRole||"accountant",employeeTenant=options.employeeTenant||tenantId,revokePermissionBeforeWrite=options.revokePermissionBeforeWrite||null,revokePermissionBeforeRead=options.revokePermissionBeforeRead||null;
  const permissions=(options.permissions||[]).map(row=>({...row})),moduleRows={...(options.moduleRows||{})},moduleVersions=options.moduleVersions||[],statements=[];
  const branchRows=(options.branchRows||[{id:"branch-main",code:"MAIN",name:"الفرع الرئيسي",is_active:1,is_main:1}]).map(row=>({...row}));
- const assignedBranchIds=options.assignedBranchIds||branchRows.filter(row=>Number(row.is_main)===1).map(row=>row.id);
- const assignments=new Set(assignedBranchIds);
+ const assignedBranchIds=new Set(options.assignedBranchIds||branchRows.filter(row=>Number(row.is_main)===1).map(row=>row.id));
  const db={statements,prepare(sql){
   const statement={sql,args:[],bind(...args){this.args=args;return this;},
    async first(){
-    if(sql.includes("SELECT tenant_id,role,is_active FROM users WHERE id=?"))return {tenant_id:tenantId,role,isActive:1,is_active:options.isActive===undefined?1:options.isActive};
+    if(sql.includes("SELECT tenant_id,role,is_active FROM users WHERE id=?"))return {tenant_id:tenantId,role,is_active:options.isActive===undefined?1:options.isActive};
     if(sql.includes("SELECT id,role FROM users WHERE id=? AND tenant_id=?"))return this.args[0]===employeeId&&this.args[1]===employeeTenant?{id:employeeId,role:employeeRole}:null;
     if(sql.includes("SELECT can_read,can_write FROM tenant_module_permissions"))return permissions.find(row=>row.tenant_id===this.args[0]&&row.user_id===this.args[1]&&row.module_key===this.args[2])||null;
     if(sql.includes("AS authorized")&&sql.includes("LEFT JOIN tenant_module_data")){
@@ -1498,17 +1497,31 @@ function moduleCloudDb(options={}) {
     if(sql.includes("SELECT revision,payload FROM tenant_module_data WHERE tenant_id=? AND module_key=?"))return moduleRows[this.args[1]]||null;
     if(sql.includes("SELECT revision,payload,updated_at FROM tenant_module_data"))return moduleRows[this.args[1]]||null;
     if(sql.includes("SELECT revision FROM tenant_module_data"))return moduleRows[this.args[1]]?{revision:moduleRows[this.args[1]].revision}:null;
-    if(sql.includes("SELECT id,role,is_active FROM users WHERE id=? AND tenant_id=?"))return this.args[0]===employeeId?{id:employeeId,role:employeeRole,is_active:1}:null;
     return null;
    },
    async all(){
     if(sql.includes("tenant_module_data_versions"))return {results:moduleVersions};
     if(sql.includes("SELECT module_key,can_read,can_write FROM tenant_module_permissions"))return {results:permissions.filter(row=>row.tenant_id===this.args[0]&&row.user_id===this.args[1])};
-    if(sql.includes("JOIN tenant_user_branches"))return {results:branchRows.filter(row=>assignments.has(row.id)&&Number(row.is_active)!==0)};
-    if(sql.includes("FROM tenant_branches"))return {results:branchRows.filter(row=>this.args[0]===tenantId)};
+    if(sql.includes("JOIN tenant_user_branches"))return {results:branchRows.filter(row=>assignedBranchIds.has(row.id)&&Number(row.is_active)!==0)};
+    if(sql.includes("FROM tenant_branches")){
+     if(sql.includes("id IN ("))return {results:branchRows.filter(row=>this.args.slice(1).includes(row.id)&&Number(row.is_active)!==0)};
+     if(sql.includes("EXISTS(SELECT 1 FROM tenant_user_branches"))return {results:branchRows.filter(row=>(role==="owner"||assignedBranchIds.has(row.id))&&(role==="owner"||Number(row.is_active)!==0))};
+     return {results:branchRows.filter(row=>this.args[0]===tenantId)};
+    }
     return {results:[]};
    },
    async run(){
+    if(sql.startsWith("INSERT INTO tenant_module_data")&&sql.includes("?=0 OR EXISTS")){
+     const [tenantArg,key,payload,updatedAt,expected] = this.args;
+     const authOffset=7,userId=this.args[authOffset],tenantCheck=this.args[authOffset+1],roleArg=this.args[authOffset+2],bypassRole=this.args[authOffset+3];
+     const permissionTenant=this.args[authOffset+4],permissionUser=this.args[authOffset+5],permissionModule=this.args[authOffset+6];
+     const authorized=tenantArg===tenantId&&tenantCheck===tenantId&&roleArg===role&&(bypassRole==="owner"||permissions.some(row=>row.tenant_id===permissionTenant&&row.user_id===permissionUser&&row.module_key===permissionModule&&row.can_write===1));
+     if(!authorized)return {meta:{changes:0}};
+     const row=moduleRows[key];
+     if(expected===0){if(row)return {meta:{changes:0}};moduleRows[key]={revision:1,payload,updated_at:updatedAt};return {meta:{changes:1}}}
+     if(!row||row.revision!==expected)return {meta:{changes:0}};
+     moduleRows[key]={revision:row.revision+1,payload,updated_at:updatedAt};return {meta:{changes:1}};
+    }
     if(sql.startsWith("INSERT INTO tenant_module_data")||sql.startsWith("UPDATE tenant_module_data")){
      const isInsert=sql.startsWith("INSERT INTO"),key=this.args[isInsert?1:3],authOffset=isInsert?4:5;
      if(revokePermissionBeforeWrite===key){for(let i=permissions.length-1;i>=0;i--)if(permissions[i].module_key===key)permissions.splice(i,1);}
@@ -1520,15 +1533,15 @@ function moduleCloudDb(options={}) {
      const row=moduleRows[key],expected=this.args[4];if(!row||row.revision!==expected)return {meta:{changes:0}};
      moduleRows[key]={revision:row.revision+1,payload:this.args[0],updated_at:this.args[1]};return {meta:{changes:1}};
     }
-    if(sql.startsWith("DELETE FROM tenant_user_branches")){assignments.clear();return {meta:{changes:1}}}
-    if(sql.startsWith("INSERT INTO tenant_user_branches")){assignments.add(this.args[2]);return {meta:{changes:1}}}
+    if(sql.startsWith("DELETE FROM tenant_user_branches")){assignedBranchIds.clear();return {meta:{changes:1}}}
+    if(sql.startsWith("INSERT INTO tenant_user_branches")){assignedBranchIds.add(this.args[2]);return {meta:{changes:1}}}
     if(sql.startsWith("DELETE FROM tenant_module_permissions")){for(let i=permissions.length-1;i>=0;i--)if(permissions[i].tenant_id===this.args[0]&&permissions[i].user_id===this.args[1])permissions.splice(i,1);return {meta:{changes:1}}}
     if(sql.startsWith("INSERT INTO tenant_module_permissions")){permissions.push({tenant_id:this.args[0],user_id:this.args[1],module_key:this.args[2],can_read:this.args[3],can_write:this.args[4]});return {meta:{changes:1}}}
     return {meta:{changes:1}};
    }};
   statements.push(statement);return statement;
  },async batch(batchStatements){const results=[];for(const statement of batchStatements)results.push(await statement.run());return results;}};
- db.moduleRows=moduleRows;db.permissions=permissions;db.assignments=assignments;return db;
+ db.moduleRows=moduleRows;db.permissions=permissions;db.assignments=assignedBranchIds;return db;
 }
 test('branch payload filtering restricts accounting and sales rows to assigned branches', () => {
   const accounting = filterBranchScopedPayload('accounting', {
@@ -2176,7 +2189,7 @@ function createModuleCloudHarness(fetchImpl, token = 'test-session-token', apiUr
  return context.HesabatakModuleCloud;
 }
 function tenantTestToken(tenant){
- const payload=Buffer.from(JSON.stringify({tenant}),'utf8').toString('base64url');
+ const payload=Buffer.from(JSON.stringify({tenant,sub:'user-'+tenant}),'utf8').toString('base64url');
  return 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.'+payload+'.test-signature';
 }
 

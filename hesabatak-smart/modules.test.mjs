@@ -72,7 +72,7 @@ test('purchase orders and receipts are isolated in the purchases cloud module an
     accounts: [{ code: '2150', name: 'بضاعة مستلمة غير مفوترة', type: 'liability' }],
     entries: [],
     purchaseOrders: [{ id: 'PO-000001', ref: 'PO-1', supplier: 'مورد تجريبي', items: [{ sku: 'A', qty: 5, receivedQty: 2 }] }],
-    purchaseReceipts: [{ id: 'PRC-000001', orderId: 'PO-000001', items: [{ sku: 'A', qty: 2, invoiceEntryId: null }] }]
+    purchaseReceipts: [{ id: 'PRC-000001', orderId: 'PO-000001', items: [{ lineId: 'PRC-000001-L1', sku: 'A', qty: 4, invoicedQty: 1, invoiceEntryId: null, invoiceAllocations: [{ entryId: 'JE-000001', qty: 1, totalMinor: 2500 }] }] }]
   };
   const split = splitLegacyLedger(ledger);
   assert.deepEqual(split.purchases.purchaseOrders, ledger.purchaseOrders);
@@ -123,6 +123,9 @@ test('operations page provides guarded purchase orders, partial receipts and mat
     assert.ok(html.includes(token), `missing purchase workflow behavior: ${token}`);
   }
   assert.ok(html.includes('operations.html#purchases'), 'main operations menu must link to purchase orders');
+  for (const token of ['function purchaseReceiptItemBilledQty(', 'function purchaseReceiptInvoiceStatus(', 'remainingQty', 'invoiceAllocations.push(', 'item.qty<=available+1e-9', 'purchaseReceiptInvoiceStatus(receipt)']) {
+    assert.ok(html.includes(token), `missing partial supplier invoicing behavior: ${token}`);
+  }
 });
 
 test('guide documents the purchase order, receipt and supplier invoice controls', () => {

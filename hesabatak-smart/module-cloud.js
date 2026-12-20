@@ -74,6 +74,11 @@ async function restore(module,expectedRevision,targetRevision){
  markLocalTenant();
  return result;
 }
+async function backfillLegacy(){
+ const result=await request('/api/modules/backfill','POST',{});
+ if(result?.ok!==true||result.legacySnapshotPreserved!==true||!result.modules||typeof result.modules!=='object')throw new Error('استجابة الترحيل غير مكتملة؛ راجع حالة الوحدات قبل أي إجراء آخر.');
+ return result;
+}
 async function readLegacyCompany(){
  const result=await request('/api/data');
  if(!Number.isSafeInteger(result.revision)||result.revision<0||!result.payload||typeof result.payload!=='object'||Array.isArray(result.payload))throw new Error('استجابة حزمة الشركة القديمة غير صالحة.');
@@ -159,5 +164,5 @@ async function syncParties(localParties){
  }
  return {parties:merged.parties,revision,uploaded,downloaded:merged.localAdded};
 }
-globalThis.HesabatakModuleCloud=Object.freeze({modules:MODULES,read,readLegacyCompany,write,transaction,initialize,listVersions,restore,mergeAppendOnlyParties,syncParties,tenantStatus,markLocalTenant});
+globalThis.HesabatakModuleCloud=Object.freeze({modules:MODULES,read,readLegacyCompany,backfillLegacy,write,transaction,initialize,listVersions,restore,mergeAppendOnlyParties,syncParties,tenantStatus,markLocalTenant});
 })();

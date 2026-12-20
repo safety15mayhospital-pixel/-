@@ -3131,6 +3131,17 @@ test('CRM, purchasing, HR and fixed-asset records use branch-specific IDs', () =
     "nextScopedRecordId('FADSP',db.fixedAssetDisposals,6)"
   ]) assert.ok(accounting.includes(token), 'accounting must use ' + token);
 });
+
+test('CRM, sales and purchasing record lookups remain within the active branch', () => {
+  const operations = read('operations.html');
+  for (const collection of ['crmLeads','crmTasks','serviceTickets','quotations','salesOrders','purchaseRequisitions','supplierQuotes','purchaseOrders','purchaseReceipts','warehouses']) {
+    assert.ok(operations.includes('HesabatakBranchContext.filter(db.' + collection + ').find('), collection + ' lookup must be branch-scoped');
+  }
+  assert.ok(operations.includes('!window.HesabatakBranchContext.isCurrent(doc)'), 'returns must reject source invoices from another branch');
+  const accounting = read('accounting.html');
+  assert.ok(accounting.includes('HesabatakBranchContext.filter(db.entries).find(item=>item.id===entryId'));
+  assert.ok(accounting.includes('HesabatakBranchContext.filter(db.payrollRuns).find(x=>x.id===activePayrollRunId)'));
+});
 test('date defaults use the local calendar date instead of UTC', () => {
   const operations = read('operations.html');
   const start = operations.indexOf('function localISODate(');

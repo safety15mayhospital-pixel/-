@@ -117,8 +117,40 @@ function mergeBranchRows(existingRows,incomingRows,allowedCodes,field,isOwner){
 function sumWarehouseQuantities(map){
  return Object.values(isRecord(map)?map:{}).reduce((sum,value)=>sum+(Number.isFinite(Number(value))?Number(value):0),0);
 }
-function mergeInventoryProducts(existingProducts,incomingProducts,allowedWarehouseIds,isOwner){
+function validInventoryCost(value){return Number.isSafeInteger(value)&&value>=0;}
+function branchInventoryQuantity(product,warehouses,code){
+ const quantities=isRecord(product?.warehouseQty)?product.warehouseQty:{};
+ return warehouses.reduce((sum,warehouse)=>branchCodeOf(warehouse)===code?sum+(Number.isFinite(Number(quantities[warehouse.id]))?Number(quantities[warehouse.id]):0):sum,0);
+}
+function seededBranchCosts(product,warehouses,extraCodes=[]){
+ const fallback=validInventoryCost(product?.costMinor)?product.costMinor:0;
+ const existing=isRecord(product?.branchCostMinor)?product.branchCostMinor:{};
+ const codes=new Set([...warehouses.map(branchCodeOf),...extraCodes]);
+ const costs={...existing};
+ for(const code of codes)if(!validInventoryCost(costs[code]))costs[code]=fallback;
+ for(const [code,value] of Object.entries(costs))if(!validInventoryCost(value))costs[code]=fallback;
+ return costs;
+}
+function aggregateInventoryCost(product,warehouses,branchCosts,fallback=0){
+ const branchCodes=new Set(warehouses.map(branchCodeOf));
+ let quantity=0,value=0;
+ for(const code of branchCodes){
+  const qty=branchInventoryQuantity(product,warehouses,code);
+  if(qty<=0)continue;
+  const cost=validInventoryCost(branchCosts?.[code])?branchCosts[code]:fallback;
+  quantity+=qty;value+=qty*cost;
+ }
+ if(quantity>0){
+  const average=Math.round(value/quantity);
+  if(validInventoryCost(average))return average;
+ }
+ const values=Object.values(branchCosts||{}).filter(validInventoryCost);
+ return values.length?Math.round(values.reduce((sum,cost)=>sum+cost,0)/values.length):fallback;
+}
+function mergeInventoryProducts(existingProducts,incomingProducts,allowedWarehouseIds,allowedBranchCodes,warehouseRows,isOwner){
  const oldRows=Array.isArray(existingProducts)?existingProducts:[];
+ const warehouses=Array.isArray(warehouseRows)?warehouseRows:[];
+ const allowedCodes=allowedBranchCodes instanceof Set?allowedBranchCodes:new Set(Array.isArray(allowedBranchCodes)?allowedBranchCodes:[]);
  if(!Array.isArray(incomingProducts))throw new TypeError("بيانات الأصناف يجب أن تكون قائمة.");
  const oldBySku=new Map(oldRows.map(row=>[String(row?.sku??row?.id??""),row]));
  const seen=new Set(),result=[];
@@ -132,15 +164,25 @@ function mergeInventoryProducts(existingProducts,incomingProducts,allowedWarehou
    const warehouseQty={};
    for(const [warehouseId,quantity] of Object.entries(nextMap||{})){
     if(!allowedWarehouseIds.has(warehouseId))throw denyBranchWrite("لا يمكن إنشاء رصيد مخزون في مخزن غير مخصص لك.");
-    warehouseQty[warehouseId]=quantity;
+    if(!Number.isFinite(Number(quantity))||Number(quantity)<0)throw new TypeError("رصيد المخزن غير صالح.");
+    warehouseQty[warehouseId]=Number(quantity);
    }
-   result.push({...incoming,warehouseQty,qty:sumWarehouseQuantities(warehouseQty)});
+   const branchCostMinor=seededBranchCosts(incoming,warehouses,allowedCodes);
+   for(const [code,value] of Object.entries(isRecord(incoming.branchCostMinor)?incoming.branchCostMinor:{})){
+    if(!isOwner&&!allowedCodes.has(code))throw denyBranchWrite("لا يمكن إنشاء أو تعديل تكلفة صنف في فرع غير مخصص لك.");
+    if(!validInventoryCost(value))throw new TypeError("متوسط تكلفة الفرع غير صالح.");
+    branchCostMinor[code]=value;
+   }
+   const product={...incoming,warehouseQty,branchCostMinor,qty:sumWarehouseQuantities(warehouseQty)};
+   product.costMinor=aggregateInventoryCost(product,warehouses,branchCostMinor,validInventoryCost(incoming.costMinor)?incoming.costMinor:0);
+   result.push(product);
    continue;
   }
   const oldMap=isRecord(old.warehouseQty)?old.warehouseQty:{},warehouseQty={...oldMap};
   if(nextMap){
    for(const [warehouseId,quantity] of Object.entries(nextMap)){
-    if(allowedWarehouseIds.has(warehouseId)){warehouseQty[warehouseId]=quantity;continue}
+    if(!Number.isFinite(Number(quantity))||Number(quantity)<0)throw new TypeError("رصيد المخزن غير صالح.");
+    if(allowedWarehouseIds.has(warehouseId)){warehouseQty[warehouseId]=Number(quantity);continue}
     if(!Object.prototype.hasOwnProperty.call(oldMap,warehouseId)||stableJson(oldMap[warehouseId])!==stableJson(quantity))throw denyBranchWrite("لا يمكن تعديل رصيد مخزن غير مخصص لك.");
    }
    if(!isOwner){
@@ -149,7 +191,23 @@ function mergeInventoryProducts(existingProducts,incomingProducts,allowedWarehou
     for(const warehouseId of Object.keys(warehouseQty))if(!Object.prototype.hasOwnProperty.call(nextMap,warehouseId))delete warehouseQty[warehouseId];
    }
   }
-  result.push({...old,...incoming,warehouseQty,qty:sumWarehouseQuantities(warehouseQty)});
+  const oldCosts=seededBranchCosts(old,warehouses,allowedCodes);
+  const incomingCosts=isRecord(incoming.branchCostMinor)?incoming.branchCostMinor:null;
+  const branchCostMinor={...oldCosts};
+  if(incomingCosts){
+   for(const [code,value] of Object.entries(incomingCosts)){
+    if(!validInventoryCost(value))throw new TypeError("متوسط تكلفة الفرع غير صالح.");
+    if(!allowedCodes.has(code)&&!isOwner){
+     if(!validInventoryCost(oldCosts[code])||oldCosts[code]!==value)throw denyBranchWrite("لا يمكن تعديل متوسط تكلفة فرع غير مخصص لك.");
+     continue;
+    }
+    if(!allowedCodes.has(code)&&isOwner)throw new TypeError("كود الفرع غير معروف للشركة.");
+    branchCostMinor[code]=value;
+   }
+  }
+  const product={...old,...incoming,warehouseQty,branchCostMinor,qty:sumWarehouseQuantities(warehouseQty)};
+  product.costMinor=aggregateInventoryCost(product,warehouses,branchCostMinor,validInventoryCost(old.costMinor)?old.costMinor:0);
+  result.push(product);
  }
  if(!isOwner)for(const old of oldRows)if(!seen.has(String(old?.sku??old?.id??"")))result.push(old);
  return result;
@@ -162,10 +220,15 @@ export function filterBranchScopedPayload(moduleKey,payload,allowedBranchCodes){
   if(Array.isArray(result[field]))result[field]=result[field].filter(row=>allowed.has(branchCodeOf(row)));
  }
  if(moduleKey==="inventory"&&Array.isArray(result.products)){
-  const warehouseIds=new Set((Array.isArray(result.warehouses)?result.warehouses:[]).map(row=>String(row?.id??"")));
+  const warehouses=Array.isArray(result.warehouses)?result.warehouses:[];
+  const warehouseIds=new Set(warehouses.map(row=>String(row?.id??"")));
   result.products=result.products.map(product=>{
    const warehouseQty=Object.fromEntries(Object.entries(isRecord(product?.warehouseQty)?product.warehouseQty:{}).filter(([id])=>warehouseIds.has(id)));
-   return {...product,warehouseQty,qty:sumWarehouseQuantities(warehouseQty)};
+   const branchCostMinor=seededBranchCosts(product,warehouses,allowed);
+   const visibleCosts=Object.fromEntries(Object.entries(branchCostMinor).filter(([code])=>allowed.has(code)));
+   const scopedProduct={...product,warehouseQty,branchCostMinor:visibleCosts,qty:sumWarehouseQuantities(warehouseQty)};
+   scopedProduct.costMinor=aggregateInventoryCost(scopedProduct,warehouses,visibleCosts,0);
+   return scopedProduct;
   });
  }
  return result;
@@ -188,7 +251,7 @@ export function mergeBranchScopedPayload(moduleKey,existingPayload,incomingPaylo
   const warehouseIds=new Set(warehouses.filter(row=>allowed.has(branchCodeOf(row))).map(row=>String(row?.id??"")));
   if(!Object.prototype.hasOwnProperty.call(incomingPayload,"products")){
    if(Array.isArray(existing.products))result.products=JSON.parse(JSON.stringify(existing.products));
-  }else result.products=mergeInventoryProducts(existing.products,incomingPayload.products,warehouseIds,isOwner);
+  }else result.products=mergeInventoryProducts(existing.products,incomingPayload.products,warehouseIds,allowed,warehouses,isOwner);
  }
  return result;
 }

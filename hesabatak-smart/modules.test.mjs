@@ -1083,6 +1083,22 @@ test('stale existing module revision cancels the entire initialization batch wit
  assert.deepEqual(db.moduleRows.sales,initialRows.sales);
 });
 
+test('a competing device creation of a previously empty module cancels earlier initialization inserts',async()=>{
+ const tenantId="tenant-initialize-late-create",userId="user-initialize-late-create";
+ const racedInventory={revision:2,payload:JSON.stringify({module:"inventory",rows:[{sku:"REMOTE"}]}),updated_at:"remote"};
+ const initialRows={inventory:racedInventory};
+ const db=transactionCloudDb({tenantId,role:"owner",moduleRows:initialRows});
+ const modules=["accounting","parties","sales","purchases","inventory","treasury","production","pos"];
+ const updates=modules.map(module=>({module,expectedRevision:0,payload:{module,rows:[]}}));
+ const token=await testCloudToken(userId,tenantId),headers={Authorization:"Bearer "+token,"Content-Type":"application/json"};
+ const response=await worker.fetch(new Request("https://cloud.example/api/modules/initialize",{method:"POST",headers,body:JSON.stringify({updates})}),{DB:db,SESSION_SECRET:"test-secret"});
+ assert.equal(response.status,409);
+ assert.equal((await response.json()).conflict,true);
+ assert.equal(db.batchCalls,1);
+ assert.deepEqual(Object.keys(db.moduleRows),["inventory"]);
+ assert.deepEqual(db.moduleRows.inventory,racedInventory,'the device-created module must remain untouched');
+});
+
 test('module initialization rejects incomplete or read-only reports module sets',async()=>{
  const tenantId="tenant-initialize-invalid",userId="user-initialize-invalid";
  const db=transactionCloudDb({tenantId,role:"owner"});

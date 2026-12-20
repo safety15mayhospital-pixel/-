@@ -1404,3 +1404,42 @@ test('zero-discount sales invoices create balanced journal lines without a zero-
     assert.ok(lines.every(line => (line.debitMinor > 0) !== (line.creditMinor > 0)));
   }
 });
+
+
+test('POS journal helper rejects invalid dates, unsafe amounts, and inactive accounts', () => {
+  const html = read('pos.html');
+  const start = html.indexOf('function validPOSDate(');
+  const end = html.indexOf('\nasync function syncCloudMutation', start);
+  assert.ok(start >= 0 && end > start, 'POS date and journal validators must remain available');
+  const sandbox = {
+    db: {
+      accounts: [
+        { code: '1110', active: true },
+        { code: '4110', active: true },
+        { code: '5110', active: false }
+      ],
+      entries: [],
+      next: 1
+    }
+  };
+  const api = runInNewContext('(() => {' + html.slice(start, end) + '; return { validPOSDate, post }; })()', sandbox);
+  const balanced = [
+    { accountCode: '1110', debitMinor: 500, creditMinor: 0 },
+    { accountCode: '4110', debitMinor: 0, creditMinor: 500 }
+  ];
+  assert.equal(api.validPOSDate('2026-12-20'), true);
+  assert.equal(api.validPOSDate('2026-02-30'), false);
+  assert.throws(() => api.post('2026-02-30', 'بيع تجريبي', balanced), /تعذر ترحيل القيد/);
+  assert.throws(() => api.post('2026-12-20', 'بيع تجريبي', [
+    { accountCode: '1110', debitMinor: -500, creditMinor: 0 },
+    { accountCode: '4110', debitMinor: 0, creditMinor: -500 }
+  ]), /تعذر ترحيل القيد/);
+  assert.throws(() => api.post('2026-12-20', 'بيع تجريبي', [
+    { accountCode: '1110', debitMinor: 500, creditMinor: 0 },
+    { accountCode: '5110', debitMinor: 0, creditMinor: 500 }
+  ]), /تعذر ترحيل القيد/);
+  const entry = api.post('2026-12-20', 'بيع تجريبي', balanced);
+  assert.equal(entry.id, 'JE-000001');
+  assert.equal(sandbox.db.entries.length, 1);
+  assert.equal(sandbox.db.next, 2);
+});

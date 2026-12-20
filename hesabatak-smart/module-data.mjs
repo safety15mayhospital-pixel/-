@@ -3,7 +3,7 @@
 const MODULE_NAMES=["accounting","parties","sales","purchases","inventory","treasury","production","pos","reports"];
 const FIELD_OWNER={
  accounts:"accounting",entries:"accounting",next:"accounting",fixedAssets:"accounting",fixedAssetDepreciations:"accounting",
- parties:"parties",
+ parties:"parties",crmLeads:"parties",crmTasks:"parties",serviceTickets:"parties",crmInteractions:"parties",
  quotations:"sales",salesOrders:"sales",
  purchaseRequisitions:"purchases",supplierQuotes:"purchases",purchaseOrders:"purchases",purchaseReceipts:"purchases",
  products:"inventory",warehouses:"inventory",transfers:"inventory",stockCounts:"inventory",

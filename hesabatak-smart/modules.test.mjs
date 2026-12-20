@@ -18,6 +18,42 @@ test('cloud module permissions UI uses the same session token key as team admin'
   assert.ok(!permissions.includes("hesabat_cloud_token_v1"), 'permission UI must not use a different session key');
 });
 
+
+test('all application pages share identical top navigation and expose available major modules', () => {
+  const pages = ['index.html', 'accounting.html', 'operations.html', 'pos.html', 'production.html', 'team.html', 'modules.html', 'guide.html'];
+  const signatures = pages.map((page) => {
+    const html = read(page);
+    const menu = html.match(/<div class="mizan-menu"[^>]*>([\s\S]*?)<div class="mizan-toolbar"/);
+    assert.ok(menu, 'missing top menu in ' + page);
+    for (const href of ['accounting.html#assets', 'operations.html#crm', 'accounting.html#hr', 'team.html#cloudBranches']) {
+      assert.ok(menu[1].includes('href="' + href + '"'), 'missing ' + href + ' in ' + page);
+    }
+    return [...menu[1].matchAll(/<summary>([\s\S]*?)<\/summary>/g)].map((m) => m[1]);
+  });
+  for (const signature of signatures.slice(1)) assert.deepEqual(signature, signatures[0], 'top menu labels must be identical on every page');
+});
+
+test('module directory shortcuts open the intended section rather than the first tab', () => {
+  const html = read('modules.html');
+  assert.match(html, /href="accounting\.html#balance"><b>ميزان المراجعة<\/b>/);
+  assert.match(html, /href="operations\.html#products"><b>الأصناف والمخزون<\/b>/);
+  assert.match(html, /href="accounting\.html#accounts"><b>دليل الحسابات والقيود<\/b>/);
+  assert.match(html, /href="operations\.html#doc"><b>المبيعات والمشتريات<\/b>/);
+});
+
+test('home dashboard clearly labels the simple ledger as separate from the accounting ledger', () => {
+  const html = read('index.html');
+  assert.match(html, /الحركات السريعة في الرئيسية محفوظة محليًا/);
+  assert.match(html, /ملخص الحركات السريعة/);
+  assert.match(html, /لا يمثل إجمالي دفتر القيود والفواتير/);
+});
+
+test('legacy Jekyll workflow is disabled to prevent an unintended Pages deployment', () => {
+  const workflow = readFileSync(resolve(root, '../.github/workflows/jekyll-gh-pages.yml'), 'utf8');
+  assert.doesNotMatch(workflow, /push:/);
+  assert.doesNotMatch(workflow, /deploy-pages@/);
+});
+
 test('module directory links resolve to existing pages and section IDs', () => {
   const html = read('modules.html');
   const links = [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);

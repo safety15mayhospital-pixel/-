@@ -54,14 +54,14 @@ td,th{border-color:#eadcb7!important}
 <body><div class="mizan-sticky-nav"><header class="top afs-app-header"><div class="afs-branding"><img class="afs-logo" src="brand-mark.svg" alt="شعار الفتح سمارت"><div><strong class="afs-title">الفتح سمارت</strong><div class="sub">نظام الإدارة والحسابات الذكي</div><div class="afs-company">من شركة الفتح للأنظمة الذكية</div></div></div></header><div class="mizan-menu" aria-label="القوائم الرئيسية">
   <details><summary>ملف</summary><div class="mizan-drop"><a href="index.html">الرئيسية</a><a href="modules.html">كل أقسام البرنامج</a><a href="guide.html">دليل التشغيل والعمل</a></div></details>
   <details><summary>بيانات أساسية</summary><div class="mizan-drop"><a href="operations.html#products">الأصناف والأسعار</a><a href="operations.html#parties">العملاء والموردون</a><a href="operations.html#warehouses">المخازن</a><a href="accounting.html#accounts">دليل الحسابات</a></div></details>
-  <details><summary>الحسابات</summary><div class="mizan-drop"><a href="accounting.html#journal">قيود اليومية</a><a href="accounting.html#balance">ميزان المراجعة</a><a href="accounting.html#ledger">الأستاذ العام</a><a href="accounting.html#statement">كشف الحساب</a><a href="accounting.html#income">قائمة الدخل</a><a href="accounting.html#position">المركز المالي</a></div></details>
-  <details><summary>المبيعات والمشتريات</summary><div class="mizan-drop"><a href="operations.html#doc">فواتير البيع والشراء</a><a href="operations.html#returns">مرتجعات البيع والشراء</a><a href="operations.html#history">سجل الفواتير والمستندات</a><a href="operations.html#quotations">عروض الأسعار وأوامر البيع</a><a href="operations.html#purchases">أوامر الشراء والاستلام</a></div></details>
+  <details><summary>الحسابات</summary><div class="mizan-drop"><a href="accounting.html#journal">قيود اليومية</a><a href="accounting.html#balance">ميزان المراجعة</a><a href="accounting.html#ledger">الأستاذ العام</a><a href="accounting.html#statement">كشف الحساب</a><a href="accounting.html#income">قائمة الدخل</a><a href="accounting.html#position">المركز المالي</a><a href="accounting.html#assets">الأصول الثابتة والإهلاك</a></div></details>
+  <details><summary>المبيعات والمشتريات</summary><div class="mizan-drop"><a href="operations.html#doc">فواتير البيع والشراء</a><a href="operations.html#returns">مرتجعات البيع والشراء</a><a href="operations.html#history">سجل الفواتير والمستندات</a><a href="operations.html#quotations">عروض الأسعار وأوامر البيع</a><a href="operations.html#purchases">أوامر الشراء والاستلام</a><a href="operations.html#crm">سمارت CRM وخدمة العملاء</a></div></details>
   <details><summary>الخزينة والبنوك</summary><div class="mizan-drop"><a href="operations.html#vouchers">سندات القبض والصرف</a><a href="operations.html#treasury">الخزائن والحسابات البنكية</a></div></details>
   <details><summary>المخازن</summary><div class="mizan-drop"><a href="operations.html#products">الأصناف وأرصدة المخزون</a><a href="operations.html#warehouses">إدارة المخازن والتحويلات</a></div></details>
   <details><summary>الكاشير</summary><div class="mizan-drop"><a href="pos.html">شاشة الكاشير والورديات</a></div></details>
   <details><summary>التصنيع</summary><div class="mizan-drop"><a href="production.html">التصنيع وأوامر الإنتاج</a><a href="production.html#recipeName">وصفات التصنيع والخامات</a><a href="production.html#productionProduct">أوامر الإنتاج والتكلفة</a></div></details>
   <details><summary>التقارير</summary><div class="mizan-drop"><a href="accounting.html#balance">التقارير المالية</a><a href="operations.html#products">تقارير الأصناف والمخزون</a><a href="modules.html">كل الأقسام والتقارير</a></div></details>
-  <details><summary>المستخدمون</summary><div class="mizan-drop"><a href="team.html">الموظفون وإدارة الصلاحيات</a></div></details>
+  <details><summary>المستخدمون</summary><div class="mizan-drop"><a href="team.html">الموظفون وإدارة الصلاحيات</a><a href="accounting.html#hr">الحضور والانصراف والرواتب</a><a href="team.html#cloudBranches">إدارة فروع الشركة</a></div></details>
   <details><summary>مساعدة</summary><div class="mizan-drop"><a href="guide.html">دليل التشغيل والعمل على البرنامج</a><a href="modules.html">دليل الأقسام</a></div></details>
 </div>
 <div class="mizan-toolbar" aria-label="شريط الأدوات السريع">
@@ -69,7 +69,7 @@ td,th{border-color:#eadcb7!important}
 </div></div><div class="erp-main">
 
 <main class="wrap">
-<div class="notice">تنبيه: هذه نسخة أولية للتجربة تحفظ البيانات على نفس المتصفح والجهاز فقط. لا تستخدمها بعدُ كدفتر حسابات رسمي أو لحفظ بيانات مالية وحيدة قبل إضافة الخادم والمستخدمين والنسخ الاحتياطي.</div>
+<div class="notice">تنبيه: الحركات السريعة في الرئيسية محفوظة محليًا على هذا المتصفح، وهي مستقلة عن دفتر القيود والفواتير. تتطلب المزامنة السحابية ربط حساب الشركة وخدمة Worker صالحة؛ اختبر المزامنة والنسخ الاحتياطي قبل الاعتماد على البرنامج في التشغيل الفعلي.</div>
 <div class="notice">ابدأ من هنا: افتح <a href="guide.html"><strong>دليل التشغيل والعمل على البرنامج</strong></a> للتعرف على التأسيس من الصفر وخطوات الشغل اليومية.</div>
 <nav class="nav">
 <button class="active" data-tab="home">الرئيسية</button><button data-tab="entries">إيرادات ومصروفات سريعة</button><button data-tab="parties">العملاء والموردون</button><button data-tab="reports">التقارير</button><a href="accounting.html" style="display:inline-block;text-decoration:none;border-radius:10px;padding:11px 15px;background:#102b46;color:#fff;font-weight:700">الدليل والقيود المحاسبية</a><a href="operations.html" style="display:inline-block;text-decoration:none;border-radius:10px;padding:11px 15px;background:#1769aa;color:#fff;font-weight:700">المبيعات والمخزون</a><a href="team.html" style="display:inline-block;text-decoration:none;border-radius:10px;padding:11px 15px;background:#102b46;color:#fff;font-weight:700">فريق العمل</a><a href="pos.html" style="display:inline-block;text-decoration:none;border-radius:10px;padding:11px 15px;background:#1769aa;color:#fff;font-weight:700">الكاشير</a><a href="production.html" style="display:inline-block;text-decoration:none;border-radius:10px;padding:11px 15px;background:#102b46;color:#fff;font-weight:700">التصنيع</a><a href="modules.html" style="display:inline-block;text-decoration:none;border-radius:10px;padding:11px 15px;background:#1769aa;color:#fff;font-weight:700">كل أقسام البرنامج</a>
@@ -81,7 +81,7 @@ td,th{border-color:#eadcb7!important}
 <div class="card"><div class="muted">صافي الحركة</div><div class="metric" id="netTotal">0.00</div></div>
 <div class="card"><div class="muted">عدد الحركات</div><div class="metric" id="entryCount">0</div></div>
 </div>
-<div class="cols"><div class="panel"><h2>آخر الحركات</h2><div id="recent"></div></div><div class="panel"><h2>ملخص الحسابات</h2><p class="muted">ملخص مبسط للإيرادات والمصروفات المسجلة.</p><div id="summary"></div></div></div>
+<div class="cols"><div class="panel"><h2>آخر الحركات</h2><div id="recent"></div></div><div class="panel"><h2>ملخص الحركات السريعة</h2><p class="muted">هذا الملخص يخص الحركات السريعة المسجلة في الرئيسية فقط، ولا يمثل إجمالي دفتر القيود والفواتير.</p><div id="summary"></div></div></div>
 </section>
 <section id="entries" class="section">
 <div class="panel"><h2>تسجيل إيراد أو مصروف سريع</h2><form id="entryForm" class="form">
@@ -95,7 +95,7 @@ td,th{border-color:#eadcb7!important}
 <div class="panel" style="margin-top:14px"><h2>سجل الحركات</h2><div id="entriesTable"></div><div class="actions"><button class="btn" id="export">تصدير CSV</button></div></div>
 </section>
 <section id="parties" class="section"><div class="panel"><h2>العملاء والموردون</h2><form id="partyForm" class="form"><div class="field"><label>الاسم</label><input id="partyName" required></div><div class="field"><label>النوع</label><select id="partyType"><option>عميل</option><option>مورد</option><option>عميل ومورد</option></select></div><div class="field"><label>رقم الهاتف</label><input id="partyPhone"></div><div class="field"><label>ملاحظات</label><input id="partyNote"></div><div class="field full"><button class="btn primary">إضافة طرف</button></div></form><div id="partyTable" style="margin-top:18px"></div></div></section>
-<section id="reports" class="section"><div class="panel"><h2>تقرير الفترة</h2><div class="form"><div class="field"><label>من</label><input type="date" id="from"></div><div class="field"><label>إلى</label><input type="date" id="to"></div></div><div class="actions"><button class="btn primary" id="runReport">عرض التقرير</button></div><div id="reportResult" style="margin-top:15px"></div></div></section>
+<section id="reports" class="section"><div class="panel"><h2>تقرير الحركات السريعة للفترة</h2><div class="form"><div class="field"><label>من</label><input type="date" id="from"></div><div class="field"><label>إلى</label><input type="date" id="to"></div></div><div class="actions"><button class="btn primary" id="runReport">عرض التقرير</button></div><div id="reportResult" style="margin-top:15px"></div></div></section>
 </main>
 <script>
 const KEY='hesabatak_smart_v1';

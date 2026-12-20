@@ -111,3 +111,18 @@ test("date filters exclude entries outside the requested period", () => {
   postJournalEntry(l,{date:"2026-02-01",description:"بيع جديد",lines:[{accountCode:"1000",debitMinor:20000},{accountCode:"4000",creditMinor:20000}]});
   assert.equal(incomeStatement(l,{from:"2026-02-01",to:"2026-02-28"}).revenueMinor,20000);
 });
+
+test("financial summary keeps period profit separate from cumulative balance-sheet balances", () => {
+  const l=sample();
+  postJournalEntry(l,{date:"2026-01-01",description:"رأس مال افتتاحي",lines:[{accountCode:"1000",debitMinor:100000},{accountCode:"3000",creditMinor:100000}]});
+  postJournalEntry(l,{date:"2026-01-10",description:"بيع يناير",lines:[{accountCode:"1000",debitMinor:30000},{accountCode:"4000",creditMinor:30000}]});
+  postJournalEntry(l,{date:"2026-01-12",description:"مصروف يناير",lines:[{accountCode:"5000",debitMinor:5000},{accountCode:"1000",creditMinor:5000}]});
+  postJournalEntry(l,{date:"2026-02-01",description:"بيع فبراير",lines:[{accountCode:"1000",debitMinor:20000},{accountCode:"4000",creditMinor:20000}]});
+  const summary=financialSummary(l,{from:"2026-02-01",to:"2026-02-28"});
+  assert.equal(summary.revenueMinor,20000);
+  assert.equal(summary.expenseMinor,0);
+  assert.equal(summary.netProfitMinor,20000);
+  assert.equal(summary.assetsMinor,145000);
+  assert.equal(summary.equityMinor,100000);
+  assert.equal(summary.balanceCheckMinor,0);
+});

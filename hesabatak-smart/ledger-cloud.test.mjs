@@ -76,6 +76,28 @@ test('a remote mismatch blocks the entire mutation before the transaction reques
   assert.equal(calls.updates, null);
 });
 
+test('a competing device commit after module reads propagates the atomic 409 conflict', async () => {
+  const before = baselineLedger();
+  const after = structuredClone(before);
+  after.entries.push({ id: 'JE-000001' });
+  after.next = 2;
+  const calls = installCloud('session-token', splitLegacyLedger(before), 12);
+  const conflict = new Error('تعارض في إصدار إحدى الوحدات؛ تم إلغاء العملية كاملة ولم تُحفظ أي وحدة.');
+  conflict.status = 409;
+  conflict.conflict = true;
+  globalThis.HesabatakModuleCloud.transaction = async (updates) => {
+    calls.updates = updates;
+    throw conflict;
+  };
+
+  await assert.rejects(
+    syncLedgerMutation(before, after),
+    (error) => error === conflict && error.status === 409 && error.conflict === true
+  );
+  assert.deepEqual(calls.reads, ['accounting']);
+  assert.deepEqual(calls.updates.map((item) => item.module), ['accounting']);
+});
+
 test('an uninitialized module is never silently seeded by an invoice save', async () => {
   const before = baselineLedger();
   const after = structuredClone(before);

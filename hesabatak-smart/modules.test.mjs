@@ -3142,6 +3142,13 @@ test('CRM, sales and purchasing record lookups remain within the active branch',
   assert.ok(accounting.includes('HesabatakBranchContext.filter(db.entries).find(item=>item.id===entryId'));
   assert.ok(accounting.includes('HesabatakBranchContext.filter(db.payrollRuns).find(x=>x.id===activePayrollRunId)'));
 });
+
+test('returns and purchase receipts cannot modify inventory in another branch warehouse', () => {
+  const operations = read('operations.html');
+  assert.ok(operations.includes("const branchWarehouses=window.HesabatakBranchContext.visibleWarehouseList(db),warehouseId=doc.warehouseId||branchWarehouses[0]?.id"));
+  assert.ok(operations.includes("!branchWarehouses.some(warehouse=>warehouse.id===warehouseId)"));
+  assert.ok(operations.includes("!window.HesabatakBranchContext.visibleWarehouseList(db).some(warehouse=>warehouse.id===order.warehouseId)"));
+});
 test('date defaults use the local calendar date instead of UTC', () => {
   const operations = read('operations.html');
   const start = operations.indexOf('function localISODate(');

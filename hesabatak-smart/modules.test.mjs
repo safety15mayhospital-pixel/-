@@ -556,7 +556,7 @@ test('team page provides owner cloud branch management and explains current limi
   assert.ok(page.includes("'/api/users/'+encodeURIComponent(user.id)+'/branches','PUT'"));
   assert.ok(page.includes('حفظ الفروع'));
   assert.ok(page.includes('Worker الإنتاج لم يُحدّث بعد.'));
-  assert.ok(page.includes('ترحيلة D1 0008'), 'the UI must explain why branch APIs may not yet exist on production');
+  assert.ok(page.includes('ترحيلتي D1 0008 و0009'), 'the UI must explain why branch APIs may not yet exist on production');
 });
 
 test('module directory and guide label branch registry as partial rather than full branch accounting isolation', () => {
@@ -567,7 +567,7 @@ test('module directory and guide label branch registry as partial rather than fu
   assert.ok(guide.includes('team.html#cloudBranches'));
   assert.ok(guide.includes('قائمة «الفرع النشط»'));
   assert.ok(guide.includes('الخادم نفسه يفلتر القراءات ويحمي الكتابة'));
-  assert.ok(guide.includes('ترحيلتي D1 0008 و0009'));
+  assert.ok(guide.includes('ترحيلتا D1 0008 و0009'));
 });
 
 test('home page links to every existing major module without changing its data key', () => {
@@ -1060,21 +1060,26 @@ function fakeCloudDb(tenantId, versions = [], restoreChanges = 1, role = 'owner'
           return null;
         },
         async all() {
-          if (sql.includes('FROM tenant_user_branches ub') || sql.includes('JOIN tenant_user_branches ub')) {
-            if (this.args[0] !== branchTenant) return { results: [] };
+          if (this.args[0] !== branchTenant && sql.includes('tenant_branches')) return { results: [] };
+          if (sql.includes('FROM tenant_branches b WHERE b.tenant_id=?')) {
+            const ownerView = Number(this.args[1]) === 1;
+            return { results: scopedBranches.filter(row => ownerView || (assignedBranches.has(row.id) && Number(row.is_active) === 1)) };
+          }
+          if (sql.includes('FROM tenant_user_branches ub JOIN tenant_branches b')) {
+            return { results: scopedBranches.filter(row => assignedBranches.has(row.id) && Number(row.is_active) !== 0) };
+          }
+          if (sql.includes('JOIN tenant_user_branches ub')) {
             return { results: scopedBranches.filter(row => assignedBranches.has(row.id) && Number(row.is_active) !== 0) };
           }
           if (sql.includes('FROM tenant_branches')) {
-            if (this.args[0] !== branchTenant) return { results: [] };
             if (sql.includes('id IN (')) {
               const selectedIds = new Set(this.args.slice(1));
               return { results: scopedBranches.filter(row => selectedIds.has(row.id) && Number(row.is_active) === 1) };
             }
-            if (sql.includes('EXISTS(SELECT 1 FROM tenant_user_branches')) {
-              const ownerView = Number(this.args[1]) === 1;
-              return { results: scopedBranches.filter(row => ownerView || (assignedBranches.has(row.id) && Number(row.is_active) === 1)) };
-            }
             return { results: scopedBranches };
+          }
+          if (sql.includes('FROM tenant_user_branches ub')) {
+            return { results: scopedBranches.filter(row => assignedBranches.has(row.id) && Number(row.is_active) !== 0) };
           }
           return { results: versions };
         },
@@ -1253,8 +1258,8 @@ test('cloud branch registry is owner-only and creates branches under the authent
   const listed = await list.json();
   assert.equal(listed.branches.length, 1);
   assert.equal(listed.branches[0].is_main, true);
-  const listQuery = db.statements.find(statement => statement.sql.includes('FROM tenant_branches WHERE tenant_id=? ORDER BY'));
-  assert.deepEqual(listQuery.args, [tenantId]);
+  const listQuery = db.statements.find(statement => statement.sql.includes('FROM tenant_branches b WHERE b.tenant_id=?'));
+  assert.deepEqual(listQuery.args, [tenantId, 1, 'user-branches-owner']);
 
   const create = await worker.fetch(new Request('https://cloud.example/api/branches', {
     method: 'POST', headers,
@@ -1672,6 +1677,8 @@ function moduleCloudDb(options={}) {
    async all(){
     if(sql.includes("tenant_module_data_versions"))return {results:moduleVersions};
     if(sql.includes("SELECT module_key,can_read,can_write FROM tenant_module_permissions"))return {results:permissions.filter(row=>row.tenant_id===this.args[0]&&row.user_id===this.args[1])};
+    if(sql.includes("FROM tenant_branches b WHERE b.tenant_id=?")){const ownerView=Number(this.args[1])===1;return {results:branchRows.filter(row=>ownerView||(assignedBranchIds.has(row.id)&&Number(row.is_active)===1))}}
+    if(sql.includes("FROM tenant_user_branches ub JOIN tenant_branches b"))return {results:branchRows.filter(row=>assignedBranchIds.has(row.id)&&Number(row.is_active)!==0)};
     if(sql.includes("JOIN tenant_user_branches"))return {results:branchRows.filter(row=>assignedBranchIds.has(row.id)&&Number(row.is_active)!==0)};
     if(sql.includes("FROM tenant_branches")){
      if(sql.includes("id IN ("))return {results:branchRows.filter(row=>this.args.slice(1).includes(row.id)&&Number(row.is_active)!==0)};

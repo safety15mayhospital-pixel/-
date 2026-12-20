@@ -57,3 +57,23 @@ a{transition:color .15s ease,background-color .15s ease,border-color .15s ease}
  .afs-guide-heading h1{font-size:20px}
  .afs-header-actions{width:100%}
 }
+
+/* Modern Arabic type system: IBM Plex Sans Arabic */
+html,body{
+ font-family:"IBM Plex Sans Arabic",Tahoma,Arial,sans-serif!important;
+ font-synthesis:none;
+ text-rendering:optimizeLegibility;
+ -webkit-font-smoothing:antialiased;
+ -moz-osx-font-smoothing:grayscale;
+}
+button,input,select,textarea{
+ font:inherit;
+ font-family:"IBM Plex Sans Arabic",Tahoma,Arial,sans-serif!important;
+}
+input::placeholder,textarea::placeholder{font-family:inherit}
+.metric,.totals,.pill,td,th{
+ font-variant-numeric:tabular-nums;
+}
+h1,h2,h3,h4,h5,h6,.afs-title,.afs-brand-name,.brand{
+ font-weight:700;
+}

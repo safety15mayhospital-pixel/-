@@ -144,13 +144,13 @@ async function route(req,env){
   const now=new Date().toISOString();
   if(!current){
    if(body.expectedRevision!==0)return reply({error:"تغيرت بيانات الوحدة أو لم يتم تهيئة إصدارها. أعد التحميل.",conflict:true},409);
-   const inserted=await env.DB.prepare("INSERT INTO tenant_module_data(tenant_id,module_key,revision,payload,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(tenant_id,module_key) DO NOTHING").bind(session.tenant,moduleKey,1,payload,now).run();
-   if(!inserted.meta?.changes)return reply({error:"تم الحفظ من جهاز آخر. أعد تحميل بيانات الوحدة.",conflict:true},409);
+   const inserted=await env.DB.prepare("INSERT INTO tenant_module_data(tenant_id,module_key,revision,payload,updated_at) SELECT ?, ?, 1, ?, ? WHERE EXISTS(SELECT 1 FROM users WHERE id=? AND tenant_id=? AND is_active=1 AND role=?) AND (?='owner' OR EXISTS(SELECT 1 FROM tenant_module_permissions WHERE tenant_id=? AND user_id=? AND module_key=? AND can_write=1)) ON CONFLICT(tenant_id,module_key) DO NOTHING").bind(session.tenant,moduleKey,payload,now,session.sub,session.tenant,session.role,session.role,session.tenant,session.sub,moduleKey).run();
+   if(!inserted.meta?.changes)return reply({error:"تغيرت صلاحياتك أو بيانات الوحدة أثناء الحفظ. حدّث الجلسة والبيانات قبل المحاولة مجددًا.",conflict:true},409);
    return reply({ok:true,module:moduleKey,revision:1,updatedAt:now});
   }
   if(current.revision!==body.expectedRevision)return reply({error:"توجد تعديلات أحدث على هذه الوحدة. أعد تحميل البيانات قبل الحفظ.",conflict:true},409);
-  const updated=await env.DB.prepare("UPDATE tenant_module_data SET payload=?,revision=revision+1,updated_at=? WHERE tenant_id=? AND module_key=? AND revision=?").bind(payload,now,session.tenant,moduleKey,body.expectedRevision).run();
-  if(!updated.meta?.changes)return reply({error:"تم الحفظ من جهاز آخر. أعد تحميل بيانات الوحدة.",conflict:true},409);
+  const updated=await env.DB.prepare("UPDATE tenant_module_data SET payload=?,revision=revision+1,updated_at=? WHERE tenant_id=? AND module_key=? AND revision=? AND EXISTS(SELECT 1 FROM users WHERE id=? AND tenant_id=? AND is_active=1 AND role=?) AND (?='owner' OR EXISTS(SELECT 1 FROM tenant_module_permissions WHERE tenant_id=? AND user_id=? AND module_key=? AND can_write=1))").bind(payload,now,session.tenant,moduleKey,body.expectedRevision,session.sub,session.tenant,session.role,session.role,session.tenant,session.sub,moduleKey).run();
+  if(!updated.meta?.changes)return reply({error:"تغيرت صلاحياتك أو بيانات الوحدة أثناء الحفظ. حدّث الجلسة والبيانات قبل المحاولة مجددًا.",conflict:true},409);
   return reply({ok:true,module:moduleKey,revision:body.expectedRevision+1,updatedAt:now});
  }
  const employeeMatch=path.match(/^\/api\/users\/([0-9a-f-]{36})$/i);

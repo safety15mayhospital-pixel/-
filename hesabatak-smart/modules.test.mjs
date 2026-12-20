@@ -787,7 +787,7 @@ test('cloud employee creation rejects overlong email before checking duplicates 
 
 
 function moduleCloudDb(options={}) {
- const tenantId=options.tenantId||"tenant-module-test",role=options.role||"owner",employeeId=options.employeeId||"employee-module-test",employeeRole=options.employeeRole||"accountant",employeeTenant=options.employeeTenant||tenantId;
+ const tenantId=options.tenantId||"tenant-module-test",role=options.role||"owner",employeeId=options.employeeId||"employee-module-test",employeeRole=options.employeeRole||"accountant",employeeTenant=options.employeeTenant||tenantId,revokePermissionBeforeWrite=options.revokePermissionBeforeWrite||null;
  const permissions=(options.permissions||[]).map(row=>({...row})),moduleRows={...(options.moduleRows||{})},statements=[];
  const db={statements,prepare(sql){
   const statement={sql,args:[],bind(...args){this.args=args;return this;},
@@ -801,8 +801,19 @@ function moduleCloudDb(options={}) {
    },
    async all(){if(sql.includes("SELECT module_key,can_read,can_write FROM tenant_module_permissions"))return {results:permissions.filter(row=>row.tenant_id===this.args[0]&&row.user_id===this.args[1])};return {results:[]};},
    async run(){
-    if(sql.startsWith("INSERT INTO tenant_module_data")){const key=this.args[1];if(moduleRows[key])return {meta:{changes:0}};moduleRows[key]={revision:this.args[2],payload:this.args[3],updated_at:this.args[4]};return {meta:{changes:1}}}
-    if(sql.startsWith("UPDATE tenant_module_data")){const key=this.args[3],row=moduleRows[key];if(!row||row.revision!==this.args[4])return {meta:{changes:0}};moduleRows[key]={revision:row.revision+1,payload:this.args[0],updated_at:this.args[1]};return {meta:{changes:1}}}
+    if(sql.startsWith("INSERT INTO tenant_module_data")||sql.startsWith("UPDATE tenant_module_data")){
+     const isInsert=sql.startsWith("INSERT INTO"),key=this.args[isInsert?1:3],authOffset=isInsert?4:5;
+     if(revokePermissionBeforeWrite===key){
+      for(let i=permissions.length-1;i>=0;i--)if(permissions[i].module_key===key)permissions.splice(i,1);
+     }
+     const userId=this.args[authOffset],tenantArg=this.args[authOffset+1],roleArg=this.args[authOffset+2],bypassRole=this.args[authOffset+3];
+     const permissionTenant=this.args[authOffset+4],permissionUser=this.args[authOffset+5],permissionModule=this.args[authOffset+6];
+     const authorized=tenantArg===tenantId&&roleArg===role&&(bypassRole==="owner"||permissions.some(row=>row.tenant_id===permissionTenant&&row.user_id===permissionUser&&row.module_key===permissionModule&&row.can_write===1));
+     if(!authorized)return {meta:{changes:0}};
+     if(isInsert){if(moduleRows[key])return {meta:{changes:0}};moduleRows[key]={revision:1,payload:this.args[2],updated_at:this.args[3]};return {meta:{changes:1}}}
+     const row=moduleRows[key],expected=this.args[4];if(!row||row.revision!==expected)return {meta:{changes:0}};
+     moduleRows[key]={revision:row.revision+1,payload:this.args[0],updated_at:this.args[1]};return {meta:{changes:1}};
+    }
     if(sql.startsWith("DELETE FROM tenant_module_permissions")){for(let i=permissions.length-1;i>=0;i--)if(permissions[i].tenant_id===this.args[0]&&permissions[i].user_id===this.args[1])permissions.splice(i,1);return {meta:{changes:1}}}
     if(sql.startsWith("INSERT INTO tenant_module_permissions")){permissions.push({tenant_id:this.args[0],user_id:this.args[1],module_key:this.args[2],can_read:this.args[3],can_write:this.args[4]});return {meta:{changes:1}}}
     return {meta:{changes:1}};
@@ -869,6 +880,19 @@ test('module writes enforce optimistic revisions, payload shape, module allowlis
  assert.equal(unknown.status,404);
  const oversized=await worker.fetch(new Request("https://cloud.example/api/modules/sales/data",{method:"PUT",headers,body:JSON.stringify({expectedRevision:1,payload:{blob:"x".repeat(1_500_001)}})}),{DB:db,SESSION_SECRET:"test-secret"});
  assert.equal(oversized.status,413);
+});
+
+test('single-module writes recheck active user and current write permission inside the D1 statement',async()=>{
+ const tenantId="tenant-module-permission-race",db=moduleCloudDb({tenantId,role:"sales",employeeId:"employee-race",permissions:[
+  {tenant_id:tenantId,user_id:"employee-race",module_key:"sales",can_read:1,can_write:1}
+ ],revokePermissionBeforeWrite:"sales"});
+ const token=await testCloudToken("employee-race",tenantId),headers={Authorization:"Bearer "+token,"Content-Type":"application/json"};
+ const response=await worker.fetch(new Request("https://cloud.example/api/modules/sales/data",{method:"PUT",headers,body:JSON.stringify({expectedRevision:0,payload:{documents:[{id:"S-1"}]}})}),{DB:db,SESSION_SECRET:"test-secret"});
+ assert.equal(response.status,409,"a permission revoked between the initial check and the write must fail closed");
+ assert.equal(db.moduleRows.sales,undefined,"the revoked employee must not create a module payload");
+ const insert=db.statements.find(statement=>statement.sql.startsWith("INSERT INTO tenant_module_data"));
+ assert.ok(insert.sql.includes("is_active=1 AND role=?"),"the insert must recheck active account and current role");
+ assert.ok(insert.sql.includes("can_write=1"),"the insert must recheck the live module permission");
 });
 
 test('module isolation migration creates tenant-scoped data and database-enforced read-only reports',()=>{

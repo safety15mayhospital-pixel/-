@@ -20,7 +20,21 @@ export async function verifyLoginPassword(password,user,passwordHasher=passwordH
 }
 
 async function sign(payload,secret){const header=b64u(enc.encode(JSON.stringify({alg:"HS256",typ:"JWT"}))),body=b64u(enc.encode(JSON.stringify(payload))),data=header+"."+body,key=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]),sig=await crypto.subtle.sign("HMAC",key,enc.encode(data));return data+"."+b64u(sig)}
-async function verify(token,secret){try{const [h,p,s]=token.split("."),data=h+"."+p,key=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["verify"]),ok=await crypto.subtle.verify("HMAC",key,unb64u(s),enc.encode(data));if(!ok)return null;const v=JSON.parse(new TextDecoder().decode(unb64u(p)));return v.exp>Date.now()/1000?v:null}catch{return null}}
+async function verify(token,secret){
+ try{
+  if(typeof token!=="string"||token.length>8192)return null;
+  const parts=token.split(".");
+  if(parts.length!==3||parts.some(part=>!part||!/^[A-Za-z0-9_-]+$/.test(part)))return null;
+  const [h,p,s]=parts;
+  const header=JSON.parse(new TextDecoder().decode(unb64u(h)));
+  if(!header||typeof header!=="object"||Array.isArray(header)||header.alg!=="HS256"||header.typ!=="JWT")return null;
+  const data=h+"."+p,key=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["verify"]),ok=await crypto.subtle.verify("HMAC",key,unb64u(s),enc.encode(data));
+  if(!ok)return null;
+  const claims=JSON.parse(new TextDecoder().decode(unb64u(p)));
+  if(!claims||typeof claims!=="object"||Array.isArray(claims)||typeof claims.sub!=="string"||!claims.sub||claims.sub.length>128||typeof claims.tenant!=="string"||!claims.tenant||claims.tenant.length>128||!Number.isSafeInteger(claims.exp)||claims.exp<=Date.now()/1000)return null;
+  return claims;
+ }catch{return null}
+}
 async function auth(req,env){const t=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");if(!t)return null;const claims=await verify(t,env.SESSION_SECRET);if(!claims||typeof claims.sub!=="string"||typeof claims.tenant!=="string")return null;const user=await env.DB.prepare("SELECT tenant_id,role,is_active FROM users WHERE id=?").bind(claims.sub).first();if(!user||user.tenant_id!==claims.tenant||Number(user.is_active)!==1)return null;return {...claims,role:user.role}}
 function canManageCompanyData(session){return session?.role==="owner"}
 function validEmail(s){return typeof s==="string"&&s.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)}

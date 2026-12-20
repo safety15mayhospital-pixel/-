@@ -367,17 +367,17 @@ test('cloud panel exposes backup history and restores only after explicit confir
 });
 
 
-async function testCloudToken(sub, tenant, claimedRole) {
+async function testCloudToken(sub, tenant, claimedRole, overrides = {}) {
   const enc = new TextEncoder();
   const encode = (value) => btoa(String.fromCharCode(...(value instanceof Uint8Array ? value : enc.encode(value)))).replaceAll('=', '').replaceAll('+', '-').replaceAll('/', '_');
-  const header = encode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
-  const claims = { sub, tenant, exp: Math.floor(Date.now() / 1000) + 300 };
+  const header = encode(JSON.stringify(overrides.header || { alg: 'HS256', typ: 'JWT' }));
+  const claims = { sub, tenant, exp: Math.floor(Date.now() / 1000) + 300, ...(overrides.claims || {}) };
   if (claimedRole) claims.role = claimedRole;
   const payload = encode(JSON.stringify(claims));
   const data = header + '.' + payload;
   const key = await crypto.subtle.importKey('raw', enc.encode('test-secret'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const signature = await crypto.subtle.sign('HMAC', key, enc.encode(data));
-  return data + '.' + encode(new Uint8Array(signature));
+  return data + '.' + encode(new Uint8Array(signature)) + (overrides.extraSegment ? '.ignored' : '');
 }
 
 function fakeCloudDb(tenantId, versions = [], restoreChanges = 1, role = 'owner', isActive = 1, employeeActive = 1, employeeRole = 'accountant', employeeTenant = tenantId) {
@@ -1846,4 +1846,35 @@ test('cloud authentication fails closed for every non-active database flag repre
     assert.equal(response.status, 401, 'non-active flag ' + String(isActive) + ' must not authenticate');
     assert.equal(db.statements.length, 1, 'inactive users must stop after current-user lookup');
   }
+});
+
+test('cloud authentication rejects ambiguous or malformed signed JWT structures before D1 access', async () => {
+  const tenantId = 'tenant-jwt-strict';
+  const malformedTokens = [
+    await testCloudToken('user-jwt-strict', tenantId, null, { header: { alg: 'none', typ: 'JWT' } }),
+    await testCloudToken('user-jwt-strict', tenantId, null, { header: { alg: 'HS384', typ: 'JWT' } }),
+    await testCloudToken('user-jwt-strict', tenantId, null, { header: { alg: 'HS256', typ: 'NOT-JWT' } }),
+    await testCloudToken('user-jwt-strict', tenantId, null, { extraSegment: true }),
+    await testCloudToken('user-jwt-strict', tenantId, null, { claims: { exp: String(Math.floor(Date.now() / 1000) + 300) } }),
+    await testCloudToken('user-jwt-strict', tenantId, null, { claims: { exp: Date.now() / 1000 + 300 } }),
+    await testCloudToken('', tenantId),
+    await testCloudToken('user-jwt-strict', '')
+  ];
+  for (const token of malformedTokens) {
+    const db = fakeCloudDb(tenantId);
+    const response = await worker.fetch(new Request('https://cloud.example/api/versions', {
+      headers: { Authorization: 'Bearer ' + token }
+    }), { DB: db, SESSION_SECRET: 'test-secret' });
+    assert.equal(response.status, 401, 'malformed JWT must not authenticate');
+    assert.equal(db.statements.length, 0, 'malformed JWT must be rejected before D1 user lookup');
+  }
+});
+
+test('cloud JWT verifier rejects oversized token strings before cryptographic processing', async () => {
+  const db = fakeCloudDb('tenant-jwt-length-cap');
+  const response = await worker.fetch(new Request('https://cloud.example/api/versions', {
+    headers: { Authorization: 'Bearer ' + 'a'.repeat(9000) }
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(response.status, 401);
+  assert.equal(db.statements.length, 0);
 });

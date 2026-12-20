@@ -1,0 +1,166 @@
+(function(){
+'use strict';
+const TOKEN_KEY='hesabatak_cloud_token_v1';
+const API_KEY='hesabatak_cloud_api_v1';
+const CACHE_PREFIX='afs_branch_cache_v1:';
+const ACTIVE_PREFIX='afs_active_branch_v1:';
+const DEFAULT_API='https://hesabatak-smart-db.safety15mayhospital.workers.dev';
+const COLLECTIONS=[
+ 'entries','fixedAssets','fixedAssetDepreciations','fixedAssetDisposals',
+ 'hrEmployees','hrAttendance','payrollRuns',
+ 'documents','quotations','salesOrders','purchaseRequisitions','supplierQuotes',
+ 'purchaseOrders','purchaseReceipts','transfers','stockCounts','crmLeads',
+ 'crmTasks','serviceTickets','crmInteractions','vouchers','returns',
+ 'treasuryTransfers','productionOrders','factoryCosts','posSessions'
+];
+let tenantId='offline',branches=[{id:'LOCAL-MAIN',code:'MAIN',name:'الفرع الرئيسي',is_main:true,is_active:true}],activeCode='MAIN',baseline=null,refreshPromise=null;
+const clone=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value));
+function decodeTokenTenant(){
+ try{
+  const token=sessionStorage.getItem(TOKEN_KEY)||'',part=token.split('.')[0];
+  if(!part)return '';
+  const value=part.replace(/-/g,'+').replace(/_/g,'/');
+  const padded=value+'='.repeat((4-value.length%4)%4);
+  const payload=JSON.parse(atob(padded));
+  return typeof payload.tenant==='string'?payload.tenant:'';
+ }catch{return ''}
+}
+function storageTenant(){
+ const tokenTenant=decodeTokenTenant();
+ if(tokenTenant){tenantId=tokenTenant;try{localStorage.setItem('afs_last_tenant_v1',tenantId)}catch{}}
+ else{try{tenantId=localStorage.getItem('afs_last_tenant_v1')||'offline'}catch{tenantId='offline'}}
+ return tenantId;
+}
+function cacheKey(){return CACHE_PREFIX+tenantId}
+function activeKey(){return ACTIVE_PREFIX+tenantId}
+function activeBranch(){return branches.find(x=>x.code===activeCode&&x.is_active!==false)||branches.find(x=>x.code==='MAIN')||branches[0]}
+function emitChange(){
+ const branch=activeBranch();
+ window.dispatchEvent(new CustomEvent('afs-branch-change',{detail:{code:branch?.code||'MAIN',name:branch?.name||'الفرع الرئيسي'}}));
+}
+function setActive(code){
+ const target=branches.find(x=>x.code===String(code)&&x.is_active!==false);
+ if(!target)return false;
+ activeCode=target.code;
+ try{localStorage.setItem(activeKey(),activeCode)}catch{}
+ paintSelector();emitChange();return true;
+}
+function paintSelector(){
+ const select=document.getElementById('afsBranchSelect');if(!select)return;
+ const old=activeCode;select.replaceChildren();
+ branches.filter(x=>x.is_active!==false).forEach(branch=>{
+  const option=document.createElement('option');option.value=branch.code;option.textContent=branch.name+' ('+branch.code+')';select.appendChild(option);
+ });
+ if(branches.some(x=>x.code===old&&x.is_active!==false))select.value=old;
+ else{activeCode=branches.find(x=>x.code==='MAIN'&&x.is_active!==false)?.code||branches[0]?.code||'MAIN';select.value=activeCode;try{localStorage.setItem(activeKey(),activeCode)}catch{}}
+}
+function mountSelector(){
+ if(document.getElementById('afsBranchSwitcher'))return;
+ const host=document.querySelector('.mizan-toolbar')||document.querySelector('.top')||document.querySelector('header');
+ if(!host)return;
+ const wrap=document.createElement('div');wrap.id='afsBranchSwitcher';wrap.className='afs-branch-switcher';
+ wrap.innerHTML='<label for="afsBranchSelect">الفرع النشط</label><select id="afsBranchSelect" aria-label="اختر الفرع النشط"></select><span id="afsBranchStatus" role="status">بيانات الفرع تُحفظ محليًا أولًا.</span>';
+ host.appendChild(wrap);
+ const select=wrap.querySelector('select');select.addEventListener('change',()=>setActive(select.value));
+ paintSelector();
+}
+function loadCache(){
+ try{
+  const parsed=JSON.parse(localStorage.getItem(cacheKey())||'null');
+  if(Array.isArray(parsed)&&parsed.length)branches=parsed.filter(x=>x&&typeof x.code==='string'&&typeof x.name==='string');
+ }catch{}
+ if(!branches.some(x=>x.code==='MAIN'))branches.unshift({id:'LOCAL-MAIN',code:'MAIN',name:'الفرع الرئيسي',is_main:true,is_active:true});
+ try{activeCode=localStorage.getItem(activeKey())||'MAIN'}catch{activeCode='MAIN'}
+ if(!branches.some(x=>x.code===activeCode&&x.is_active!==false))activeCode='MAIN';
+}
+function normalizeApi(){
+ let value=DEFAULT_API;
+ try{value=localStorage.getItem(API_KEY)||DEFAULT_API}catch{}
+ if(window.HesabatakCloudApiBase?.normalize){try{return window.HesabatakCloudApiBase.normalize(value)}catch{}}
+ try{const url=new URL(value);if(url.protocol==='https:')return url.origin.replace(/\/$/,'')}catch{}
+ return DEFAULT_API;
+}
+async function refresh(){
+ if(refreshPromise)return refreshPromise;
+ refreshPromise=(async()=>{
+  storageTenant();loadCache();mountSelector();
+  const token=sessionStorage.getItem(TOKEN_KEY)||'';
+  if(!token){const status=document.getElementById('afsBranchStatus');if(status)status.textContent='وضع محلي؛ الفرع النشط محفوظ على هذا الجهاز.';paintSelector();return {ok:false,reason:'offline'};}
+  try{
+   const response=await fetch(normalizeApi()+'/api/branches',{method:'GET',credentials:'omit',cache:'no-store',headers:{Authorization:'Bearer '+token}});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok)throw Object.assign(new Error(data.error||'تعذر تحميل الفروع.'),{status:response.status});
+   if(!Array.isArray(data.branches)||!data.branches.length)throw new Error('لم يسترجع الخادم فروع الشركة.');
+   branches=data.branches.map(x=>({...x,is_main:x.is_main===true||Number(x.is_main)===1,is_active:x.is_active!==false&&Number(x.is_active)!==0}));
+   if(!branches.some(x=>x.code==='MAIN'))throw new Error('الفرع الرئيسي غير موجود في سجل الشركة.');
+   try{localStorage.setItem(cacheKey(),JSON.stringify(branches))}catch{}
+   try{activeCode=localStorage.getItem(activeKey())||'MAIN'}catch{activeCode='MAIN'}
+   if(!branches.some(x=>x.code===activeCode&&x.is_active))activeCode='MAIN';
+   paintSelector();emitChange();
+   const status=document.getElementById('afsBranchStatus');if(status)status.textContent='تم تحميل '+branches.filter(x=>x.is_active).length+' فرع. الحركات الجديدة تُربط بالفرع المختار.';
+   return {ok:true,branches:clone(branches),activeCode};
+  }catch(error){
+   paintSelector();
+   const status=document.getElementById('afsBranchStatus');
+   if(status)status.textContent=error.status===404?'إدارة الفروع غير مفعّلة على الخادم بعد؛ استخدم الفروع المحفوظة على هذا الجهاز.':'تعذر تحديث الفروع؛ تم استخدام آخر قائمة محفوظة.';
+   return {ok:false,reason:'unavailable',error};
+  }finally{refreshPromise=null;}
+ })();
+ return refreshPromise;
+}
+function recordKey(item,index){
+ if(!item||typeof item!=='object')return 'index:'+index;
+ for(const field of ['id','entryId','ref','code'])if(item[field]!==undefined&&item[field]!==null&&String(item[field])!=='')return field+':'+String(item[field]);
+ return 'index:'+index;
+}
+function bindDatabase(db){baseline=clone(db||{});}
+function prepareSave(db){
+ if(!db||typeof db!=='object')return;
+ if(!baseline)baseline=clone(db);
+ for(const name of COLLECTIONS){
+  if(!Array.isArray(db[name]))continue;
+  const oldRows=Array.isArray(baseline?.[name])?baseline[name]:[];
+  const oldByKey=new Map(oldRows.map((row,index)=>[recordKey(row,index),row]));
+  db[name].forEach((row,index)=>{
+   if(!row||typeof row!=='object'||Array.isArray(row))return;
+   const old=oldByKey.get(recordKey(row,index))||oldRows[index];
+   if(old){row.branchCode=typeof old.branchCode==='string'&&old.branchCode?old.branchCode:(row.branchCode||'MAIN');}
+   else if(typeof row.branchCode!=='string'||!row.branchCode)row.branchCode=activeCode||'MAIN';
+  });
+ }
+}
+function recordSaved(db){baseline=clone(db||{});}
+function rollbackDatabase(db){baseline=clone(db||{});}
+function isCurrent(record){
+ const code=record&&typeof record.branchCode==='string'&&record.branchCode?record.branchCode:'MAIN';
+ return code===activeCode;
+}
+function filter(records){return Array.isArray(records)?records.filter(isCurrent):[];}
+function codeForWarehouse(db,warehouseId){
+ const warehouse=Array.isArray(db?.warehouses)?db.warehouses.find(x=>x.id===warehouseId):null;
+ return warehouse?.branchCode||'MAIN';
+}
+function isWarehouseCurrent(db,warehouse){return isCurrent(warehouse);}
+function visibleWarehouseList(db){return (Array.isArray(db?.warehouses)?db.warehouses:[]).filter(x=>x.active!==false&&isWarehouseCurrent(db,x));}
+function branchQty(product,db){
+ const warehouses=visibleWarehouseList(db);
+ if(!warehouses.length)return 0;
+ const source=product?.warehouseQty||{};
+ return warehouses.reduce((sum,warehouse)=>sum+Number(source[warehouse.id]||0),0);
+}
+function style(){
+ if(document.getElementById('afs-branch-style'))return;
+ const node=document.createElement('style');node.id='afs-branch-style';node.textContent='#afsBranchSwitcher{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:4px 8px;padding:5px 9px;border:1px solid rgba(255,255,255,.24);border-radius:9px;color:inherit;font-size:13px}#afsBranchSwitcher label{color:inherit;font-weight:600}#afsBranchSwitcher select{width:auto;min-width:145px;max-width:230px;padding:6px 9px;border-radius:7px;font:inherit}#afsBranchStatus{font-size:11px;opacity:.85;max-width:310px}';
+ document.head.appendChild(node);
+}
+function init(){
+ style();storageTenant();loadCache();mountSelector();paintSelector();
+ refresh();
+}
+window.HesabatakBranchContext={
+ refresh,getActiveCode:()=>activeCode,getActive:activeBranch,setActive,
+ bindDatabase,prepareSave,recordSaved,rollbackDatabase,
+ isCurrent,filter,codeForWarehouse,isWarehouseCurrent,visibleWarehouseList,branchQty
+};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+})();

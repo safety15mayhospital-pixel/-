@@ -2012,7 +2012,11 @@ test('module restore validates revisions and performs an owner-checked compare-a
   const update = statements.find(statement => statement.sql.startsWith('UPDATE tenant_module_data'));
   assert.ok(update.sql.includes('FROM tenant_module_data_versions'));
   assert.ok(update.sql.includes("is_active=1 AND role='owner'"));
-  assert.deepEqual(update.args, [tenantId, 'inventory', 1, result.updatedAt, tenantId, 'inventory', 3, tenantId, 'inventory', 1, userId, tenantId]);
+  assert.equal(update.args[0], tenantId);
+  assert.equal(update.args[1], 'inventory');
+  assert.equal(update.args[2], 1);
+  assert.equal(update.args[3], result.updatedAt);
+  assert.deepEqual(update.args.slice(4), [tenantId, 'inventory', 3, tenantId, 'inventory', 1, userId, tenantId]);
   assert.deepEqual(result.payload, { items: [{ sku: 'RESTORED', qty: 2 }] });
   assert.ok(update.sql.includes('RETURNING revision,payload,updated_at'), 'restore must return the committed snapshot without a second network read');
 });
@@ -2062,7 +2066,7 @@ test('module history UI compares all cloud modules and backs up locally before r
   assert.ok(source.includes('guard.hasInteracted()'));
   assert.ok(source.includes('Promise.all(WRITABLE.map(name => cloud.read(name)))'));
   assert.ok(source.indexOf('localStorage.setItem(backupKey') < source.indexOf('cloud.restore(module'));
-  assert.ok(source.includes('mergeLegacyLedger({ ...localModules, [module]: restored.payload })'));
+  assert.ok(source.includes('mergeLegacyLedger({ ...localModules, [module]: result.payload })'));
   assert.ok(source.includes('localStorage.setItem(LEDGER_KEY, JSON.stringify(nextLedger))'));
   assert.ok(source.includes("dispatchEvent?.(new Event('hesabatak:cloud-snapshot-updated'))"));
   assert.ok(page.indexOf('module-history.mjs') > page.indexOf('ledger-cloud.mjs'));

@@ -1834,3 +1834,16 @@ test('cloud login uses a constant-time text comparison for derived password hash
   assert.ok(source.includes('return Boolean(user)&&constantTimeTextEqual(digest,user.password_hash)'));
   assert.ok(!source.includes('digest!==row.password_hash'), 'login must not use an early-exit string comparison for password hashes');
 });
+
+test('cloud authentication fails closed for every non-active database flag representation', async () => {
+  const tenantId = 'tenant-active-flag-strict';
+  const token = await testCloudToken('user-active-flag-strict', tenantId, 'owner');
+  for (const isActive of [0, false, '0', null, 'inactive', 2]) {
+    const db = fakeCloudDb(tenantId, [], 1, 'owner', isActive);
+    const response = await worker.fetch(new Request('https://cloud.example/api/versions', {
+      headers: { Authorization: 'Bearer ' + token }
+    }), { DB: db, SESSION_SECRET: 'test-secret' });
+    assert.equal(response.status, 401, 'non-active flag ' + String(isActive) + ' must not authenticate');
+    assert.equal(db.statements.length, 1, 'inactive users must stop after current-user lookup');
+  }
+});

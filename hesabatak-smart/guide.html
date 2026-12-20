@@ -16,9 +16,13 @@ main{max-width:1120px;margin:22px auto;padding:0 16px 48px}.intro,.section,.warn
 table{width:100%;border-collapse:collapse;margin:10px 0}th,td{border:1px solid #e4e9ee;padding:9px;text-align:right;line-height:1.7}th{background:#fff1cb;color:#5d430d}
 @media(max-width:700px){.grid{grid-template-columns:1fr}header h1{font-size:21px}.mizan-menu summary{padding:9px}.section{padding:14px}}
 </style>
-</head>
+<style id="mizan-sticky-navigation">
+.mizan-sticky-nav{position:sticky;top:0;z-index:1000;isolation:isolate;width:100%;background:#f4f4f4;box-shadow:0 2px 5px #00000018}
+.mizan-sticky-nav .mizan-menu{position:relative;top:auto;z-index:50}
+.mizan-sticky-nav .mizan-toolbar{position:relative;top:auto;z-index:1}
+</style></head>
 <body>
-<div class="mizan-menu" aria-label="القوائم الرئيسية">
+<div class="mizan-sticky-nav"><div class="mizan-menu" aria-label="القوائم الرئيسية">
   <details><summary>ملف</summary><div class="mizan-drop"><a href="index.html">الرئيسية</a><a href="modules.html">كل أقسام البرنامج</a><a href="guide.html">دليل التشغيل والعمل</a></div></details>
   <details><summary>بيانات أساسية</summary><div class="mizan-drop"><a href="operations.html#products">الأصناف والأسعار</a><a href="operations.html#parties">العملاء والموردون</a><a href="operations.html#warehouses">المخازن</a><a href="accounting.html#accounts">دليل الحسابات</a></div></details>
   <details><summary>الحسابات</summary><div class="mizan-drop"><a href="accounting.html#journal">قيود اليومية</a><a href="accounting.html#balance">ميزان المراجعة</a><a href="accounting.html#ledger">الأستاذ العام</a><a href="accounting.html#statement">كشف الحساب</a><a href="accounting.html#income">قائمة الدخل</a><a href="accounting.html#position">المركز المالي</a></div></details>
@@ -33,7 +37,7 @@ table{width:100%;border-collapse:collapse;margin:10px 0}th,td{border:1px solid #
 </div>
 <div class="mizan-toolbar" aria-label="شريط الأدوات السريع">
   <a href="index.html"><span>⌂</span> الرئيسية</a><a href="operations.html#products"><span>▦</span> صنف جديد</a><a href="accounting.html#journal"><span>▤</span> قيد يومية</a><a href="operations.html#doc"><span>▣</span> فاتورة بيع/شراء</a><a href="operations.html#vouchers"><span>⇄</span> قبض/صرف</a><a href="accounting.html#balance"><span>▥</span> التقارير</a><a href="guide.html"><span>؟</span> دليل التشغيل</a>
-</div>
+</div></div>
 <header><h1>دليل التشغيل والعمل على حساباتك سمارت</h1><p>شرح عملي خطوة بخطوة لتأسيس البرنامج وتشغيل الحسابات والمبيعات والمخازن والكاشير والتقارير في مصر.</p></header>
 <main>
 <section class="intro">

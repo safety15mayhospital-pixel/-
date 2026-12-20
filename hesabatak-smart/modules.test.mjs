@@ -2031,7 +2031,9 @@ function transactionCloudDb(options={}) {
     if(sql.includes("SELECT tenant_id,role,is_active FROM users WHERE id=?"))return {tenant_id:tenantId,role,is_active:isActive};
     if(sql.includes("SELECT can_read,can_write FROM tenant_module_permissions"))return permissions.find(row=>row.tenant_id===this.args[0]&&row.user_id===this.args[1]&&row.module_key===this.args[2])||null;
     return null;
-   }};statements.push(statement);return statement;},
+   },
+   async all(){return {results:[{id:"branch-main",code:"MAIN"}]};}
+  };statements.push(statement);return statement;},
   async batch(batchStatements){
    batchCalls++;
    const snapshot=JSON.parse(JSON.stringify(moduleRows));let lastChanges=1;const results=[];

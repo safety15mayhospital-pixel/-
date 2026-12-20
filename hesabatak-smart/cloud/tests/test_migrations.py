@@ -449,5 +449,54 @@ class D1MigrationTests(unittest.TestCase):
         self.assertEqual(current["revision"], 25)
         self.assertEqual(current["payload"], '{"value":25}')
 
+
+    def test_restore_style_update_archives_live_revision_before_replacing_payload(self):
+        self.db.execute(
+            """INSERT INTO tenant_module_data(tenant_id,module_key,revision,payload,updated_at)
+               VALUES(?,?,?,?,?)""",
+            ("tenant-a", "sales", 3, '{"value":"live-v3"}', "time-v3"),
+        )
+        self.db.executemany(
+            """INSERT INTO tenant_module_data_versions
+               (tenant_id,module_key,revision,payload,updated_at,archived_at)
+               VALUES(?,?,?,?,?,?)""",
+            [
+                ("tenant-a", "sales", 1, '{"value":"old-v1"}', "time-v1", "archived-v1"),
+                ("tenant-a", "sales", 2, '{"value":"old-v2"}', "time-v2", "archived-v2"),
+            ],
+        )
+        with self.db:
+            self.db.execute(
+                """UPDATE tenant_module_data
+                   SET payload=(
+                         SELECT payload FROM tenant_module_data_versions
+                          WHERE tenant_id=? AND module_key=? AND revision=?
+                       ),
+                       revision=revision+1,
+                       updated_at=?
+                   WHERE tenant_id=? AND module_key=? AND revision=?
+                     AND EXISTS(
+                       SELECT 1 FROM tenant_module_data_versions
+                        WHERE tenant_id=? AND module_key=? AND revision=?
+                     )""",
+                ("tenant-a", "sales", 1, "restore-time",
+                 "tenant-a", "sales", 3,
+                 "tenant-a", "sales", 1),
+            )
+        current = self.module_row("tenant-a", "sales")
+        self.assertEqual(tuple(current), (4, '{"value":"old-v1"}'))
+        archived_live = self.db.execute(
+            """SELECT payload,updated_at FROM tenant_module_data_versions
+               WHERE tenant_id=? AND module_key=? AND revision=3""",
+            ("tenant-a", "sales"),
+        ).fetchone()
+        self.assertEqual(tuple(archived_live), ('{"value":"live-v3"}', "time-v3"))
+        self.assertEqual(
+            self.db.execute(
+                "SELECT COUNT(*) FROM tenant_module_data_versions WHERE tenant_id='tenant-a' AND module_key='sales'"
+            ).fetchone()[0],
+            3,
+        )
+
 if __name__ == "__main__":
     unittest.main()

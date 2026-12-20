@@ -2088,3 +2088,12 @@ test('module client refuses to restore the read-only reports module before netwo
   await assert.rejects(client.restore('reports', 4, 2), /للقراءة فقط/);
   assert.equal(calls, 0);
 });
+
+test('module history migration has an atomic archive trigger and bounded retention', () => {
+  const migration = read('cloud/migrations/0006_module_data_versions.sql');
+  assert.match(migration, /PRIMARY KEY \(tenant_id, module_key, revision\)/);
+  assert.match(migration, /FOREIGN KEY \(tenant_id, module_key\)/);
+  assert.match(migration, /AFTER UPDATE ON tenant_module_data/);
+  assert.match(migration, /OLD\.revision <> NEW\.revision/);
+  assert.match(migration, /ORDER BY revision DESC LIMIT 20/);
+});

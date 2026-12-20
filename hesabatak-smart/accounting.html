@@ -64,6 +64,11 @@ td,th{border-color:#eadcb7!important}
 </main>
 <script>
 const KEY='hesabatak_double_entry_v1';
+function localISODate(date=new Date()){
+ const local=new Date(date.getTime()-date.getTimezoneOffset()*60000);
+ return local.toISOString().slice(0,10);
+}
+
 const seed=[['1110','الصندوق','asset'],['1120','البنك','asset'],['1130','العملاء','asset'],['1140','المخزون','asset'],['2110','الموردون','liability'],['3110','رأس المال','equity'],['4110','إيرادات المبيعات','revenue'],['4120','إيرادات الخدمات','revenue'],['5110','تكلفة المبيعات','expense'],['5210','مصروفات تشغيلية','expense'],['5220','الرواتب','expense'],['5290','فروق تكلفة مرتجعات المشتريات','expense']];
 let db=JSON.parse(localStorage.getItem(KEY)||'null')||{accounts:seed.map(([code,name,type])=>({code,name,type,active:true})),entries:[],next:1};
 const save=()=>localStorage.setItem(KEY,JSON.stringify(db)),fmt=n=>(n/100).toLocaleString('ar-EG',{minimumFractionDigits:2,maximumFractionDigits:2}),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),normal=t=>['asset','expense'].includes(t)?1:-1;
@@ -88,7 +93,7 @@ async function syncCloudMutation(beforeSnapshot,afterSnapshot){
 }
 
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('primary',x===b));document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id===b.dataset.view));render();if(b.dataset.view==='statement')renderStatement();if(b.dataset.view==='ledger')renderGeneralLedger();if(b.dataset.view==='income')renderIncome();if(b.dataset.view==='position')renderBalanceSheet()});
-document.getElementById('jdate').value=new Date().toISOString().slice(0,10);
+document.getElementById('jdate').value=localISODate();
 function addLine(){const d=document.createElement('div');d.className='line';d.innerHTML='<select class="acc">'+db.accounts.filter(a=>a.active!==false).map(a=>'<option value="'+esc(a.code)+'">'+esc(a.code+' - '+a.name)+'</option>').join('')+'</select><input class="debit" type="number" min="0" step=".01" placeholder="مدين بالجنيه"><input class="credit" type="number" min="0" step=".01" placeholder="دائن بالجنيه"><input class="memo" placeholder="ملاحظة (اختياري)">';d.querySelectorAll('input').forEach(x=>x.oninput=totals);document.getElementById('lines').append(d);totals()}
 function totals(){let d=0,c=0;document.querySelectorAll('.line').forEach(x=>{d+=Math.round(Number(x.querySelector('.debit').value||0)*100);c+=Math.round(Number(x.querySelector('.credit').value||0)*100)});document.getElementById('totals').textContent='المدين: '+fmt(d)+' ج.م | الدائن: '+fmt(c)+' ج.م | الفرق: '+fmt(d-c)+' ج.م';return [d,c]}
 document.getElementById('addline').onclick=addLine;

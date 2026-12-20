@@ -1482,3 +1482,23 @@ test('POS checkout locks against repeated submit and generates non-colliding rec
   assert.ok(html.includes('if(checkoutSaving)return;checkoutSaving=true;'));
   assert.ok(html.includes('finally{checkoutSaving=false;submitButton.disabled=false}'));
 });
+
+
+test('date defaults use the local calendar date instead of UTC', () => {
+  const operations = read('operations.html');
+  const start = operations.indexOf('function localISODate(');
+  const end = operations.indexOf("const seeds=", start);
+  assert.ok(start >= 0 && end > start, 'local date helper must be defined before the operations seed data');
+  const localISODate = runInNewContext('(() => {' + operations.slice(start, end) + '; return localISODate; })()');
+  const cairoJustAfterMidnight = {
+    getTime: () => Date.parse('2026-12-19T22:30:00.000Z'),
+    getTimezoneOffset: () => -120
+  };
+  assert.equal(localISODate(cairoJustAfterMidnight), '2026-12-20');
+  for (const page of ['operations.html', 'pos.html', 'production.html', 'accounting.html']) {
+    const html = read(page);
+    assert.ok(html.includes('function localISODate('), page + ' must define local date helper');
+    assert.ok(!html.includes("new Date().toISOString().slice(0,10)"), page + ' must not derive the default calendar date from UTC');
+    assert.ok(html.includes('localISODate()'), page + ' must use the local date for current-day defaults');
+  }
+});

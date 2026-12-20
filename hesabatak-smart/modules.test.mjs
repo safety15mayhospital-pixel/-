@@ -1907,6 +1907,20 @@ test('module inventory API exposes only assigned warehouse stock and preserves o
   assert.equal(saved.products[0].qty, 18);
 });
 
+test('only the company owner can restore a whole module snapshot across branches', async () => {
+  const tenantId = 'tenant-branch-restore';
+  const db = fakeCloudDb(tenantId, [], 1, 'accountant');
+  const token = await testCloudToken('user-branch-restore-staff', tenantId);
+  const response = await worker.fetch(new Request('https://cloud.example/api/modules/accounting/restore', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ expectedRevision: 8, targetRevision: 4 }),
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(response.status, 403);
+  assert.equal(db.statements.some(statement => statement.sql.startsWith('UPDATE tenant_module_data')), false,
+    'employees must not restore a whole-company module payload');
+});
+
 test('module data reads use only the requested tenant module store and never fall back to legacy company data',async()=>{
  const tenantId="tenant-module-owner",db=moduleCloudDb({tenantId,moduleRows:{inventory:{revision:3,payload:JSON.stringify({items:[{sku:"A-1",qty:5}]}),updated_at:"2026-12-19T00:00:00.000Z"}}});
  const token=await testCloudToken("user-module-owner",tenantId);

@@ -95,14 +95,15 @@ test('Al-Fath Smart identity is applied consistently across all application page
     assert.ok(html.includes('href="brand.css"'), `missing shared brand stylesheet in ${page}`);
     assert.ok(html.includes('href="manifest.webmanifest"'), `missing app manifest in ${page}`);
     assert.ok(html.includes('src="brand-mark.svg"'), `missing Al-Fath Smart logo in ${page}`);
-    assert.ok(html.includes('brand-identity-v2.css'), `missing identity stylesheet in ${page}`);
+    assert.ok(html.includes('brand-identity-v3.css'), `missing refined identity stylesheet in ${page}`);
+    assert.ok(html.includes('family=Alexandria'), `missing Alexandria heading font in ${page}`);
     assert.ok(html.includes('شركة الفتح للأنظمة الذكية'), `missing company attribution in ${page}`);
   }
-  const css = read('brand-identity-v2.css');
+  const css = read('brand-identity-v3.css');
   assert.ok(css.includes('--afs-night:#14213e'));
   assert.ok(css.includes('--afs-cyan:#20b8d2'));
   const logo = read('brand-mark.svg');
-  assert.ok(logo.includes('<svg') && logo.includes('viewBox="0 0 160 160"'));
+  assert.ok(logo.includes('<svg') && logo.includes('viewBox="0 0 460 498"'));
   const manifest = JSON.parse(read('manifest.webmanifest'));
   assert.equal(manifest.name, 'الفتح سمارت - نظام الإدارة والحسابات الذكي');
   assert.equal(manifest.short_name, 'الفتح سمارت');

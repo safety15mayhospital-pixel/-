@@ -136,6 +136,46 @@ test('guide documents the purchase order, receipt and supplier invoice controls'
   assert.ok(guide.includes('ولا تُضاف الكمية للمخزون مرة ثانية'));
 });
 
+test('CRM leads, tasks, service tickets and interaction history are isolated in the parties module', () => {
+  const ledger = {
+    accounts: [],
+    entries: [],
+    parties: [{ name: 'عميل تجريبي', kind: 'customer', phone: '01000000000' }],
+    crmLeads: [{ id: 'LEAD-000001', name: 'فرصة تجريبية', stage: 'تفاوض', estimatedValueMinor: 125000 }],
+    crmTasks: [{ id: 'TASK-000001', title: 'اتصال بالعميل', status: 'مفتوحة' }],
+    serviceTickets: [{ id: 'SRV-000001', customerName: 'عميل تجريبي', status: 'جديد' }],
+    crmInteractions: [{ id: 'ACT-000001', relatedName: 'فرصة تجريبية', summary: 'تم التواصل' }]
+  };
+  const split = splitLegacyLedger(ledger);
+  for (const field of ['crmLeads','crmTasks','serviceTickets','crmInteractions']) {
+    assert.deepEqual(split.parties[field], ledger[field]);
+  }
+  assert.deepEqual(mergeLegacyLedger(split), ledger);
+});
+
+test('operations page provides CRM pipeline, scheduled tasks, customer interactions and after-sales tickets', () => {
+  const html = read('operations.html');
+  for (const id of ['crm','crmLeadName','crmLeadPhone','crmLeadService','crmLeadStage','crmLeadNextFollowUp','saveCrmLead','crmLeadsList','crmTaskRelated','crmTaskTitle','crmTaskDate','saveCrmTask','crmTasksList','serviceTicketCustomer','serviceTicketIssue','saveServiceTicket','serviceTicketsList','crmInteractionRelated','crmInteractionSummary','saveCrmInteraction','crmInteractionsList']) {
+    assert.ok(html.includes(`id="${id}"`), `missing CRM workflow element: ${id}`);
+  }
+  for (const token of ['function renderCRMWorkspace()', 'async function saveCrmLead()', 'async function saveCrmTask()', 'async function saveServiceTicket()', 'async function saveCrmInteraction()', 'async function convertCrmLead(', 'async function completeCrmTask(', 'async function syncCloudMutation(beforeSnapshot,afterSnapshot)']) {
+    assert.ok(html.includes(token), `missing CRM workflow behavior: ${token}`);
+  }
+  const adapter = read('module-data.mjs');
+  for (const field of ['crmLeads','crmTasks','serviceTickets','crmInteractions']) {
+    assert.ok(adapter.includes(`${field}:"parties"`), `${field} must sync through the customer module`);
+  }
+  assert.ok(html.includes('operations.html#crm') || html.includes('data-v="crm"'), 'CRM navigation must be available');
+});
+
+test('guide documents CRM pipeline, customer follow-up and after-sales tickets', () => {
+  const guide = read('guide.html');
+  assert.ok(guide.includes('operations.html#crm'));
+  assert.ok(guide.includes('فرص البيع'));
+  assert.ok(guide.includes('بلاغات الصيانة'));
+  assert.ok(guide.includes('تحويل الفرصة إلى عميل'));
+});
+
 test('home page links to every existing major module without changing its data key', () => {
   const html = read('index.html');
   for (const page of ['accounting.html', 'operations.html', 'pos.html', 'production.html', 'team.html', 'modules.html']) {

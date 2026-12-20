@@ -2557,7 +2557,7 @@ test('atomic module endpoint caps the streamed JSON request before parsing or st
 
 test('module cloud client exposes only allowlisted module APIs and keeps legacy storage untouched', () => {
  const source=read('module-cloud.js');
- assert.ok(source.includes("globalThis.HesabatakModuleCloud=Object.freeze({modules:MODULES,read,readLegacyCompany,write,transaction,initialize,listVersions,restore,mergeAppendOnlyParties,syncParties,tenantStatus,markLocalTenant})"));
+ assert.ok(source.includes("globalThis.HesabatakModuleCloud=Object.freeze({modules:MODULES,read,readLegacyCompany,backfillLegacy,write,transaction,initialize,listVersions,restore,mergeAppendOnlyParties,syncParties,tenantStatus,markLocalTenant})"));
  assert.ok(source.includes("'/api/modules/'+module+'/data'"));
  assert.ok(source.includes("'/api/modules/transaction'"));
  assert.ok(source.includes("sessionStorage.getItem(TOKEN_KEY)"));
@@ -2819,28 +2819,30 @@ test('Pages upload and deployment use one unique artifact name for each workflow
  assert.ok(workflow.includes('artifact_name: '+uniqueName));
 });
 
-test('owner-triggered module initialization compares snapshots, backs up locally, and requires confirmation', async() => {
+test('owner-triggered cloud backfill imports the server legacy snapshot without uploading local device data', async() => {
   const init = read('module-initialize.mjs');
   const client = read('module-cloud.js');
   const cloud = read('cloud-sync.js');
   const workerSource = read('cloud/src/worker.js');
   for (const fragment of [
-    "import { splitLegacyLedger } from './module-data.mjs'",
-    'cloud.read(module)',
-    'samePayload(snapshot.payload, localPayloads[module])',
-    'localStorage.setItem(backupKey, JSON.stringify(backup))',
-    'if (!confirmed)',
-    'cloud.initialize(updates,{allowCrossTenantImport:requiresTenantImport})'
-  ]) assert.ok(init.includes(fragment), 'missing safe module initialization behavior: ' + fragment);
-  await assert.doesNotReject(() => import('./module-initialize.mjs'), 'module initialization browser module must parse safely in Node');
-  assert.ok(init.includes("const isOperationsPage = Boolean(globalThis.document?.getElementById?.('saveDoc'))"), 'initialization must be restricted to the operations page with the full ledger initialized');
-  assert.ok(init.includes('if (button && status && isOperationsPage)') && init.includes('else if (button)'), 'hide module initialization on all other pages');
-  assert.ok(client.includes("request('/api/modules/initialize','POST',{updates:normalized})"), 'module client must call the dedicated initialization endpoint');
-  assert.ok(cloud.includes('id="hscInitModules"'), 'cloud panel must expose the explicit initialization action');
-  assert.ok(cloud.includes("$('hscInitModules').hidden=!token||!document.getElementById('saveDoc')"), 'the cloud panel must show initialization only on the full operations page');
-  assert.ok(workerSource.includes('path==="/api/modules/initialize"') && workerSource.includes('!canManageCompanyData(session)'), 'Worker must enforce owner-only initialization');
+    'cloud.backfillLegacy()',
+    'localStorage',
+    'ترحيل بيانات الشركة القديمة',
+    'result.sourceRevision',
+    'legacySnapshotPreserved'
+  ]) {
+    if (fragment === 'localStorage') assert.ok(!init.includes(fragment), 'backfill UI must not upload or alter local ledger data');
+    else assert.ok(init.includes(fragment), 'missing safe cloud backfill behavior: ' + fragment);
+  }
+  await assert.doesNotReject(() => import('./module-initialize.mjs'), 'cloud backfill browser module must parse safely in Node');
+  assert.ok(init.includes("const isOperationsPage = Boolean(globalThis.document?.getElementById?.('saveDoc'))"), 'backfill action must be restricted to the operations page');
+  assert.ok(init.includes('if (button && status && isOperationsPage)') && init.includes('else if (button)'), 'hide backfill action on all other pages');
+  assert.ok(client.includes("request('/api/modules/backfill','POST',{})"), 'module client must call the dedicated server backfill endpoint');
+  assert.ok(client.includes('backfillLegacy,write'), 'module client must expose the owner backfill method');
+  assert.ok(cloud.includes('id="hscInitModules"') && cloud.includes('ترحيل بيانات الشركة القديمة'), 'cloud panel must expose a clearly named migration action');
+  assert.ok(workerSource.includes('path==="/api/modules/backfill"') && workerSource.includes('!canManageCompanyData(session)'), 'Worker must enforce owner-only backfill');
   for (const page of ['index.html','operations.html','pos.html','accounting.html','production.html']) {
-    assert.ok(read(page).includes('<script type="module" src="module-initialize.mjs"></script>'), page + ' must load the owner initialization action');
+    assert.ok(read(page).includes('<script type="module" src="module-initialize.mjs"></script>'), page + ' must load the owner backfill action');
   }
 });
 
@@ -3547,12 +3549,15 @@ test('cloud sync reconciles the tenant marker on startup and blocks automatic or
  assert.ok(cloud.includes('localStorage.setItem(LOCAL_TENANT,binding.sessionTenant)'));
 });
 
-test('owner module initializer asks separately before importing data bound to another company', () => {
+test('owner module backfill imports only the signed-in company cloud snapshot and never overwrites initialized modules', () => {
  const init=read('module-initialize.mjs');
- assert.ok(init.includes('const tenantStatus=typeof cloud.tenantStatus'));
- assert.ok(init.includes('const requiresTenantImport=Boolean(tenantStatus&&(tenantStatus.mismatch||(tenantStatus.unbound&&hasLocalBusinessData)))'));
- assert.ok(init.includes('تنبيه فصل الشركات'));
- assert.ok(init.includes('cloud.initialize(updates,{allowCrossTenantImport:requiresTenantImport})'));
+ const worker=read('cloud/src/worker.js');
+ assert.ok(init.includes('cloud.backfillLegacy()'));
+ assert.ok(worker.includes('FROM app_data WHERE tenant_id=?'));
+ assert.ok(worker.includes('FROM tenant_module_data WHERE tenant_id=?'));
+ assert.ok(worker.includes('NOT EXISTS(SELECT 1 FROM tenant_module_data WHERE tenant_id=?)'));
+ assert.ok(worker.includes('legacySnapshotPreserved:true'));
+ assert.ok(!init.includes('localStorage'));
 });
 
 

@@ -1306,8 +1306,11 @@ test('module cloud client exposes only allowlisted module APIs and keeps legacy 
  assert.ok(source.includes("'/api/modules/transaction'"));
  assert.ok(source.includes("sessionStorage.getItem(TOKEN_KEY)"));
  assert.ok(!source.includes("'/api/data'"));
- assert.ok(!source.includes('localStorage.setItem('));
- assert.ok(!source.includes('localStorage.removeItem('));
+ assert.ok(source.includes("localStorage.setItem(LOCAL_TENANT_KEY,status.sessionTenant)"), 'the adapter may persist only the tenant binding, never ledger contents');
+ assert.ok(!source.includes("localStorage.setItem('hesabatak_smart_v1'"));
+ assert.ok(!source.includes("localStorage.setItem('hesabatak_double_entry_v1'"));
+ assert.ok(!source.includes("localStorage.removeItem('hesabatak_smart_v1'"));
+ assert.ok(!source.includes("localStorage.removeItem('hesabatak_double_entry_v1'"));
  assert.ok(source.includes("credentials:'omit'"));
 });
 

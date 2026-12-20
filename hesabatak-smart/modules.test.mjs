@@ -90,7 +90,7 @@ test('pending purchase receipts are limited to the active branch', () => {
     { id: 'R-S', branchCode: 'SOUTH', orderId: 'PO-1', items: [{ qty: 8, invoicedQty: 0, sku: 'S' }] },
   ] };
   const window = { HesabatakBranchContext: { filter: (rows) => rows.filter((row) => row.branchCode === 'NORTH') } };
-  const pending = runInNewContext('(' + source + ')', { db, window });
+  const pending = runInNewContext('(' + source + ')', { db, window, purchaseReceiptItemBilledQty: (item) => item.invoiceEntryId ? Number(item.qty || 0) : Number(item.invoicedQty || 0) });
   assert.deepEqual(JSON.parse(JSON.stringify(pending('PO-1'))).map((row) => row.sku), ['N']);
 });
 
@@ -317,7 +317,7 @@ test('accounting page provides attendance, payroll posting and payment with dupl
   for (const id of ['hr','hrEmployeeName','hrEmployeeSalary','saveHrEmployee','hrAttendanceEmployee','hrAttendanceDate','hrAttendanceStatus','saveHrAttendance','payrollMonth','generatePayroll','payrollRunDetails','postPayrollRun','payPayrollRun']) {
     assert.ok(html.includes(`id="${id}"`), `missing HR/payroll element: ${id}`);
   }
-  for (const token of ['function renderHRWorkspace()', 'async function saveHrEmployee()', 'async function saveHrAttendance()', 'async function generatePayroll()', 'async function postPayrollRun()', 'async function payPayrollRun()', "db.payrollRuns.some(x=>x.month===month)", "accountCode:'2130'", "accountCode:'5220'"]) {
+  for (const token of ['function renderHRWorkspace()', 'async function saveHrEmployee()', 'async function saveHrAttendance()', 'async function generatePayroll()', 'async function postPayrollRun()', 'async function payPayrollRun()', "window.HesabatakBranchContext.filter(db.payrollRuns).some(x=>x.month===month)", "accountCode:'2130'", "accountCode:'5220'"]) {
     assert.ok(html.includes(token), `missing HR/payroll behavior: ${token}`);
   }
   const adapter = read('module-data.mjs');

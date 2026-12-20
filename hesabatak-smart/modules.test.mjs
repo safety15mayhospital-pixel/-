@@ -2046,3 +2046,17 @@ test('module cloud client lists module history and restores with the expected li
   await assert.rejects(client.restore('inventory', 4, 0), /غير صالحة/);
   await assert.rejects(client.listVersions('unknown'), /غير معتمدة/);
 });
+
+test('module history UI compares all cloud modules and backs up locally before restoring', async () => {
+  const source = read('module-history.mjs');
+  const page = read('operations.html');
+  assert.ok(source.includes("import { splitLegacyLedger, mergeLegacyLedger } from './module-data.mjs'"));
+  assert.ok(source.includes('guard.hasInteracted()'));
+  assert.ok(source.includes('Promise.all(WRITABLE.map(name => cloud.read(name)))'));
+  assert.ok(source.indexOf('localStorage.setItem(backupKey') < source.indexOf('cloud.restore(module'));
+  assert.ok(source.includes('mergeLegacyLedger({ ...localModules, [module]: restored.payload })'));
+  assert.ok(source.includes('localStorage.setItem(LEDGER_KEY, JSON.stringify(nextLedger))'));
+  assert.ok(source.includes("dispatchEvent?.(new Event('hesabatak:cloud-snapshot-updated'))"));
+  assert.ok(page.indexOf('module-history.mjs') > page.indexOf('ledger-cloud.mjs'));
+  await assert.doesNotReject(() => import('./module-history.mjs'));
+});

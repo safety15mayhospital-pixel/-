@@ -22,9 +22,10 @@ function makeHarness() {
   const window = { location: { reload() { reloads++; } }, confirm: () => true };
   runInNewContext(guardSource, { document, window });
   const fire = (type, target) => { for (const handler of listeners.get(type) || []) handler({ type, target }); };
-  const target = ({ cloud = false, button = false } = {}) => ({
+  const target = ({ cloud = false, history = false, button = false } = {}) => ({
     closest(selector) {
       if (selector === '#hesabatakCloudPanel') return cloud ? {} : null;
+      if (selector === '#hsmModuleHistoryPanel') return history ? {} : null;
       if (selector.includes('button')) return button ? {} : null;
       return null;
     }
@@ -78,4 +79,12 @@ test('simple ledger date defaults use the browser local calendar date', async ()
   assert.equal(localISODate(cairoMidnight), '2026-12-20');
   assert.equal((html.match(/localISODate\(\)/g) || []).length, 2);
   assert.ok(!html.includes("new Date().toISOString().slice(0,10)"));
+});
+
+test('module history panel interactions are not mistaken for unsaved business edits', () => {
+  const h = makeHarness();
+  h.fire('input', h.target({ history: true }));
+  h.fire('click', h.target({ history: true, button: true }));
+  assert.equal(h.window.HesabatakCloudReloadGuard.hasInteracted(), false);
+  assert.equal(h.window.HesabatakCloudReloadGuard.deferReload(), false);
 });

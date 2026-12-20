@@ -3,7 +3,7 @@
   const win = globalThis.window || globalThis;
   if (!doc?.addEventListener) return;
   let interacted = false;
-  const insideCloudPanel = target => Boolean(target?.closest?.('#hesabatakCloudPanel'));
+  const insideCloudPanel = target => Boolean(target?.closest?.('#hesabatakCloudPanel') || target?.closest?.('#hsmModuleHistoryPanel'));
   const markInteraction = event => { if (!insideCloudPanel(event?.target)) interacted = true; };
   doc.addEventListener('input', markInteraction, true);
   doc.addEventListener('change', markInteraction, true);
@@ -35,5 +35,5 @@
     }
     return true;
   }
-  win.HesabatakCloudReloadGuard = Object.freeze({ deferReload });
+  win.HesabatakCloudReloadGuard = Object.freeze({ deferReload, hasInteracted: () => interacted });
 })();

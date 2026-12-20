@@ -1278,7 +1278,7 @@ test('atomic module endpoint caps the streamed JSON request before parsing or st
 
 test('module cloud client exposes only allowlisted module APIs and keeps legacy storage untouched', () => {
  const source=read('module-cloud.js');
- assert.ok(source.includes("globalThis.HesabatakModuleCloud=Object.freeze({modules:MODULES,read,write,transaction,initialize,mergeAppendOnlyParties,syncParties})"));
+ assert.ok(source.includes("globalThis.HesabatakModuleCloud=Object.freeze({modules:MODULES,read,write,transaction,initialize,listVersions,restore,mergeAppendOnlyParties,syncParties})"));
  assert.ok(source.includes("'/api/modules/'+module+'/data'"));
  assert.ok(source.includes("'/api/modules/transaction'"));
  assert.ok(source.includes("sessionStorage.getItem(TOKEN_KEY)"));
@@ -2008,7 +2008,7 @@ test('module restore validates revisions and performs an owner-checked compare-a
   assert.deepEqual({ module: result.module, revision: result.revision, restoredFrom: result.restoredFrom }, { module: 'inventory', revision: 4, restoredFrom: 1 });
   const update = statements.find(statement => statement.sql.startsWith('UPDATE tenant_module_data'));
   assert.ok(update.sql.includes('FROM tenant_module_data_versions'));
-  assert.ok(update.sql.includes("u.is_active=1 AND u.role='owner'"));
+  assert.ok(update.sql.includes("is_active=1 AND role='owner'"));
   assert.deepEqual(update.args, [tenantId, 'inventory', 1, result.updatedAt, tenantId, 'inventory', 3, tenantId, 'inventory', 1, userId, tenantId]);
 });
 

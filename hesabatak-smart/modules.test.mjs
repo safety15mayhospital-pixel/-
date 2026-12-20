@@ -3611,7 +3611,9 @@ test('module cloud client validates the legacy company package shape', async () 
 test('new-device download requires all modules or none, backs up before replacing local storage, and records the company baseline', () => {
   const source = read('module-history.mjs');
   assert.ok(source.includes('cloud.readLegacyCompany()'));
+  assert.ok(source.includes('if (error?.status !== 404 && error?.status !== 403) throw error'), 'employee accounts must continue to filtered module reads when the owner-only legacy package is forbidden');
   assert.ok(source.includes('Promise.all(WRITABLE.map(module => cloud.read(module)))'));
+  assert.ok(source.includes('الوحدات والفروع المصرح بها لهذا الحساب'), 'download feedback must state that the local snapshot is filtered by server permissions');
   assert.ok(source.includes('initializedCount !== 0 && initializedCount !== WRITABLE.length'));
   assert.ok(source.includes('mergeLegacyLedger(remoteModules)'));
   assert.ok(source.includes('legacy?.payload?.ledger'));
@@ -3621,6 +3623,17 @@ test('new-device download requires all modules or none, backs up before replacin
   assert.ok(source.includes('cloud.markLocalTenant()'));
   assert.ok(source.includes('localTenant: globalThis.localStorage.getItem(LOCAL_TENANT_KEY)'));
   assert.ok(source.includes('source: globalThis.localStorage.getItem(SOURCE_KEY)'));
+});
+
+test('POS and production pages expose the server-filtered employee download flow', () => {
+  for (const page of ['pos.html', 'production.html']) {
+    assert.ok(read(page).includes('<script type="module" src="module-history.mjs"></script>'), page + ' must expose the safe data download action');
+  }
+  const history = read('module-history.mjs');
+  assert.ok(history.includes('if (error?.status !== 404 && error?.status !== 403) throw error'));
+  assert.ok(history.includes('const remoteModules = Object.fromEntries(snapshots.map(snapshot => [snapshot.module, snapshot.payload]))'));
+  assert.ok(history.includes('downloadedLedger = mergeLegacyLedger(remoteModules)'));
+  assert.ok(history.includes('globalThis.localStorage.setItem(backupKey, JSON.stringify(backup))'));
 });
 
 test('module-backed devices keep legacy sync from replacing the module ledger', () => {

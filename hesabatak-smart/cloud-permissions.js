@@ -5,10 +5,10 @@ panel.innerHTML='<h3>صلاحيات الوحدات السحابية</h3><p class
 host.insertAdjacentElement('afterend',panel);
 const $=id=>document.getElementById(id),modules=[['accounting','المحاسبة'],['parties','العملاء والموردون'],['sales','المبيعات'],['purchases','المشتريات'],['inventory','المخازن'],['treasury','الخزينة والبنوك'],['production','التصنيع والإنتاج'],['pos','نقاط البيع'],['reports','التقارير']];
 const status=value=>{$('modulePermissionStatus').textContent=value},accessToken=()=>sessionStorage.getItem('hesabatak_cloud_token_v1')||'';
-function api(){const input=$('cloudStaffApi');return (input?.value||'').trim().replace(/\/$/,'')}
+function api(){const input=$('cloudStaffApi'),base=globalThis.HesabatakCloudApiBase?.normalize(input?.value||'');if(!base)throw Error('أدخل رابط خدمة سحابة صالحًا عبر HTTPS.');return base}
 async function request(path,method='GET',body){
- const token=accessToken();if(!token)throw Error('سجّل دخول مالك الشركة أولًا.');
- const response=await fetch(api()+path,{method,headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},...(body?{body:JSON.stringify(body)}:{})});
+ const base=api(),token=accessToken();if(!token)throw Error('سجّل دخول مالك الشركة أولًا.');
+ const response=await fetch(base+path,{method,credentials:'omit',cache:'no-store',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},...(body?{body:JSON.stringify(body)}:{})});
  const data=await response.json().catch(()=>({error:'استجابة غير مفهومة من الخادم.'}));if(!response.ok)throw Error(data.error||'تعذر تنفيذ العملية.');return data;
 }
 function render(permissions){

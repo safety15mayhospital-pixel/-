@@ -1915,3 +1915,30 @@ test('Worker rejects unsafe JavaScript integer revisions on legacy, single-modul
   assert.equal(atomic.status, 400);
   assert.equal(atomicDb.batchCalls, 0);
 });
+
+test('shared cloud API URL validator allows only HTTPS or local development endpoints', () => {
+  const source = read('cloud-api-base.js');
+  const api = runInNewContext(source + '; globalThis.HesabatakCloudApiBase', { URL });
+  assert.equal(api.normalize('https://cloud.example/worker/'), 'https://cloud.example/worker');
+  assert.equal(api.normalize('http://localhost:8787/'), 'http://localhost:8787');
+  assert.equal(api.normalize('http://127.0.0.1:8787/'), 'http://127.0.0.1:8787');
+  assert.equal(api.normalize('http://[::1]:8787/'), 'http://[::1]:8787');
+  assert.throws(() => api.normalize('http://public.example'), /HTTPS/);
+  assert.throws(() => api.normalize('ftp://localhost:8787'), /HTTPS/);
+  assert.throws(() => api.normalize('https://user:pass@cloud.example'), /رابط خدمة السحابة/);
+  assert.throws(() => api.normalize('https://cloud.example/?token=secret'), /رابط خدمة السحابة/);
+  assert.throws(() => api.normalize('https://cloud.example/#access-token'), /رابط خدمة السحابة/);
+});
+
+test('team admin and module permission clients validate API URL before reading and sending session tokens', () => {
+  const team = read('team.html');
+  const permissions = read('cloud-permissions.js');
+  const helperTag = '<script src="cloud-api-base.js"></script>';
+  assert.ok(team.includes(helperTag));
+  assert.ok(team.indexOf(helperTag) < team.indexOf('<script id="cloud-team-admin">'), 'team page must load URL validation before employee admin starts');
+  assert.ok(team.includes('const base=api();const headers='));
+  assert.ok(team.includes("credentials:'omit',cache:'no-store'"));
+  assert.ok(permissions.includes('const base=api(),token=accessToken()'));
+  assert.ok(permissions.includes("credentials:'omit',cache:'no-store'"));
+  assert.ok(permissions.includes('HesabatakCloudApiBase?.normalize'));
+});

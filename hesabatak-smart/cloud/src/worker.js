@@ -1,3 +1,4 @@
+import { splitLegacyLedger } from "../../module-data.mjs";
 const allowedOrigin=origin=>!origin||origin==="https://safety15mayhospital-pixel.github.io"||/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
 const corsHeaders=req=>({"Access-Control-Allow-Origin":req.headers.get("Origin")||"https://safety15mayhospital-pixel.github.io","Vary":"Origin","Access-Control-Allow-Methods":"GET,POST,PUT,PATCH,OPTIONS","Access-Control-Allow-Headers":"Content-Type,Authorization","Access-Control-Max-Age":"86400"});
 const json=(data,status=200,req)=>new Response(JSON.stringify(data),{status,headers:{...corsHeaders(req||new Request("https://localhost")),"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}});
@@ -446,6 +447,48 @@ async function route(req,env){
    throw error;
   }
   return reply({ok:true,userId:employeeId,branchIds});
+ }
+
+ if(req.method==="POST"&&path==="/api/modules/backfill"){
+  if(!canManageCompanyData(session))return reply({error:"ترحيل بيانات الشركة القديمة إلى الوحدات متاح لمالك الشركة فقط."},403);
+  const parsed=await readJsonRecord(req,16_384);
+  if(parsed.error)return reply({error:jsonInputError(parsed)},parsed.status);
+  const existing=await env.DB.prepare("SELECT module_key,revision FROM tenant_module_data WHERE tenant_id=? ORDER BY module_key").bind(session.tenant).all();
+  if((existing.results||[]).length)return reply({error:"توجد وحدات سحابية مهيأة بالفعل. لم يتم استبدال أي وحدة أو إعادة الترحيل.",conflict:true,existingModules:(existing.results||[]).map(row=>row.module_key)},409);
+  const legacyRow=await env.DB.prepare("SELECT revision,payload,updated_at FROM app_data WHERE tenant_id=?").bind(session.tenant).first();
+  if(!legacyRow)return reply({error:"لا توجد نسخة سحابية قديمة لهذه الشركة. لم يتم إنشاء وحدات فارغة."},404);
+  let legacy;
+  try{legacy=JSON.parse(legacyRow.payload)}catch{return reply({error:"تعذر قراءة نسخة الشركة القديمة؛ لم يتم تغيير البيانات."},500)}
+  if(!validPayload(legacy))return reply({error:"صيغة نسخة الشركة القديمة غير متوافقة مع الترحيل الآمن؛ لم يتم تغيير البيانات."},409);
+  let modules;
+  try{
+   if(legacy.ledger===null){
+    modules=Object.fromEntries(MODULE_KEYS.map(key=>[key,{}]));
+    modules.accounting.__legacyMeta={version:1,wasNullLedger:true,presentKeys:[],extras:{},documentOrder:[],returnOrder:[]};
+   }else{
+    modules=splitLegacyLedger(legacy.ledger);
+    if(!isRecord(modules)||MODULE_KEYS.some(key=>!isRecord(modules[key])))return reply({error:"تعذر تقسيم الدفتر القديم إلى الوحدات التسع؛ لم يتم تغيير البيانات."},409);
+   }
+  }catch(error){return reply({error:"فشل فحص الدفتر القديم قبل الترحيل: "+String(error?.message||error)},409)}
+  const now=new Date().toISOString(),normalized=MODULE_KEYS.map(module=>{
+   const payload=JSON.stringify(modules[module]||{});
+   return {module,payload,bytes:enc.encode(payload).length};
+  });
+  if(normalized.some(item=>item.bytes>1_500_000)||normalized.reduce((sum,item)=>sum+item.bytes,0)>4_500_000)return reply({error:"حجم إحدى الوحدات بعد تقسيم البيانات أكبر من حد الترحيل الآمن. لم يتم تغيير أي بيانات."},413);
+  const statements=[
+   env.DB.prepare("INSERT INTO tenant_module_write_guard(id,success) SELECT 1, CASE WHEN NOT EXISTS(SELECT 1 FROM tenant_module_data WHERE tenant_id=?) AND EXISTS(SELECT 1 FROM app_data WHERE tenant_id=? AND revision=?) AND EXISTS(SELECT 1 FROM users WHERE id=? AND tenant_id=? AND is_active=1 AND role='owner') THEN 1 ELSE 0 END").bind(session.tenant,session.tenant,legacyRow.revision,session.sub,session.tenant),
+   env.DB.prepare("DELETE FROM tenant_module_write_guard WHERE id=1")
+  ];
+  for(const item of normalized){
+   statements.push(env.DB.prepare("INSERT INTO tenant_module_data(tenant_id,module_key,revision,payload,updated_at) SELECT ?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM tenant_module_data WHERE tenant_id=?) AND EXISTS(SELECT 1 FROM app_data WHERE tenant_id=? AND revision=?) AND EXISTS(SELECT 1 FROM users WHERE id=? AND tenant_id=? AND is_active=1 AND role='owner') ON CONFLICT(tenant_id,module_key) DO NOTHING").bind(session.tenant,item.module,1,item.payload,now,session.tenant,session.tenant,legacyRow.revision,session.sub,session.tenant));
+   statements.push(env.DB.prepare("INSERT INTO tenant_module_write_guard(id,success) VALUES(1,changes())"));
+   statements.push(env.DB.prepare("DELETE FROM tenant_module_write_guard WHERE id=1"));
+  }
+  try{await env.DB.batch(statements)}catch(error){
+   if(/CHECK constraint failed/i.test(String(error?.message||error)))return reply({error:"تغيرت نسخة الشركة أو بدأت تهيئة وحدة بالتزامن. ألغى الخادم الترحيل كاملًا ولم يستبدل أي بيانات.",conflict:true},409);
+   throw error;
+  }
+  return reply({ok:true,sourceRevision:legacyRow.revision,updatedAt:now,modules:Object.fromEntries(normalized.map(item=>[item.module,{revision:1,records:Object.values(modules[item.module]||{}).filter(Array.isArray).reduce((sum,rows)=>sum+rows.length,0)}])),legacySnapshotPreserved:true});
  }
 
  if(req.method==="POST"&&path==="/api/modules/initialize"){

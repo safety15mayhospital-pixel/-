@@ -2296,3 +2296,12 @@ test('owner module initializer asks separately before importing data bound to an
  assert.ok(init.includes('تنبيه فصل الشركات'));
  assert.ok(init.includes('cloud.initialize(updates,{allowCrossTenantImport:requiresTenantImport})'));
 });
+
+
+test('all ledger screens explain when cloud sync is blocked by a different company binding', () => {
+  for (const page of ['operations.html', 'accounting.html', 'pos.html', 'production.html']) {
+    const html = read(page);
+    assert.ok(html.includes("result.reason==='tenant-mismatch'"), page + ' must handle the tenant mismatch result');
+    assert.ok(html.includes('جلسة السحابة تخص شركة مختلفة'), page + ' must explain why the cloud write was blocked');
+  }
+});

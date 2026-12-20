@@ -88,7 +88,7 @@ async function syncCloudMutation(beforeSnapshot,afterSnapshot){
   const after=JSON.parse(JSON.stringify(afterSnapshot===undefined?db:afterSnapshot));
   const result=await bridge.enqueueMutation(before,after);
   if(result.synced)return ' وتمت المزامنة الآمنة لوحدة المحاسبة.';
-  if(result.reason==='conflict')return ' تم الحفظ محليًا فقط؛ يوجد اختلاف في بيانات المحاسبة على السحابة ولم يتم استبدال أي بيانات.';
+  if(result.reason==='tenant-mismatch')return ' تم الحفظ محليًا فقط؛ جلسة السحابة تخص شركة مختلفة عن ارتباط البيانات الموجودة على هذا الجهاز. أوقفنا الرفع لحماية عزل الشركات. حمّل بيانات الشركة الحالية أو نفّذ استيرادًا صريحًا بعد مراجعة النسخة الاحتياطية.';if(result.reason==='conflict')return ' تم الحفظ محليًا فقط؛ يوجد اختلاف في بيانات المحاسبة على السحابة ولم يتم استبدال أي بيانات.';
   if(result.reason==='not-initialized')return ' تم الحفظ محليًا فقط؛ وحدة المحاسبة لم تُهيأ سحابيًا بعد.';
   if(result.reason==='session-unavailable')return ' تم الحفظ محليًا؛ تعذر الوصول إلى جلسة السحابة.';
   return '';

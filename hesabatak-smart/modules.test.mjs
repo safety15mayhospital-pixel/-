@@ -1987,9 +1987,11 @@ test('module restore validates revisions and performs an owner-checked compare-a
     statements,
     prepare(sql) {
       const statement = { sql, args: [], bind(...args) { this.args = args; return this; },
-        async first() { if (sql.includes('SELECT tenant_id,role,is_active FROM users WHERE id=?')) return { tenant_id: tenantId, role: 'owner', is_active: 1 }; return null; },
-        async run() { return { meta: { changes } }; },
-        async first() { if (sql.startsWith('UPDATE tenant_module_data')) return changes ? { revision: 4, payload: JSON.stringify({ items: [{ sku: 'RESTORED', qty: 2 }] }), updated_at: '2026-12-20T00:00:00.000Z' } : null; return null; }
+        async first() {
+          if (sql.includes('SELECT tenant_id,role,is_active FROM users WHERE id=?')) return { tenant_id: tenantId, role: 'owner', is_active: 1 };
+          if (sql.startsWith('UPDATE tenant_module_data')) return changes ? { revision: 4, payload: JSON.stringify({ items: [{ sku: 'RESTORED', qty: 2 }] }), updated_at: '2026-12-20T00:00:00.000Z' } : null;
+          return null;
+        }
       };
       statements.push(statement); return statement;
     }
@@ -2019,8 +2021,11 @@ test('module restore reports a conflict if the live expected revision changed', 
   const tenantId = 'tenant-module-restore-conflict', userId = 'owner-module-restore-conflict';
   const token = await testCloudToken(userId, tenantId, 'owner');
   const db = { prepare(sql) { return { sql, args: [], bind(...args) { this.args = args; return this; },
-    async first() { if (sql.includes('SELECT tenant_id,role,is_active FROM users WHERE id=?')) return { tenant_id: tenantId, role: 'owner', is_active: 1 }; return null; },
-    async run() { return { meta: { changes: 0 } }, async first() { return null; } }; } };
+    async first() {
+      if (sql.includes('SELECT tenant_id,role,is_active FROM users WHERE id=?')) return { tenant_id: tenantId, role: 'owner', is_active: 1 };
+      if (sql.startsWith('UPDATE tenant_module_data')) return null;
+      return null;
+    } }; } };
   const response = await worker.fetch(new Request('https://cloud.example/api/modules/inventory/restore', {
     method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
     body: JSON.stringify({ expectedRevision: 8, targetRevision: 2 })

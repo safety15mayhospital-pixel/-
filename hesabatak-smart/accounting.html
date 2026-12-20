@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#102b46"><title>المحاسبة والتقارير المالية | حساباتك سمارت</title>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#102b46"><title>المحاسبة والتقارير المالية | حساباتك سمارت</title><script src="local-ledger-guard.js"></script>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#172536;font-family:Tahoma,Arial}.top{background:#102b46;color:white;padding:18px 5%;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.wrap{max-width:1200px;margin:22px auto;padding:0 15px}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:15px}.tabs button,.btn{border:0;border-radius:9px;padding:10px 14px;background:#e1eaf2;color:#15334d;font-weight:bold;cursor:pointer}.primary{background:#1769aa!important;color:#fff!important}.panel{background:#fff;border:1px solid #e0e8ef;border-radius:14px;padding:17px;margin-bottom:14px}.muted{color:#6c7b8a;font-size:13px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.field{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}input,select{padding:10px;border:1px solid #cbd6e0;border-radius:8px;font:inherit;width:100%;min-width:0}label{font-size:13px;color:#536779}.line{display:grid;grid-template-columns:1.2fr 1fr 1fr 1.3fr;gap:8px;margin:8px 0}table{width:100%;border-collapse:collapse;font-size:13px;min-width:540px}th,td{padding:10px 7px;text-align:right;border-bottom:1px solid #e9eef3}th{background:#f7f9fb}.table-wrap{overflow-x:auto}.view{display:none}.view.active{display:block}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.totals{font-weight:bold;margin:12px 0;line-height:1.8}.warn{background:#fff7e5;color:#74581a;padding:12px;border-radius:9px;margin-bottom:14px;font-size:13px}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:12px 0}.metric{border:1px solid #e5ebf1;border-radius:10px;padding:12px}.metric b{display:block;font-size:19px;margin-top:8px}.negative{color:#a33}.positive{color:#187044}.report-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end;margin-bottom:12px}.empty{padding:14px;color:#718195}.subtabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}@media(max-width:700px){.grid{grid-template-columns:1fr 1fr}.line{grid-template-columns:1fr 1fr}.report-filters{grid-template-columns:1fr 1fr}}@media(max-width:430px){.grid,.report-filters{grid-template-columns:1fr}}
 </style><style id="hesabatak-mizan-theme">
@@ -64,6 +64,7 @@ td,th{border-color:#eadcb7!important}
 </main>
 <script>
 const KEY='hesabatak_double_entry_v1';
+const ledgerGuard=window.HesabatakLocalLedgerGuard.create(localStorage,KEY);
 function localISODate(date=new Date()){
  const local=new Date(date.getTime()-date.getTimezoneOffset()*60000);
  return local.toISOString().slice(0,10);
@@ -71,7 +72,9 @@ function localISODate(date=new Date()){
 
 const seed=[['1110','الصندوق','asset'],['1120','البنك','asset'],['1130','العملاء','asset'],['1140','المخزون','asset'],['2110','الموردون','liability'],['3110','رأس المال','equity'],['4110','إيرادات المبيعات','revenue'],['4120','إيرادات الخدمات','revenue'],['5110','تكلفة المبيعات','expense'],['5210','مصروفات تشغيلية','expense'],['5220','الرواتب','expense'],['5290','فروق تكلفة مرتجعات المشتريات','expense']];
 let db=JSON.parse(localStorage.getItem(KEY)||'null')||{accounts:seed.map(([code,name,type])=>({code,name,type,active:true})),entries:[],next:1};
-const save=()=>localStorage.setItem(KEY,JSON.stringify(db)),fmt=n=>(n/100).toLocaleString('ar-EG',{minimumFractionDigits:2,maximumFractionDigits:2}),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),normal=t=>['asset','expense'].includes(t)?1:-1;
+function save(){const result=ledgerGuard.save(db);if(!result.saved){if(result.latest&&Array.isArray(result.latest.accounts)&&Array.isArray(result.latest.entries))db=result.latest;throw Error('تم إيقاف الحفظ لأن دفتر الحسابات تغير من تبويب آخر. تم الاحتفاظ بالنسخة الأحدث؛ حدّث الصفحة وراجع العملية قبل إعادة تنفيذها.')}}
+function rollbackLocal(snapshot){let previous;try{previous=JSON.parse(typeof snapshot==='string'?snapshot:JSON.stringify(snapshot))}catch{previous=db}try{const result=ledgerGuard.rollback(snapshot);if(result.latest&&Array.isArray(result.latest.accounts)&&Array.isArray(result.latest.entries))db=result.latest;else db=previous;return !result.conflict}catch{db=previous;return false}}
+const fmt=n=>(n/100).toLocaleString('ar-EG',{minimumFractionDigits:2,maximumFractionDigits:2}),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),normal=t=>['asset','expense'].includes(t)?1:-1;
 const typeName={asset:'أصول',liability:'خصوم',equity:'حقوق ملكية',revenue:'إيرادات',expense:'مصروفات'};
 const entriesBetween=(from='',to='')=>db.entries.filter(e=>e.status==='posted'&&(!from||e.date>=from)&&(!to||e.date<=to));
 async function syncCloudMutation(beforeSnapshot,afterSnapshot){
@@ -123,8 +126,7 @@ document.getElementById('post').onclick=async()=>{
   const cloudMessage=await syncCloudMutation(beforeState,db);
   alert('تم ترحيل القيد بنجاح.'+cloudMessage);
  }catch(error){
-  db=JSON.parse(beforeState);
-  try{save()}catch{}
+  rollbackLocal(beforeState);
   render();
   alert('تعذر حفظ القيد: '+(error?.message||'خطأ غير معروف'));
  }
@@ -132,12 +134,12 @@ document.getElementById('post').onclick=async()=>{
 window.addEventListener('storage',event=>{
  if(event.key!==KEY||!event.newValue)return;
  try{
-  const incoming=JSON.parse(event.newValue);
+  const accepted=ledgerGuard.external(event.newValue,incoming=>incoming&&Array.isArray(incoming.accounts)&&Array.isArray(incoming.entries)),incoming=accepted.value;if(!accepted.accepted)return;
   if(!incoming||!Array.isArray(incoming.accounts)||!Array.isArray(incoming.entries))return;
   db=incoming;render();renderGeneralLedger();renderStatement();renderIncome();renderBalanceSheet();
  }catch(error){console.error('تعذر تحديث دفتر الحسابات من تبويب آخر',error)}
 });
-document.getElementById('addaccount').onclick=async()=>{const beforeState=JSON.stringify(db);try{const code=document.getElementById('acode').value.trim(),name=document.getElementById('aname').value.trim(),type=document.getElementById('atype').value;if(!code||!name||db.accounts.some(a=>a.code===code)){alert('أدخل كودًا واسمًا صحيحين غير مكررين');return}db.accounts.push({code,name,type,active:true});save();document.getElementById('acode').value='';document.getElementById('aname').value='';render();const cloudMessage=await syncCloudMutation(beforeState,db);alert('تم إضافة الحساب.'+cloudMessage)}catch(error){db=JSON.parse(beforeState);try{save()}catch{}render();alert('تعذر إضافة الحساب: '+(error?.message||'خطأ غير معروف'))}};
+document.getElementById('addaccount').onclick=async()=>{const beforeState=JSON.stringify(db);try{const code=document.getElementById('acode').value.trim(),name=document.getElementById('aname').value.trim(),type=document.getElementById('atype').value;if(!code||!name||db.accounts.some(a=>a.code===code)){alert('أدخل كودًا واسمًا صحيحين غير مكررين');return}db.accounts.push({code,name,type,active:true});save();document.getElementById('acode').value='';document.getElementById('aname').value='';render();const cloudMessage=await syncCloudMutation(beforeState,db);alert('تم إضافة الحساب.'+cloudMessage)}catch(error){rollbackLocal(beforeState);render();alert('تعذر إضافة الحساب: '+(error?.message||'خطأ غير معروف'))}};
 function balances(from='',to=''){return db.accounts.map(a=>{let debit=0,credit=0;entriesBetween(from,to).forEach(e=>e.lines.forEach(l=>{if(l.accountCode===a.code){debit+=l.debitMinor;credit+=l.creditMinor}}));const signed=(debit-credit)*normal(a.type);return {...a,debit,credit,balance:signed,netDebit:Math.max(signed,0),netCredit:Math.max(-signed,0)}})}
 function render(){document.getElementById('accounttable').innerHTML='<table><tr><th>الكود</th><th>اسم الحساب</th><th>النوع</th><th>الحالة</th></tr>'+db.accounts.map(a=>'<tr><td>'+esc(a.code)+'</td><td>'+esc(a.name)+'</td><td>'+typeName[a.type]+'</td><td>'+(a.active===false?'موقوف':'نشط')+'</td></tr>').join('')+'</table>';
 document.getElementById('entries').innerHTML=db.entries.length?'<table><tr><th>رقم القيد</th><th>التاريخ</th><th>البيان</th><th>المدين</th><th>الدائن</th></tr>'+db.entries.slice().reverse().map(e=>{let d=e.lines.reduce((s,l)=>s+l.debitMinor,0),c=e.lines.reduce((s,l)=>s+l.creditMinor,0);return '<tr><td>'+esc(e.id)+'</td><td>'+esc(e.date)+'</td><td>'+esc(e.description)+'</td><td>'+fmt(d)+'</td><td>'+fmt(c)+'</td></tr>'}).join('')+'</table>':'<p class="empty">لا توجد قيود مرحلة بعد.</p>';

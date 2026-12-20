@@ -152,7 +152,7 @@ async function route(req,env){
  if(path==="/api/users"&&!canManageCompanyData(session))return reply({error:"إدارة الموظفين متاحة لمالك الشركة فقط."},403);
 
  const branchIdMatch=path.match(/^\/api\/branches\/([0-9a-f-]{32,36})$/i);
- if((path==="/api/branches"||branchIdMatch)&&!canManageCompanyData(session))return reply({error:"إدارة فروع الشركة متاحة لمالك الشركة فقط."},403);
+ if(((path==="/api/branches"&&req.method!=="GET")||branchIdMatch)&&!canManageCompanyData(session))return reply({error:"إدارة فروع الشركة متاحة لمالك الشركة فقط."},403);
 
  if(path==="/api/branches"&&req.method==="GET"){
   const rows=await env.DB.prepare("SELECT id,code,name,address,phone,is_main,is_active,created_at,updated_at FROM tenant_branches WHERE tenant_id=? ORDER BY is_main DESC,name COLLATE NOCASE").bind(session.tenant).all();
@@ -174,6 +174,7 @@ async function route(req,env){
   const parsed=await readJsonRecord(req,16_384);if(parsed.error)return reply({error:jsonInputError(parsed)},parsed.status);const body=parsed.value,branchId=branchIdMatch[1];
   const allowedFields=new Set(["code","name","address","phone","isActive"]);
   if(Object.keys(body).some(key=>!allowedFields.has(key)))return reply({error:"تحتوي البيانات على حقول غير مسموح بتعديلها."},400);
+  if(body.code!==undefined&&String(body.code).trim().toUpperCase()!==String((await env.DB.prepare("SELECT code FROM tenant_branches WHERE id=? AND tenant_id=?").bind(branchId,session.tenant).first())?.code||""))return reply({error:"كود الفرع ثابت بعد إنشائه حتى لا تنقطع روابط المعاملات القديمة."},400);
   if(!Object.keys(body).length)return reply({error:"أرسل حقلًا واحدًا على الأقل للتعديل."},400);
   const current=await env.DB.prepare("SELECT id,code,name,address,phone,is_main,is_active,created_at,updated_at FROM tenant_branches WHERE id=? AND tenant_id=?").bind(branchId,session.tenant).first();
   if(!current)return reply({error:"الفرع غير موجود داخل شركتك."},404);

@@ -1301,7 +1301,7 @@ test('atomic module endpoint caps the streamed JSON request before parsing or st
 
 test('module cloud client exposes only allowlisted module APIs and keeps legacy storage untouched', () => {
  const source=read('module-cloud.js');
- assert.ok(source.includes("globalThis.HesabatakModuleCloud=Object.freeze({modules:MODULES,read,write,transaction,initialize,listVersions,restore,mergeAppendOnlyParties,syncParties})"));
+ assert.ok(source.includes("globalThis.HesabatakModuleCloud=Object.freeze({modules:MODULES,read,write,transaction,initialize,listVersions,restore,mergeAppendOnlyParties,syncParties,tenantStatus,markLocalTenant})"));
  assert.ok(source.includes("'/api/modules/'+module+'/data'"));
  assert.ok(source.includes("'/api/modules/transaction'"));
  assert.ok(source.includes("sessionStorage.getItem(TOKEN_KEY)"));
@@ -1569,7 +1569,7 @@ test('owner-triggered module initialization compares snapshots, backs up locally
     'samePayload(snapshot.payload, localPayloads[module])',
     'localStorage.setItem(backupKey, JSON.stringify(backup))',
     'if (!confirmed)',
-    'cloud.initialize(updates)'
+    'cloud.initialize(updates,{allowCrossTenantImport:requiresTenantImport})'
   ]) assert.ok(init.includes(fragment), 'missing safe module initialization behavior: ' + fragment);
   await assert.doesNotReject(() => import('./module-initialize.mjs'), 'module initialization browser module must parse safely in Node');
   assert.ok(init.includes("const isOperationsPage = Boolean(globalThis.document?.getElementById?.('saveDoc'))"), 'initialization must be restricted to the operations page with the full ledger initialized');
@@ -2232,7 +2232,7 @@ test('login endpoint checks IP and normalized-email buckets before user lookup a
 test('module cloud adapter blocks all local writes when the current cloud tenant differs from the local data binding', async () => {
  let calls=0;
  const client=createModuleCloudHarness(async()=>{calls++;return {ok:true,json:async()=>({ok:true})}},tenantTestToken('tenant-b'),'https://cloud.example','tenant-a');
- assert.deepEqual(client.tenantStatus(),{sessionTenant:'tenant-b',localTenant:'tenant-a',mismatch:true,unbound:false});
+ assert.deepEqual(JSON.parse(JSON.stringify(client.tenantStatus())),{sessionTenant:'tenant-b',localTenant:'tenant-a',mismatch:true,unbound:false});
  await assert.rejects(client.write('sales',1,{documents:[]}),/مرتبطة بشركة أخرى/);
  await assert.rejects(client.transaction([{module:'sales',expectedRevision:1,payload:{documents:[]}}]),/مرتبطة بشركة أخرى/);
  await assert.rejects(client.restore('sales',2,1),/مرتبطة بشركة أخرى/);
@@ -2260,7 +2260,7 @@ test('module initialization requires a separate explicit import confirmation whe
 test('first-use unbound local data is blocked from direct writes until an explicit import is confirmed', async () => {
  let calls=0;
  const client=createModuleCloudHarness(async()=>{calls++;return {ok:true,json:async()=>({ok:true})}},tenantTestToken('tenant-new'));
- assert.deepEqual(client.tenantStatus(),{sessionTenant:'tenant-new',localTenant:null,mismatch:false,unbound:true});
+ assert.deepEqual(JSON.parse(JSON.stringify(client.tenantStatus())),{sessionTenant:'tenant-new',localTenant:null,mismatch:false,unbound:true});
  await assert.rejects(client.write('inventory',1,{items:[{sku:'A'}]}),/لم يتم ربط البيانات المحلية/);
  assert.equal(calls,0);
  client.markLocalTenant();

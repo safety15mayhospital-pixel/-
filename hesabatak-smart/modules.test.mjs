@@ -1690,3 +1690,10 @@ test('date defaults use the local calendar date instead of UTC', () => {
     assert.ok(html.includes('localISODate()'), page + ' must use the local date for current-day defaults');
   }
 });
+
+
+test('cloud sync pauses background polling while the page is hidden and checks immediately when visible', () => {
+  const cloud = read('cloud-sync.js');
+  assert.ok(cloud.includes("setInterval(()=>{if(!document.hidden)sync(true)},15000)"), 'hidden tabs must not poll the Worker');
+  assert.ok(cloud.includes("document.addEventListener('visibilitychange',()=>{if(!document.hidden&&token)sync(true)})"), 'visible tabs must check for remote changes on return');
+});

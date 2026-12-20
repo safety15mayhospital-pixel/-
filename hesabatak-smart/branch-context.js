@@ -89,6 +89,7 @@ async function refresh(){
    const status=document.getElementById('afsBranchStatus');
    if(status)status.textContent='وضع محلي؛ الفرع النشط محفوظ على هذا الجهاز.';
    paintSelector();
+   refreshPromise=null;
    return {ok:false,reason:'offline'};
   }
   try{

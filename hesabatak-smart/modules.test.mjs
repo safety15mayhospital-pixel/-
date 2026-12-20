@@ -94,7 +94,7 @@ test('operations page provides guarded purchase orders, partial receipts and mat
 test('guide documents the purchase order, receipt and supplier invoice controls', () => {
   const guide = read('guide.html');
   assert.ok(guide.includes('operations.html#purchases'));
-  assert.ok(guide.includes('الاستلام الفعلي'));
+  assert.ok(guide.includes('عند وصول البضاعة'));
   assert.ok(guide.includes('بضاعة مستلمة غير مفوترة'));
   assert.ok(guide.includes('لا تضيف المخزون مرة ثانية'));
 });

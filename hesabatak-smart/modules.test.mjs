@@ -193,6 +193,24 @@ test('HR employees, attendance and payroll runs stay in the accounting cloud mod
   assert.deepEqual(mergeLegacyLedger(split), ledger);
 });
 
+test('payroll prorates mid-month hires on a 30-day basis and caps unpaid absence at eligible days', () => {
+  const html = read('accounting.html');
+  const start = html.indexOf('function hrSalaryEligibleDays(');
+  const end = html.indexOf('\nfunction hrUnpaidDays(', start);
+  assert.ok(start >= 0 && end > start, 'salary eligibility helper must exist');
+  const helperSource = html.slice(start, end);
+  const getDays = new Function('hrMonthEnd', helperSource + '; return hrSalaryEligibleDays;')((month) => {
+    const [year, mon] = month.split('-').map(Number);
+    return month + '-' + String(new Date(year, mon, 0).getDate()).padStart(2, '0');
+  });
+  assert.equal(getDays({ startDate: '2026-12-01' }, '2026-12'), 30);
+  assert.equal(getDays({ startDate: '2026-12-15' }, '2026-12'), 16);
+  assert.equal(getDays({ startDate: '2026-12-31' }, '2026-12'), 1);
+  const generation = html.slice(html.indexOf('async function generatePayroll()'), html.indexOf('async function savePayrollItem('));
+  assert.ok(generation.includes('salaryDays=hrSalaryEligibleDays(employee,month)'));
+  assert.ok(generation.includes('baseSalaryMinor=Math.round(employee.monthlySalaryMinor*salaryDays/30)'));
+  assert.ok(generation.includes('chargedUnpaidDays=Math.min(unpaidDays,salaryDays)'));
+});
 test('accounting page provides attendance, payroll posting and payment with duplicate-period and status guards', () => {
   const html = read('accounting.html');
   for (const id of ['hr','hrEmployeeName','hrEmployeeSalary','saveHrEmployee','hrAttendanceEmployee','hrAttendanceDate','hrAttendanceStatus','saveHrAttendance','payrollMonth','generatePayroll','payrollRunDetails','postPayrollRun','payPayrollRun']) {

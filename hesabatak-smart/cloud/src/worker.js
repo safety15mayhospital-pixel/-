@@ -194,7 +194,7 @@ export function mergeBranchScopedPayload(moduleKey,existingPayload,incomingPaylo
 async function getBranchScope(env,session){
  const query=session.role==="owner"
   ?"SELECT id,code FROM tenant_branches WHERE tenant_id=?"
-  :"SELECT b.id,b.code FROM tenant_branches b JOIN tenant_user_branches ub ON ub.tenant_id=b.tenant_id AND ub.branch_id=b.id WHERE b.tenant_id=? AND ub.user_id=?";
+  :"SELECT b.id,b.code FROM tenant_branches b JOIN tenant_user_branches ub ON ub.tenant_id=b.tenant_id AND ub.branch_id=b.id WHERE b.tenant_id=? AND ub.user_id=? AND b.is_active=1";
  const args=session.role==="owner"?[session.tenant]:[session.tenant,session.sub];
  const rows=await env.DB.prepare(query).bind(...args).all();
  const result=rows.results||[];
@@ -421,14 +421,24 @@ async function route(req,env){
  if(req.method==="POST"&&path==="/api/modules/transaction"){
   const parsed=await readJsonLimited(req,4_500_000);if(parsed.error)return reply({error:parsed.error==="too_large"?"حجم طلب الوحدات أكبر من الحد المسموح.":"صيغة JSON غير صالحة."},parsed.error==="too_large"?413:400);const body=parsed.value,updates=body?.updates;
   if(!Array.isArray(updates)||updates.length<1||updates.length>8)return reply({error:"أرسل من وحدة إلى ثماني وحدات في العملية الواحدة."},400);
+  const scope=await getBranchScope(env,session);
+  if(!scope.isOwner&&!scope.codes.size)return reply({error:"لم يتم تعيين أي فرع نشط لحسابك. تواصل مع مالك الشركة."},403);
   const seen=new Set(),normalized=[];
   for(const update of updates){
    const moduleKey=typeof update?.module==="string"?update.module.toLowerCase():"";
    if(!MODULE_KEYS.includes(moduleKey)||seen.has(moduleKey)||!Number.isSafeInteger(update.expectedRevision)||update.expectedRevision<0||!isRecord(update.payload))return reply({error:"بيانات إحدى الوحدات غير صالحة أو مكررة."},400);
-   const serializedPayload=JSON.stringify(update.payload);
-   if(enc.encode(serializedPayload).length>1_500_000)return reply({error:"حجم بيانات الوحدة أكبر من الحد المسموح."},413);
    seen.add(moduleKey);
    if(!await hasModuleAccess(session,moduleKey,"write",env))return reply({error:"لا تملك صلاحية تعديل وحدة "+moduleKey+"."},403);
+   const current=await env.DB.prepare("SELECT revision,payload FROM tenant_module_data WHERE tenant_id=? AND module_key=?").bind(session.tenant,moduleKey).first();
+   if(current&&Number(current.revision)!==update.expectedRevision)return reply({error:"توجد تعديلات أحدث على وحدة "+moduleKey+". أعد تحميل البيانات قبل الحفظ.",conflict:true},409);
+   if(!current&&update.expectedRevision!==0)return reply({error:"لم يتم تهيئة وحدة "+moduleKey+" أو تغير إصدارها. أعد التحميل.",conflict:true},409);
+   let existingPayload={};
+   if(current){try{existingPayload=JSON.parse(current.payload)}catch{return reply({error:"بيانات الوحدة "+moduleKey+" غير قابلة للقراءة."},500)}if(!isRecord(existingPayload))return reply({error:"بنية بيانات الوحدة "+moduleKey+" غير صالحة."},500)}
+   let mergedPayload;
+   try{mergedPayload=mergeBranchScopedPayload(moduleKey,existingPayload,update.payload,scope)}
+   catch(error){if(error?.code==="BRANCH_ACCESS_DENIED")return reply({error:error.message},403);return reply({error:"بيانات إحدى الوحدات غير صالحة."},400)}
+   const serializedPayload=JSON.stringify(mergedPayload);
+   if(enc.encode(serializedPayload).length>1_500_000)return reply({error:"حجم بيانات الوحدة بعد دمج بيانات الفروع أكبر من الحد المسموح."},413);
    normalized.push({module:moduleKey,expectedRevision:update.expectedRevision,payload:serializedPayload});
   }
   if(enc.encode(JSON.stringify(updates)).length>4_500_000)return reply({error:"حجم العملية متعددة الوحدات أكبر من الحد المسموح."},413);
@@ -439,7 +449,7 @@ async function route(req,env){
    statements.push(env.DB.prepare("DELETE FROM tenant_module_write_guard WHERE id=1"));
   }
   try{await env.DB.batch(statements)}catch(error){
-   if(/CHECK constraint failed/i.test(String(error?.message||error)))return reply({error:"تعارض في إصدار إحدى الوحدات؛ تم إلغاء العملية كاملة ولم تُحفظ أي وحدة.",conflict:true},409);
+   if(/CHECK constraint failed/i.test(String(error?.message||error)))return reply({error:"تعارض في إصدار إحدى الوحدات أو تغيرت صلاحيات الوصول؛ تم إلغاء العملية كاملة ولم تُحفظ أي وحدة.",conflict:true},409);
    throw error;
   }
   return reply({ok:true,updatedAt:now,revisions:Object.fromEntries(normalized.map(item=>[item.module,item.expectedRevision+1]))});
@@ -483,27 +493,35 @@ async function route(req,env){
   if(req.method!=="GET"&&req.method!=="PUT")return reply({error:"طريقة الطلب غير مدعومة."},405);
   const access=req.method==="PUT"?"write":"read";
   if(!await hasModuleAccess(session,moduleKey,access,env))return reply({error:"لا تملك صلاحية "+(access==="write"?"تعديل":"قراءة")+" هذه الوحدة."},403);
+  const scope=await getBranchScope(env,session);
+  if(!scope.isOwner&&!scope.codes.size)return reply({error:"لم يتم تعيين أي فرع نشط لحسابك. تواصل مع مالك الشركة."},403);
   if(req.method==="GET"){
    const row=await env.DB.prepare("WITH access AS (SELECT 1 FROM users u WHERE u.id=? AND u.tenant_id=? AND u.is_active=1 AND (u.role='owner' OR EXISTS(SELECT 1 FROM tenant_module_permissions p WHERE p.tenant_id=u.tenant_id AND p.user_id=u.id AND p.module_key=? AND p.can_read=1))) SELECT d.revision,d.payload,d.updated_at,CASE WHEN EXISTS(SELECT 1 FROM access) THEN 1 ELSE 0 END AS authorized FROM (SELECT 1) AS request_guard LEFT JOIN tenant_module_data d ON d.tenant_id=? AND d.module_key=? AND EXISTS(SELECT 1 FROM access)").bind(session.sub,session.tenant,moduleKey,session.tenant,moduleKey).first();
    if(Number(row?.authorized)!==1)return reply({error:"لا تملك صلاحية قراءة هذه الوحدة أو تم إيقاف حسابك."},403);
    if(row.revision===null||row.revision===undefined)return reply({module:moduleKey,revision:0,payload:{},updatedAt:null});
    let payload;try{payload=JSON.parse(row.payload)}catch{return reply({error:"بيانات الوحدة غير قابلة للقراءة."},500)}
    if(!isRecord(payload))return reply({error:"بنية بيانات الوحدة غير صالحة."},500);
-   return reply({module:moduleKey,revision:row.revision,payload,updatedAt:row.updated_at});
+   const scopedPayload=filterBranchScopedPayload(moduleKey,payload,scope.codes);
+   return reply({module:moduleKey,revision:row.revision,payload:scopedPayload,updatedAt:row.updated_at});
   }
   const parsed=await readJsonLimited(req,1_600_000);if(parsed.error)return reply({error:parsed.error==="too_large"?"حجم طلب الوحدة أكبر من الحد المسموح.":"صيغة JSON غير صالحة."},parsed.error==="too_large"?413:400);const body=parsed.value;
   if(!body||!Number.isSafeInteger(body.expectedRevision)||body.expectedRevision<0||!isRecord(body.payload))return reply({error:"بيانات الحفظ أو رقم الإصدار غير صالحة."},400);
-  const payload=JSON.stringify(body.payload),size=enc.encode(payload).length;
-  if(size>1_500_000)return reply({error:"حجم بيانات الوحدة أكبر من الحد المسموح."},413);
-  const current=await env.DB.prepare("SELECT revision FROM tenant_module_data WHERE tenant_id=? AND module_key=?").bind(session.tenant,moduleKey).first();
+  const current=await env.DB.prepare("SELECT revision,payload FROM tenant_module_data WHERE tenant_id=? AND module_key=?").bind(session.tenant,moduleKey).first();
+  if(current&&Number(current.revision)!==body.expectedRevision)return reply({error:"توجد تعديلات أحدث على هذه الوحدة. أعد تحميل البيانات قبل الحفظ.",conflict:true},409);
+  if(!current&&body.expectedRevision!==0)return reply({error:"تغيرت بيانات الوحدة أو لم يتم تهيئة إصدارها. أعد التحميل.",conflict:true},409);
+  let existingPayload={};
+  if(current){try{existingPayload=JSON.parse(current.payload)}catch{return reply({error:"بيانات الوحدة غير قابلة للقراءة."},500)}if(!isRecord(existingPayload))return reply({error:"بنية بيانات الوحدة الحالية غير صالحة."},500)}
+  let mergedPayload;
+  try{mergedPayload=mergeBranchScopedPayload(moduleKey,existingPayload,body.payload,scope)}
+  catch(error){if(error?.code==="BRANCH_ACCESS_DENIED")return reply({error:error.message},403);return reply({error:"بيانات الوحدة غير صالحة."},400)}
+  const payload=JSON.stringify(mergedPayload),size=enc.encode(payload).length;
+  if(size>1_500_000)return reply({error:"حجم بيانات الوحدة بعد دمج بيانات الفروع أكبر من الحد المسموح."},413);
   const now=new Date().toISOString();
   if(!current){
-   if(body.expectedRevision!==0)return reply({error:"تغيرت بيانات الوحدة أو لم يتم تهيئة إصدارها. أعد التحميل.",conflict:true},409);
    const inserted=await env.DB.prepare("INSERT INTO tenant_module_data(tenant_id,module_key,revision,payload,updated_at) SELECT ?, ?, 1, ?, ? WHERE EXISTS(SELECT 1 FROM users WHERE id=? AND tenant_id=? AND is_active=1 AND role=?) AND (?='owner' OR EXISTS(SELECT 1 FROM tenant_module_permissions WHERE tenant_id=? AND user_id=? AND module_key=? AND can_write=1)) ON CONFLICT(tenant_id,module_key) DO NOTHING").bind(session.tenant,moduleKey,payload,now,session.sub,session.tenant,session.role,session.role,session.tenant,session.sub,moduleKey).run();
    if(!inserted.meta?.changes)return reply({error:"تغيرت صلاحياتك أو بيانات الوحدة أثناء الحفظ. حدّث الجلسة والبيانات قبل المحاولة مجددًا.",conflict:true},409);
    return reply({ok:true,module:moduleKey,revision:1,updatedAt:now});
   }
-  if(current.revision!==body.expectedRevision)return reply({error:"توجد تعديلات أحدث على هذه الوحدة. أعد تحميل البيانات قبل الحفظ.",conflict:true},409);
   const updated=await env.DB.prepare("UPDATE tenant_module_data SET payload=?,revision=revision+1,updated_at=? WHERE tenant_id=? AND module_key=? AND revision=? AND EXISTS(SELECT 1 FROM users WHERE id=? AND tenant_id=? AND is_active=1 AND role=?) AND (?='owner' OR EXISTS(SELECT 1 FROM tenant_module_permissions WHERE tenant_id=? AND user_id=? AND module_key=? AND can_write=1))").bind(payload,now,session.tenant,moduleKey,body.expectedRevision,session.sub,session.tenant,session.role,session.role,session.tenant,session.sub,moduleKey).run();
   if(!updated.meta?.changes)return reply({error:"تغيرت صلاحياتك أو بيانات الوحدة أثناء الحفظ. حدّث الجلسة والبيانات قبل المحاولة مجددًا.",conflict:true},409);
   return reply({ok:true,module:moduleKey,revision:body.expectedRevision+1,updatedAt:now});

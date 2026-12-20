@@ -1377,3 +1377,30 @@ test('team page clearly distinguishes local PIN from real cloud module authoriza
   assert.ok(page.includes("TOKEN_KEY='hesabatak_cloud_token_v1'"));
   assert.ok(page.includes('<script src="cloud-permissions.js"></script>'));
 });
+
+
+test('zero-discount sales invoices create balanced journal lines without a zero-value line', () => {
+  const html = read('operations.html');
+  const start = html.indexOf('const journalLines=');
+  const end = html.indexOf(';const entry=post', start);
+  assert.ok(start >= 0 && end > start, 'invoice journal construction must remain discoverable');
+  const expression = html.slice(start, end);
+  for (const discountMinor of [0, 125]) {
+    const grossMinor = 10000;
+    const totalMinor = grossMinor - discountMinor;
+    const lines = runInNewContext(expression + '; journalLines', {
+      kind: 'sale',
+      debitAccount: '1110',
+      creditAccount: '4110',
+      totalMinor,
+      grossMinor,
+      discountMinor,
+      discountPercent: discountMinor / 100,
+      ref: 'TEST-INV'
+    });
+    assert.equal(lines.length, discountMinor > 0 ? 3 : 2);
+    assert.equal(lines.reduce((sum, line) => sum + line.debitMinor, 0), grossMinor);
+    assert.equal(lines.reduce((sum, line) => sum + line.creditMinor, 0), grossMinor);
+    assert.ok(lines.every(line => (line.debitMinor > 0) !== (line.creditMinor > 0)));
+  }
+});

@@ -1285,8 +1285,8 @@ test('authenticated employees can read only their company branch list but cannot
   const list = await worker.fetch(new Request('https://cloud.example/api/branches', { headers }), { DB: db, SESSION_SECRET: 'test-secret' });
   assert.equal(list.status, 200);
   assert.equal((await list.json()).branches[0].code, 'MAIN');
-  const listQuery = db.statements.find(statement => statement.sql.includes('FROM tenant_branches WHERE tenant_id=? ORDER BY'));
-  assert.deepEqual(listQuery.args, [tenantId]);
+  const listQuery = db.statements.find(statement => statement.sql.includes('FROM tenant_branches b WHERE b.tenant_id=?'));
+  assert.deepEqual(listQuery.args, [tenantId, 0, 'user-branches-denied']);
   const create = await worker.fetch(new Request('https://cloud.example/api/branches', {
     method: 'POST', headers,
     body: JSON.stringify({ code: 'EAST', name: 'فرع الشرق' }),
@@ -1305,8 +1305,8 @@ test('branch identifiers from another tenant cannot be listed by employee sessio
   }), { DB: db, SESSION_SECRET: 'test-secret' });
   assert.equal(response.status, 200);
   assert.deepEqual((await response.json()).branches, []);
-  const query = db.statements.find(statement => statement.sql.includes('FROM tenant_branches WHERE tenant_id=? ORDER BY'));
-  assert.deepEqual(query.args, [tenantId]);
+  const query = db.statements.find(statement => statement.sql.includes('FROM tenant_branches b WHERE b.tenant_id=?'));
+  assert.deepEqual(query.args, [tenantId, 0, 'user-branches-list-a']);
 });
 
 test('branch edits are tenant-scoped and the main branch cannot be deactivated', async () => {

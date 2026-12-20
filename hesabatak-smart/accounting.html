@@ -32,7 +32,11 @@ td,th{border-color:#eadcb7!important}
 .warn,.notice{border:1px solid #e4c36f!important;border-radius:3px!important;background:#fff4ce!important;color:#75500c!important}
 .erp-main{margin:0!important;min-width:0}
 @media(max-width:760px){.mizan-menu{overflow-x:auto}.mizan-menu summary{padding:9px 10px}.mizan-toolbar{min-height:48px}.wrap{margin:10px 4px!important;padding:0 5px!important}header.top,body>.top{padding:13px!important}}
-</style></head><body><div class="mizan-menu" aria-label="القوائم الرئيسية">
+</style><style id="mizan-sticky-navigation">
+.mizan-sticky-nav{position:sticky;top:0;z-index:1000;isolation:isolate;width:100%;background:#f4f4f4;box-shadow:0 2px 5px #00000018}
+.mizan-sticky-nav .mizan-menu{position:relative;top:auto;z-index:50}
+.mizan-sticky-nav .mizan-toolbar{position:relative;top:auto;z-index:1}
+</style></head><body><div class="mizan-sticky-nav"><div class="mizan-menu" aria-label="القوائم الرئيسية">
   <details><summary>ملف</summary><div class="mizan-drop"><a href="index.html">الرئيسية</a><a href="modules.html">كل أقسام البرنامج</a><a href="guide.html">دليل التشغيل والعمل</a></div></details>
   <details><summary>بيانات أساسية</summary><div class="mizan-drop"><a href="operations.html#products">الأصناف والأسعار</a><a href="operations.html#parties">العملاء والموردون</a><a href="operations.html#warehouses">المخازن</a><a href="accounting.html#accounts">دليل الحسابات</a></div></details>
   <details><summary>الحسابات</summary><div class="mizan-drop"><a href="accounting.html#journal">قيود اليومية</a><a href="accounting.html#balance">ميزان المراجعة</a><a href="accounting.html#ledger">الأستاذ العام</a><a href="accounting.html#statement">كشف الحساب</a><a href="accounting.html#income">قائمة الدخل</a><a href="accounting.html#position">المركز المالي</a></div></details>
@@ -47,7 +51,7 @@ td,th{border-color:#eadcb7!important}
 </div>
 <div class="mizan-toolbar" aria-label="شريط الأدوات السريع">
   <a href="index.html"><span>⌂</span> الرئيسية</a><a href="operations.html#products"><span>▦</span> صنف جديد</a><a href="accounting.html#journal"><span>▤</span> قيد يومية</a><a href="operations.html#doc"><span>▣</span> فاتورة بيع/شراء</a><a href="operations.html#vouchers"><span>⇄</span> قبض/صرف</a><a href="accounting.html#balance"><span>▥</span> التقارير</a><a href="guide.html"><span>؟</span> دليل التشغيل</a>
-</div><div class="erp-main">
+</div></div><div class="erp-main">
 <header class="top"><div><b style="font-size:22px">حساباتك سمارت</b><div class="muted" style="color:#d5e1ec">المحاسبة العامة والتقارير المالية</div></div><div class="actions"><a href="index.html" style="color:white">الرئيسية</a><a href="operations.html" style="color:white">المبيعات والمخزون</a><a href="modules.html" style="color:#fff;background:#1769aa;text-decoration:none;border-radius:9px;padding:9px 12px;font-size:13px;font-weight:bold">كل الأقسام</a></div></header>
 <main class="wrap"><div class="warn">تنبيه: هذه نسخة تشغيلية تجريبية تحفظ البيانات محليًا على هذا المتصفح. التقارير محسوبة من القيود المرحلة الموجودة هنا فقط؛ لا تعتمد عليها كدفتر قانوني أو ضريبي قبل مراجعة محاسب وربطها بقاعدة بيانات مركزية.</div>
 <nav class="tabs">

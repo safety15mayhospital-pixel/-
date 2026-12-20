@@ -131,6 +131,7 @@ document.getElementById('post').onclick=async()=>{
   alert('تعذر حفظ القيد: '+(error?.message||'خطأ غير معروف'));
  }
 };
+window.addEventListener('hesabatak:cloud-snapshot-updated',()=>location.reload());
 window.addEventListener('storage',event=>{
  if(event.key!==KEY||!event.newValue)return;
  try{

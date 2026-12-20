@@ -163,6 +163,17 @@ test('first cloud upload never overwrites an empty company space without explici
   assert.ok(cloud.includes("if(!localEmpty(local)){conflict=true"), 'existing local data must enter the conflict flow when cloud revision is zero');
 });
 
+test('cloud restore refreshes ledger pages in the current tab after replacing local snapshots', () => {
+  const cloud = read('cloud-sync.js');
+  assert.ok(cloud.includes("window.dispatchEvent(new Event('hesabatak:cloud-snapshot-updated'))"), 'cloud pull must announce the completed same-tab snapshot replacement');
+  for (const page of ['operations.html', 'pos.html', 'accounting.html', 'production.html']) {
+    const html = read(page);
+    assert.ok(html.includes("window.addEventListener('hesabatak:cloud-snapshot-updated',()=>location.reload())"), page + ' must reload from the restored local snapshot');
+  }
+  const home = read('index.html');
+  assert.ok(home.includes("window.addEventListener('hesabatak:cloud-snapshot-updated'"), 'the simple ledger page must rebase and refresh after the same cloud restore');
+});
+
 test('failed cloud restore rolls back both local stores after a partial LocalStorage write', () => {
   const cloud = read('cloud-sync.js');
   assert.ok(cloud.includes('const previous={simple:localStorage.getItem(KEYS.simple),ledger:localStorage.getItem(KEYS.ledger)}'), 'cloud restore must capture both original local stores');

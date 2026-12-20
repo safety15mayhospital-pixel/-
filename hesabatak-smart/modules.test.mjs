@@ -1041,8 +1041,10 @@ async function testCloudToken(sub, tenant, claimedRole, overrides = {}) {
   return data + '.' + encode(new Uint8Array(signature)) + (overrides.extraSegment ? '.ignored' : '');
 }
 
-function fakeCloudDb(tenantId, versions = [], restoreChanges = 1, role = 'owner', isActive = 1, employeeActive = 1, employeeRole = 'accountant', employeeTenant = tenantId, branchRows = [], branchTenant = tenantId) {
+function fakeCloudDb(tenantId, versions = [], restoreChanges = 1, role = 'owner', isActive = 1, employeeActive = 1, employeeRole = 'accountant', employeeTenant = tenantId, branchRows = [], branchTenant = tenantId, assignedBranchIds = null) {
   const statements = [];
+  const scopedBranches = branchRows.length ? branchRows : [{ id: 'branch-main', code: 'MAIN', name: 'الفرع الرئيسي', is_main: 1, is_active: 1 }];
+  const assignedBranches = new Set(assignedBranchIds || scopedBranches.filter(row => Number(row.is_main) === 1).map(row => row.id));
   const db = {
     statements,
     prepare(sql) {
@@ -1057,7 +1059,25 @@ function fakeCloudDb(tenantId, versions = [], restoreChanges = 1, role = 'owner'
           if (sql.includes('SELECT revision FROM app_data WHERE tenant_id=?')) return { revision: 9 };
           return null;
         },
-        async all() { return { results: sql.includes('FROM tenant_branches WHERE tenant_id=?') ? (this.args[0] === branchTenant ? branchRows : []) : versions }; },
+        async all() {
+          if (sql.includes('FROM tenant_user_branches ub') || sql.includes('JOIN tenant_user_branches ub')) {
+            if (this.args[0] !== branchTenant) return { results: [] };
+            return { results: scopedBranches.filter(row => assignedBranches.has(row.id) && Number(row.is_active) !== 0) };
+          }
+          if (sql.includes('FROM tenant_branches')) {
+            if (this.args[0] !== branchTenant) return { results: [] };
+            if (sql.includes('id IN (')) {
+              const selectedIds = new Set(this.args.slice(1));
+              return { results: scopedBranches.filter(row => selectedIds.has(row.id) && Number(row.is_active) === 1) };
+            }
+            if (sql.includes('EXISTS(SELECT 1 FROM tenant_user_branches')) {
+              const ownerView = Number(this.args[1]) === 1;
+              return { results: scopedBranches.filter(row => ownerView || (assignedBranches.has(row.id) && Number(row.is_active) === 1)) };
+            }
+            return { results: scopedBranches };
+          }
+          return { results: versions };
+        },
         async run() { return { meta: { changes: 1 } }; },
       };
       statements.push(statement);

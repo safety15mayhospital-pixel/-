@@ -37,6 +37,22 @@ SET payload=excluded.payload,
 WHERE tenant_module_data.revision=?
 """
 
+MODULE_READ_SQL = """
+SELECT d.revision,d.payload,d.updated_at,
+       CASE WHEN EXISTS(
+         SELECT 1 FROM users u
+         WHERE u.id=? AND u.tenant_id=? AND u.is_active=1
+           AND (u.role='owner' OR EXISTS(
+             SELECT 1 FROM tenant_module_permissions p
+             WHERE p.tenant_id=u.tenant_id AND p.user_id=u.id
+               AND p.module_key=? AND p.can_read=1
+           ))
+       ) THEN 1 ELSE 0 END AS authorized
+FROM (SELECT 1) AS request_guard
+LEFT JOIN tenant_module_data d
+  ON d.tenant_id=? AND d.module_key=?
+"""
+
 
 class D1MigrationTests(unittest.TestCase):
     def setUp(self):
@@ -96,6 +112,13 @@ class D1MigrationTests(unittest.TestCase):
             """SELECT can_read,can_write FROM tenant_module_permissions
                WHERE tenant_id=? AND user_id=? AND module_key=?""",
             (tenant_id, user_id, module_key),
+        ).fetchone()
+
+    def module_read_row(self, tenant_id, user_id, module_key):
+        """Run the same access-gated single-statement read used by the Worker."""
+        return self.db.execute(
+            MODULE_READ_SQL,
+            (user_id, tenant_id, module_key, tenant_id, module_key),
         ).fetchone()
 
     def write_batch(self, tenant_id, user_id, role, updates):
@@ -218,6 +241,56 @@ class D1MigrationTests(unittest.TestCase):
         )
         reports = self.permission_row("tenant-a", "staff-a", "reports")
         self.assertEqual((reports["can_read"], reports["can_write"]), (1, 0))
+
+    def test_module_read_rechecks_current_user_and_permission_in_the_data_query(self):
+        self.db.execute(
+            """INSERT INTO tenant_module_data
+               (tenant_id,module_key,revision,payload,updated_at)
+               VALUES(?,?,?,?,?)""",
+            ("tenant-a", "inventory", 3, '{"stock":17}', "now"),
+        )
+        self.db.execute(
+            """INSERT INTO tenant_module_permissions
+               (tenant_id,user_id,module_key,can_read,can_write,updated_at)
+               VALUES(?,?,?,?,?,?)""",
+            ("tenant-a", "staff-a", "inventory", 1, 0, "now"),
+        )
+
+        allowed = self.module_read_row("tenant-a", "staff-a", "inventory")
+        self.assertEqual(allowed["authorized"], 1)
+        self.assertEqual(allowed["payload"], '{"stock":17}')
+
+        # Revoke permission after the request's initial check. The SQL that
+        # fetches the data must reject access rather than return the payload.
+        self.db.execute(
+            "DELETE FROM tenant_module_permissions WHERE tenant_id=? AND user_id=? AND module_key=?",
+            ("tenant-a", "staff-a", "inventory"),
+        )
+        revoked = self.module_read_row("tenant-a", "staff-a", "inventory")
+        self.assertEqual(revoked["authorized"], 0)
+        self.assertIsNone(revoked["revision"])
+
+        # A saved permission must not keep working after account deactivation.
+        self.db.execute(
+            """INSERT INTO tenant_module_permissions
+               (tenant_id,user_id,module_key,can_read,can_write,updated_at)
+               VALUES(?,?,?,?,?,?)""",
+            ("tenant-a", "staff-a", "inventory", 1, 0, "now"),
+        )
+        self.db.execute("UPDATE users SET is_active=0 WHERE id='staff-a'")
+        inactive = self.module_read_row("tenant-a", "staff-a", "inventory")
+        self.assertEqual(inactive["authorized"], 0)
+
+        # Owners can read company modules without an individual permission row.
+        self.db.execute(
+            "UPDATE users SET is_active=1,role='owner' WHERE id='staff-a'"
+        )
+        self.db.execute(
+            "DELETE FROM tenant_module_permissions WHERE tenant_id='tenant-a' AND user_id='staff-a'"
+        )
+        owner = self.module_read_row("tenant-a", "staff-a", "inventory")
+        self.assertEqual(owner["authorized"], 1)
+        self.assertEqual(owner["payload"], '{"stock":17}')
 
     def test_tenant_deletion_cascades_module_payloads_and_permissions(self):
         self.db.execute(

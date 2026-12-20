@@ -7,7 +7,7 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 const validMoney = n => Number.isSafeInteger(n) && n > 0;
 const clone = value => JSON.parse(JSON.stringify(value));
 function validISODate(value) {
-  const match = typeof value === "string" && /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(value);
+  const match = typeof value === "string" && /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (!match) return false;
   const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
   if (year < 1 || month < 1 || month > 12 || day < 1) return false;

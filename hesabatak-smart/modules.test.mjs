@@ -77,7 +77,7 @@ test('accounting page preserves its existing data key and includes the new repor
 });
 
 test('all application inline scripts parse before deployment', () => {
-  const pages = ['index.html', 'accounting.html', 'operations.html', 'pos.html', 'production.html', 'team.html', 'modules.html'];
+  const pages = ['index.html', 'accounting.html', 'operations.html', 'pos.html', 'production.html', 'team.html', 'modules.html', 'guide.html'];
   for (const page of pages) {
     const html = read(page);
     for (const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
@@ -88,7 +88,7 @@ test('all application inline scripts parse before deployment', () => {
 });
 
 test('all local page links and their section anchors resolve', () => {
-  const pages = ['index.html', 'accounting.html', 'operations.html', 'pos.html', 'production.html', 'team.html', 'modules.html'];
+  const pages = ['index.html', 'accounting.html', 'operations.html', 'pos.html', 'production.html', 'team.html', 'modules.html', 'guide.html'];
   const htmlByPage = Object.fromEntries(pages.map(page => [page, read(page)]));
   for (const [page, html] of Object.entries(htmlByPage)) {
     for (const [, href] of html.matchAll(/href=["']([^"']+)["']/g)) {
@@ -2287,7 +2287,7 @@ test('cloud sync reconciles the tenant marker on startup and blocks automatic or
  assert.ok(cloud.includes('function reconcileSessionTenant()'));
  assert.ok(cloud.includes("localStorage.setItem(LOCAL_TENANT,previousTenant)"));
  assert.ok(cloud.includes('if(binding?.mismatch||binding?.unbound){conflict=true;'));
- assert.ok(cloud.includes('async function push(data,force=false){const binding=window.HesabatakModuleCloud?.tenantStatus?.();if(binding?.mismatch||binding?.unbound)'));
+ assert.ok(cloud.includes('async function push(data,force=false){if(localStorage.getItem(MODULE_SOURCE)==='modules')return pushModuleBackedSimple(data,force);const binding=window.HesabatakModuleCloud?.tenantStatus?.();if(binding?.mismatch||binding?.unbound)'));
  assert.ok(cloud.includes('localStorage.setItem(LOCAL_TENANT,binding.sessionTenant)'));
 });
 

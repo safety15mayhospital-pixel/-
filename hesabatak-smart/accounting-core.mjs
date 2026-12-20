@@ -87,18 +87,26 @@ export function trialBalance(ledger, { from, to } = {}) {
 }
 
 export function financialSummary(ledger, options = {}) {
-  const rows = trialBalance(ledger, options);
-  const sum = type => rows.filter(r => r.type === type).reduce((n, r) => n + r.balanceMinor, 0);
-  const revenue = sum("revenue"), expenses = sum("expense"), netProfit = revenue - expenses;
-  const assets = sum("asset"), liabilities = sum("liability"), equity = sum("equity");
-  return { revenueMinor: revenue, expenseMinor: expenses, netProfitMinor: netProfit, assetsMinor: assets, liabilitiesMinor: liabilities, equityMinor: equity, balanceCheckMinor: assets - liabilities - equity - netProfit };
+  // Income is measured over the requested period; balance-sheet accounts are
+  // point-in-time balances through the period end, including opening balances.
+  const income = incomeStatement(ledger, options);
+  const sheet = balanceSheet(ledger, { asOf: options.to });
+  return {
+    revenueMinor: income.revenueMinor,
+    expenseMinor: income.expenseMinor,
+    netProfitMinor: income.netProfitMinor,
+    assetsMinor: sheet.assetsMinor,
+    liabilitiesMinor: sheet.liabilitiesMinor,
+    equityMinor: sheet.equityMinor,
+    balanceCheckMinor: sheet.differenceMinor
+  };
 }
 
 
 function postedLines(ledger, { from, to } = {}) {
   return ledger.entries
     .filter(entry => entry.status === "posted" && (!from || entry.date >= from) && (!to || entry.date <= to))
-    .flatMap(entry => entry.lines.map(line => ({ ...line, entryId: entry.id, date: entry.date, description: entry.description })));
+    .flatMap(entry => entry.lines.map(line => ({ ...line, entryId: entry.id, entryNumber: Number.isSafeInteger(entry.number) ? entry.number : null, date: entry.date, description: entry.description })));
 }
 
 function accountNormalBalance(account) {
@@ -116,7 +124,7 @@ export function accountStatement(ledger, accountCode, { from, to } = {}) {
   let running = openingMinor;
   const movements = postedLines(ledger, { from, to })
     .filter(line => line.accountCode === accountCode)
-    .sort((a, b) => a.date.localeCompare(b.date) || a.entryId.localeCompare(b.entryId))
+    .sort((a, b) => a.date.localeCompare(b.date) || ((a.entryNumber ?? Number.MAX_SAFE_INTEGER) - (b.entryNumber ?? Number.MAX_SAFE_INTEGER)) || a.entryId.localeCompare(b.entryId))
     .map(line => {
       running += (line.debitMinor - line.creditMinor) * normal;
       return { ...line, balanceMinor: running };

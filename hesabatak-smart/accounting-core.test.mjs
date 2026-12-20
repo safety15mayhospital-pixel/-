@@ -17,6 +17,30 @@ test("accepts a balanced opening journal and computes trial balance", () => {
   assert.equal(tb.find(x=>x.accountCode==="1000").balanceMinor,100000);
   assert.equal(financialSummary(l).balanceCheckMinor,0);
 });
+test("rejects impossible calendar dates that JavaScript Date.parse would normalize", () => {
+  const l = sample();
+  for (const date of ["2026-02-29", "2026-02-31", "2026-13-01", "2026-04-31"]) {
+    assert.throws(() => postJournalEntry(l, {
+      date, description: "تاريخ غير صالح",
+      lines: [{accountCode:"1000",debitMinor:100},{accountCode:"3000",creditMinor:100}]
+    }), /تاريخ تقويمي صالح/);
+  }
+  assert.doesNotThrow(() => postJournalEntry(l, {
+    date: "2024-02-29", description: "سنة كبيسة",
+    lines: [{accountCode:"1000",debitMinor:100},{accountCode:"3000",creditMinor:100}]
+  }));
+});
+
+test("normalizes account codes before duplicate checks", () => {
+  const l = sample();
+  assert.throws(() => addAccount(l, {code:" 1000 ",name:"نسخة مكررة",type:"asset"}), /مستخدم بالفعل/);
+  assert.equal(addAccount(l, {code:" 1100 ",name:"بنك",type:"asset"}).code, "1100");
+});
+
+test("rejects an invalid next journal number when creating a ledger", () => {
+  assert.throws(() => createLedger({nextEntryNo:0}), /رقم القيد التالي غير صالح/);
+});
+
 test("rejects unbalanced journals without mutating ledger", () => {
   const l=sample();
   assert.throws(()=>postJournalEntry(l,{date:"2026-12-19",description:"غير متوازن",lines:[{accountCode:"1000",debitMinor:10000},{accountCode:"3000",creditMinor:9000}]}),/غير متوازن/);

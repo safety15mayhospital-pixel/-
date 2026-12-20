@@ -6,8 +6,19 @@ const NORMAL = Object.freeze({ asset: "debit", expense: "debit", liability: "cre
 const assert = (condition, message) => { if (!condition) throw new Error(message); };
 const validMoney = n => Number.isSafeInteger(n) && n > 0;
 const clone = value => JSON.parse(JSON.stringify(value));
+function validISODate(value) {
+  const match = typeof value === "string" && /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(value);
+  if (!match) return false;
+  const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
+  if (year < 1 || month < 1 || month > 12 || day < 1) return false;
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  return day <= days[month - 1];
+}
 
 export function createLedger({ accounts = [], entries = [], nextEntryNo = 1 } = {}) {
+  assert(Array.isArray(accounts) && Array.isArray(entries), "دفتر الحسابات غير صالح");
+  assert(Number.isSafeInteger(nextEntryNo) && nextEntryNo > 0, "رقم القيد التالي غير صالح");
   return { accounts: clone(accounts), entries: clone(entries), nextEntryNo };
 }
 
@@ -15,16 +26,18 @@ export function addAccount(ledger, account) {
   assert(account && typeof account.code === "string" && account.code.trim(), "كود الحساب مطلوب");
   assert(typeof account.name === "string" && account.name.trim(), "اسم الحساب مطلوب");
   assert(ACCOUNT_TYPES.includes(account.type), "نوع الحساب غير صحيح");
-  assert(!ledger.accounts.some(a => a.code === account.code), "كود الحساب مستخدم بالفعل");
-  assert(!account.parentCode || ledger.accounts.some(a => a.code === account.parentCode), "الحساب الأب غير موجود");
-  const item = { code: account.code.trim(), name: account.name.trim(), type: account.type, parentCode: account.parentCode || null, active: true };
+  const code = account.code.trim();
+  const parentCode = account.parentCode == null ? null : String(account.parentCode).trim() || null;
+  assert(!ledger.accounts.some(a => a.code === code), "كود الحساب مستخدم بالفعل");
+  assert(!parentCode || ledger.accounts.some(a => a.code === parentCode), "الحساب الأب غير موجود");
+  const item = { code, name: account.name.trim(), type: account.type, parentCode, active: true };
   ledger.accounts.push(item);
   return item;
 }
 
 export function postJournalEntry(ledger, input) {
   assert(input && /^\d{4}-\d{2}-\d{2}$/.test(input.date), "التاريخ مطلوب بصيغة YYYY-MM-DD");
-  assert(!Number.isNaN(Date.parse(input.date)), "التاريخ غير صحيح");
+  assert(validISODate(input.date), "التاريخ غير صحيح؛ أدخل تاريخًا تقويميًا صالحًا");
   assert(typeof input.description === "string" && input.description.trim(), "بيان القيد مطلوب");
   assert(Array.isArray(input.lines) && input.lines.length >= 2, "القيد يجب أن يحتوي على سطرين على الأقل");
   let debit = 0, credit = 0;

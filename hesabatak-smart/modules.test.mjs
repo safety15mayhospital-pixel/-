@@ -861,6 +861,14 @@ test('module reads recheck current read permission in the same D1 query that loa
  assert.deepEqual(read.args,[employeeId,tenantId,"inventory",tenantId,"inventory"]);
 });
 
+test('production orders validate positive material costs and post a traceable inventory transfer entry',()=>{
+ const source=read('production.html');
+ assert.ok(source.includes('p.costMinor<=0'), 'unpriced raw materials must be blocked before production');
+ assert.ok(source.includes("const entry=journalPost(productionDate,'تحويل خامات إلى إنتاج تام - '+x.finishedSku"), 'production completion must post its inventory transfer journal');
+ assert.ok(source.includes("entryId:entry.id"), 'the production order must retain its journal entry reference');
+ assert.ok(source.includes('Number.isSafeInteger(totalMinor)'), 'production totals must stay inside safe integer accounting limits');
+});
+
 test('module permissions are owner-managed, tenant-scoped, and reject edits to an owner account',async()=>{
  const tenantId="tenant-permission-owner",db=moduleCloudDb({tenantId,employeeId:"11111111-1111-4111-8111-111111111111",employeeTenant:tenantId});
  const token=await testCloudToken("owner-1",tenantId,"owner"),headers={Authorization:"Bearer "+token,"Content-Type":"application/json"};

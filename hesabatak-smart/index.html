@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#102b46"><title>حساباتك سمارت</title>
+<meta name="theme-color" content="#102b46"><title>حساباتك سمارت</title><script src="local-ledger-guard.js"></script>
 <style>
 :root{font-family:Tahoma,Arial,sans-serif;color:#172536;background:#f4f7fb}*{box-sizing:border-box}body{margin:0}.top{background:#102b46;color:#fff;padding:22px 5vw;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.brand{font-size:24px;font-weight:800}.sub{opacity:.8;font-size:13px;margin-top:5px}.wrap{max-width:1180px;margin:24px auto;padding:0 16px}.nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}.nav button,.btn{border:0;border-radius:10px;padding:11px 15px;background:#e4ebf3;color:#18324b;cursor:pointer;font-weight:700}.nav button.active,.primary{background:#1769aa;color:#fff}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.card,.panel{background:#fff;border:1px solid #e3eaf1;border-radius:15px;padding:17px;box-shadow:0 3px 12px #16324b0a}.metric{font-size:25px;font-weight:800;margin-top:10px}.muted{color:#68798a;font-size:13px}.cols{display:grid;grid-template-columns:1.2fr .8fr;gap:14px;margin-top:14px}.panel h2{font-size:17px;margin:0 0 15px}.form{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.field{display:flex;flex-direction:column;gap:6px}.field.full{grid-column:1/-1}input,select{width:100%;padding:11px;border:1px solid #ccd7e2;border-radius:9px;background:#fff;font:inherit}label{font-size:13px;color:#536779}table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:right;padding:11px 7px;border-bottom:1px solid #edf1f5}th{color:#617487;font-weight:700}.positive{color:#13804b}.negative{color:#bd4b3d}.hidden{display:none}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.notice{background:#fff7e5;border:1px solid #f2d99d;color:#765719;padding:12px;border-radius:10px;font-size:13px;margin-bottom:15px}.empty{text-align:center;padding:24px;color:#718196}.section{display:none}.section.active{display:block}.pill{padding:4px 8px;border-radius:20px;background:#edf4fa;font-size:11px}@media(max-width:800px){.grid{grid-template-columns:repeat(2,1fr)}.cols{grid-template-columns:1fr}}@media(max-width:460px){.grid{grid-template-columns:1fr 1fr}.form{grid-template-columns:1fr}.field.full{grid-column:auto}.metric{font-size:20px}}
 </style><style id="hesabatak-mizan-theme">
@@ -84,14 +84,27 @@ td,th{border-color:#eadcb7!important}
 </main>
 <script>
 const KEY='hesabatak_smart_v1';
+const ledgerGuard=window.HesabatakLocalLedgerGuard.create(localStorage,KEY);
+const emptySimpleLedger=()=>({entries:[],parties:[]});
+const validSimpleLedger=value=>!!value&&Array.isArray(value.entries)&&Array.isArray(value.parties);
 let state=JSON.parse(localStorage.getItem(KEY)||'{"entries":[],"parties":[]}');
 const money=n=>Number(n||0).toLocaleString('ar-EG',{minimumFractionDigits:2,maximumFractionDigits:2})+' ج.م';
-const save=()=>{localStorage.setItem(KEY,JSON.stringify(state));render()};
+function save(){
+ const result=ledgerGuard.save(state);
+ if(!result.saved){
+  state=validSimpleLedger(result.latest)?result.latest:emptySimpleLedger();
+  render();
+  alert('تم إيقاف الحفظ لأن بيانات الدفتر المبسّط تغيرت من تبويب آخر. تم تحميل النسخة الأحدث؛ راجع البيانات ثم أعد العملية.');
+  return false;
+ }
+ render();
+ return true;
+}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.section').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab));});
 document.getElementById('date').value=new Date().toISOString().slice(0,10);
-document.getElementById('entryForm').onsubmit=e=>{e.preventDefault();const amount=Number(document.getElementById('amount').value);if(!(amount>0))return;state.entries.unshift({id:crypto.randomUUID(),type:document.getElementById('type').value,date:document.getElementById('date').value,description:document.getElementById('description').value.trim(),amount,category:document.getElementById('category').value,party:document.getElementById('party').value.trim()});e.target.reset();document.getElementById('date').value=new Date().toISOString().slice(0,10);save();};
-document.getElementById('partyForm').onsubmit=e=>{e.preventDefault();state.parties.push({name:document.getElementById('partyName').value.trim(),type:document.getElementById('partyType').value,phone:document.getElementById('partyPhone').value.trim(),note:document.getElementById('partyNote').value.trim()});e.target.reset();save();};
+document.getElementById('entryForm').onsubmit=e=>{e.preventDefault();const amount=Number(document.getElementById('amount').value);if(!(amount>0))return;state.entries.unshift({id:crypto.randomUUID(),type:document.getElementById('type').value,date:document.getElementById('date').value,description:document.getElementById('description').value.trim(),amount,category:document.getElementById('category').value,party:document.getElementById('party').value.trim()});if(!save())return;e.target.reset();document.getElementById('date').value=new Date().toISOString().slice(0,10);};
+document.getElementById('partyForm').onsubmit=e=>{e.preventDefault();state.parties.push({name:document.getElementById('partyName').value.trim(),type:document.getElementById('partyType').value,phone:document.getElementById('partyPhone').value.trim(),note:document.getElementById('partyNote').value.trim()});if(!save())return;e.target.reset();};
 function table(rows,heads){if(!rows.length)return '<div class="empty">لا توجد بيانات مسجلة حتى الآن</div>';return '<table><thead><tr>'+heads.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table>'}
 function render(){const inc=state.entries.filter(x=>x.type==='income').reduce((s,x)=>s+x.amount,0),out=state.entries.filter(x=>x.type==='expense').reduce((s,x)=>s+x.amount,0);document.getElementById('incomeTotal').textContent=money(inc);document.getElementById('expenseTotal').textContent=money(out);document.getElementById('netTotal').textContent=money(inc-out);document.getElementById('entryCount').textContent=state.entries.length;
 const rows=state.entries.slice(0,8).map(x=>'<tr><td>'+esc(x.date)+'</td><td>'+esc(x.description)+'</td><td class="'+(x.type==='income'?'positive':'negative')+'">'+(x.type==='income'?'إيراد':'مصروف')+'</td><td>'+money(x.amount)+'</td></tr>');
@@ -103,6 +116,19 @@ document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('ح
 }
 document.getElementById('runReport').onclick=()=>{const a=document.getElementById('from').value,b=document.getElementById('to').value;const list=state.entries.filter(x=>(!a||x.date>=a)&&(!b||x.date<=b));const inc=list.filter(x=>x.type==='income').reduce((s,x)=>s+x.amount,0),out=list.filter(x=>x.type==='expense').reduce((s,x)=>s+x.amount,0);document.getElementById('reportResult').innerHTML='<h3>نتيجة الفترة</h3><p>عدد الحركات: '+list.length+'</p><p>الإيرادات: '+money(inc)+'</p><p>المصروفات: '+money(out)+'</p><p><b>الصافي: '+money(inc-out)+'</b></p>';};
 document.getElementById('export').onclick=()=>{const lines=[['التاريخ','النوع','البيان','التصنيف','الطرف','المبلغ'],...state.entries.map(x=>[x.date,x.type,x.description,x.category,x.party,x.amount])];const csv='\ufeff'+lines.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='hesabatak-smart.csv';a.click();URL.revokeObjectURL(url);};
+window.addEventListener('storage',event=>{
+ if(event.key!==KEY)return;
+ const accepted=ledgerGuard.external(event.newValue,value=>value===null||validSimpleLedger(value));
+ if(!accepted.accepted)return;
+ state=accepted.value||emptySimpleLedger();
+ render();
+});
+window.addEventListener('hesabatak:cloud-snapshot-updated',()=>{
+ const accepted=ledgerGuard.external(localStorage.getItem(KEY),value=>value===null||validSimpleLedger(value));
+ if(!accepted.accepted)return;
+ state=accepted.value||emptySimpleLedger();
+ render();
+});
 render();
 </script><script src="module-cloud.js"></script><script src="cloud-sync.js"></script></div><script id="mizan-menu-navigation">
 (function(){

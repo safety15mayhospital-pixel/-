@@ -42,6 +42,19 @@ test('home page links to every existing major module without changing its data k
   assert.ok(html.includes("const KEY='hesabatak_smart_v1'"), 'existing local data key must remain unchanged');
 });
 
+test('simple ledger rejects stale tab writes and refreshes after other-tab or cloud snapshots', () => {
+  const home = read('index.html');
+  const cloud = read('cloud-sync.js');
+  assert.ok(home.includes('<script src="local-ledger-guard.js"></script>'), 'home page must load the shared local guard');
+  assert.ok(home.includes("const KEY='hesabatak_smart_v1'"), 'simple ledger storage key must remain unchanged');
+  assert.ok(home.includes('ledgerGuard.save(state)'), 'simple ledger writes must compare the persisted snapshot');
+  assert.ok(home.includes("ledgerGuard.external(event.newValue,value=>value===null||validSimpleLedger(value))"), 'other-tab updates must be validated before refreshing');
+  assert.ok(home.includes("window.addEventListener('hesabatak:cloud-snapshot-updated'"), 'cloud pulls must refresh the same-page baseline and view');
+  assert.ok(home.includes('if(!save())return;'), 'forms must retain their entered values when a stale write is rejected');
+  assert.ok(cloud.includes("window.dispatchEvent(new Event('hesabatak:cloud-snapshot-updated'))"), 'cloud snapshot replacement must notify the simple ledger page');
+  assert.doesNotMatch(home, /localStorage\.setItem\(KEY,JSON\.stringify\(state\)\)/, 'simple ledger must not bypass the stale-tab guard');
+});
+
 test('each application page provides a route back to the module directory', () => {
   for (const page of ['accounting.html', 'operations.html', 'pos.html', 'production.html', 'team.html']) {
     assert.ok(read(page).includes('href="modules.html"'), `${page} is missing the module directory link`);

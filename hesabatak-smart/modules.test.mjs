@@ -244,7 +244,7 @@ test('guide documents HR attendance and the basic payroll approval and payment s
 });
 
 test('shared branch context loads the signed-in tenant branch list and scopes new records by active branch', async () => {
-  const local = new Map([['afs_active_branch_v1:tenant-branch-context', 'NORTH']]);
+  const local = new Map([['afs_active_branch_v1:tenant-branch-context:user-tenant-branch-context', 'NORTH']]);
   const session = new Map([['hesabatak_cloud_token_v1', tenantTestToken('tenant-branch-context')]]);
   const events = [];
   const document = {
@@ -327,11 +327,11 @@ test('shared branch context loads the signed-in tenant branch list and scopes ne
   branches.recordSaved(db);
   assert.equal(branches.setActive('MAIN'), true);
   assert.deepEqual(branches.filter(db.entries).map(entry => entry.id), ['JE-OLD']);
-  assert.equal(local.get('afs_active_branch_v1:tenant-branch-context'), 'MAIN');
+  assert.equal(local.get('afs_active_branch_v1:tenant-branch-context:user-tenant-branch-context'), 'MAIN');
 });
 
 test('branch context reconnects after offline startup and keeps legacy data in MAIN', async () => {
-  const local = new Map([['afs_active_branch_v1:tenant-offline-reconnect', 'NORTH']]);
+  const local = new Map([['afs_active_branch_v1:tenant-offline-reconnect:user-tenant-offline-reconnect', 'NORTH']]);
   const session = new Map();
   const document = { readyState: 'loading', addEventListener() {}, getElementById() { return null; }, querySelector() { return null; } };
   const window = { dispatchEvent() {}, addEventListener() {} };
@@ -362,6 +362,146 @@ test('branch context reconnects after offline startup and keeps legacy data in M
   db.entries.push({ id: 'JE-NEW' });
   branches.prepareSave(db);
   assert.deepEqual(db.entries.map(entry => entry.branchCode), ['MAIN', 'NORTH']);
+});
+
+test('employee branch context accepts a secondary branch without requiring MAIN and isolates user caches', async () => {
+  const local = new Map([['afs_active_branch_v1:tenant-secondary:user-tenant-secondary', 'NORTH']]);
+  const session = new Map([['hesabatak_cloud_token_v1', tenantTestToken('tenant-secondary')]]);
+  const document = { readyState: 'loading', addEventListener() {}, getElementById() { return null; }, querySelector() { return null; } };
+  const window = { dispatchEvent() {}, addEventListener() {} };
+  const context = {
+    window, document, URL, atob, CustomEvent: class CustomEvent { constructor(type, options = {}) { this.type = type; this.detail = options.detail; } },
+    sessionStorage: { getItem: key => session.get(key) || null, setItem: (key, value) => session.set(key, String(value)) },
+    localStorage: { getItem: key => local.has(key) ? local.get(key) : null, setItem: (key, value) => local.set(key, String(value)) },
+    fetch: async () => ({ ok: true, json: async () => ({ branches: [
+      { id: 'branch-north', code: 'NORTH', name: 'الشمال', is_active: 1 },
+    ] }) }),
+  };
+  runInNewContext(read('branch-context.js'), context);
+  const branchContext = window.HesabatakBranchContext;
+  const refreshed = await branchContext.refresh();
+  assert.equal(refreshed.ok, true);
+  assert.equal(branchContext.getActiveCode(), 'NORTH');
+  assert.equal(branchContext.setActive('MAIN'), false, 'an unassigned main branch cannot be selected');
+
+  const db = { entries: [{ id: 'JE-MAIN' }] };
+  branchContext.bindDatabase(db);
+  db.entries.push({ id: 'JE-NORTH' });
+  branchContext.prepareSave(db);
+  assert.deepEqual(db.entries.map(entry => entry.branchCode), ['MAIN', 'NORTH']);
+  assert.deepEqual(branchContext.filter(db.entries).map(entry => entry.id), ['JE-NORTH']);
+
+  const otherSession = new Map([['hesabatak_cloud_token_v1', tenantTestToken('tenant-secondary-other-user')]]);
+  const otherLocal = new Map();
+  const otherContext = {
+    window: { dispatchEvent() {}, addEventListener() {} }, document, URL, atob,
+    CustomEvent: class CustomEvent { constructor(type, options = {}) { this.type = type; this.detail = options.detail; } },
+    sessionStorage: { getItem: key => otherSession.get(key) || null },
+    localStorage: { getItem: key => otherLocal.has(key) ? otherLocal.get(key) : null, setItem: (key, value) => otherLocal.set(key, String(value)) },
+    fetch: async () => ({ ok: true, json: async () => ({ branches: [{ id: 'branch-main', code: 'MAIN', name: 'الرئيسي', is_active: 1 }] }) }),
+  };
+  runInNewContext(read('branch-context.js'), otherContext);
+  assert.equal((await otherContext.window.HesabatakBranchContext.refresh()).ok, true);
+  assert.notEqual(local.get('afs_branch_cache_v1:tenant-secondary:user-tenant-secondary'), otherLocal.get('afs_branch_cache_v1:tenant-secondary:user-tenant-secondary'));
+});
+
+test('employee branch assignment API is owner-only and stores only active branches inside the company', async () => {
+  const tenantId = 'tenant-branch-assignment-api';
+  const employeeId = '22222222-2222-4222-8222-222222222222';
+  const branchRows = [
+    { id: '11111111-1111-4111-8111-111111111111', code: 'MAIN', name: 'الرئيسي', is_main: 1, is_active: 1 },
+    { id: '33333333-3333-4333-8333-333333333333', code: 'NORTH', name: 'الشمال', is_main: 0, is_active: 1 },
+    { id: '44444444-4444-4444-8444-444444444444', code: 'SOUTH', name: 'الجنوب', is_main: 0, is_active: 1 },
+    { id: '55555555-5555-4555-8555-555555555555', code: 'PAUSED', name: 'متوقف', is_main: 0, is_active: 0 },
+  ];
+  const db = moduleCloudDb({ tenantId, role: 'owner', employeeId, employeeRole: 'accountant', branchRows, assignedBranchIds: [branchRows[0].id] });
+  const ownerToken = await testCloudToken('owner-branch-assignment', tenantId);
+  const headers = { Authorization: 'Bearer ' + ownerToken, 'Content-Type': 'application/json' };
+  const getPath = 'https://cloud.example/api/users/' + employeeId + '/branches';
+
+  const before = await worker.fetch(new Request(getPath, { headers }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(before.status, 200);
+  assert.deepEqual((await before.json()).branchIds, [branchRows[0].id]);
+
+  const update = await worker.fetch(new Request(getPath, {
+    method: 'PUT', headers, body: JSON.stringify({ branchIds: [branchRows[1].id, branchRows[2].id] }),
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(update.status, 200);
+  assert.deepEqual(db.assignments, new Set([branchRows[1].id, branchRows[2].id]));
+
+  const after = await worker.fetch(new Request(getPath, { headers }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.deepEqual((await after.json()).branchIds, [branchRows[1].id, branchRows[2].id]);
+
+  const invalid = await worker.fetch(new Request(getPath, {
+    method: 'PUT', headers, body: JSON.stringify({ branchIds: [branchRows[3].id] }),
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(invalid.status, 400, 'inactive branches cannot be assigned');
+  const empty = await worker.fetch(new Request(getPath, {
+    method: 'PUT', headers, body: JSON.stringify({ branchIds: [] }),
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(empty.status, 400, 'employees must always retain at least one active branch');
+
+  const staffDb = moduleCloudDb({ tenantId, role: 'accountant', employeeId, employeeRole: 'accountant', branchRows, assignedBranchIds: [branchRows[1].id] });
+  const staffToken = await testCloudToken(employeeId, tenantId);
+  const staffHeaders = { Authorization: 'Bearer ' + staffToken, 'Content-Type': 'application/json' };
+  const ownBranchList = await worker.fetch(new Request('https://cloud.example/api/branches', { headers: staffHeaders }), { DB: staffDb, SESSION_SECRET: 'test-secret' });
+  assert.deepEqual((await ownBranchList.json()).branches.map(row => row.code), ['NORTH']);
+  const staffDenied = await worker.fetch(new Request(getPath, { headers: staffHeaders }), { DB: staffDb, SESSION_SECRET: 'test-secret' });
+  assert.equal(staffDenied.status, 403, 'employees cannot read or alter another employee branch assignments');
+});
+
+test('atomic module transactions enforce employee branch scope before persisting any module', async () => {
+  const tenantId = 'tenant-branch-transaction';
+  const employeeId = '33333333-3333-4333-8333-333333333333';
+  const existing = {
+    accounts: [{ code: '1110' }],
+    entries: [
+      { id: 'JE-MAIN', branchCode: 'MAIN', description: 'الرئيسي' },
+      { id: 'JE-NORTH', branchCode: 'NORTH', description: 'الشمال' },
+    ],
+  };
+  const db = moduleCloudDb({
+    tenantId, role: 'accountant', employeeId, employeeRole: 'accountant',
+    branchRows: [
+      { id: 'branch-main', code: 'MAIN', is_main: 1, is_active: 1 },
+      { id: 'branch-north', code: 'NORTH', is_main: 0, is_active: 1 },
+    ],
+    assignedBranchIds: ['branch-north'],
+    permissions: [{ tenant_id: tenantId, user_id: employeeId, module_key: 'accounting', can_read: 1, can_write: 1 }],
+    moduleRows: { accounting: { revision: 7, payload: JSON.stringify(existing), updated_at: '2026-12-20T00:00:00.000Z' } },
+  });
+  const token = await testCloudToken(employeeId, tenantId);
+  const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+  const path = 'https://cloud.example/api/modules/transaction';
+  const save = await worker.fetch(new Request(path, {
+    method: 'POST', headers, body: JSON.stringify({ updates: [{
+      module: 'accounting', expectedRevision: 7, payload: { accounts: existing.accounts, entries: [
+        { id: 'JE-NORTH', branchCode: 'NORTH', description: 'تم تعديل الشمال' },
+        { id: 'JE-NORTH-NEW', branchCode: 'NORTH', description: 'قيد شمال جديد' },
+      ] },
+    }] }),
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(save.status, 200);
+  const saved = JSON.parse(db.moduleRows.accounting.payload);
+  assert.deepEqual(saved.entries.map(row => row.id), ['JE-MAIN', 'JE-NORTH', 'JE-NORTH-NEW']);
+  assert.equal(saved.entries[0].description, 'الرئيسي');
+
+  const deniedDb = moduleCloudDb({
+    tenantId, role: 'accountant', employeeId, employeeRole: 'accountant',
+    branchRows: [{ id: 'branch-north', code: 'NORTH', is_main: 0, is_active: 1 }],
+    assignedBranchIds: ['branch-north'],
+    permissions: [{ tenant_id: tenantId, user_id: employeeId, module_key: 'accounting', can_read: 1, can_write: 1 }],
+    moduleRows: { accounting: { revision: 7, payload: JSON.stringify(existing), updated_at: '2026-12-20T00:00:00.000Z' } },
+  });
+  const denied = await worker.fetch(new Request(path, {
+    method: 'POST', headers, body: JSON.stringify({ updates: [{
+      module: 'accounting', expectedRevision: 7, payload: { accounts: existing.accounts, entries: [
+        { id: 'JE-MAIN', branchCode: 'MAIN', description: 'اختراق فرع آخر' },
+      ] },
+    }] }),
+  }), { DB: deniedDb, SESSION_SECRET: 'test-secret' });
+  assert.equal(denied.status, 403);
+  assert.equal(JSON.parse(deniedDb.moduleRows.accounting.payload).entries[0].description, 'الرئيسي');
 });
 
 test('branch selection is wired into accounting, operations, POS, production and team pages', () => {

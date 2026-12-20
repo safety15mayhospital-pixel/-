@@ -102,8 +102,12 @@ function save(){
 }
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.section').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab));});
-document.getElementById('date').value=new Date().toISOString().slice(0,10);
-document.getElementById('entryForm').onsubmit=e=>{e.preventDefault();const amount=Number(document.getElementById('amount').value);if(!(amount>0))return;state.entries.unshift({id:crypto.randomUUID(),type:document.getElementById('type').value,date:document.getElementById('date').value,description:document.getElementById('description').value.trim(),amount,category:document.getElementById('category').value,party:document.getElementById('party').value.trim()});if(!save())return;e.target.reset();document.getElementById('date').value=new Date().toISOString().slice(0,10);};
+function localISODate(date = new Date()) {
+ const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+ return local.toISOString().slice(0, 10);
+}
+document.getElementById('date').value=localISODate();
+document.getElementById('entryForm').onsubmit=e=>{e.preventDefault();const amount=Number(document.getElementById('amount').value);if(!(amount>0))return;state.entries.unshift({id:crypto.randomUUID(),type:document.getElementById('type').value,date:document.getElementById('date').value,description:document.getElementById('description').value.trim(),amount,category:document.getElementById('category').value,party:document.getElementById('party').value.trim()});if(!save())return;e.target.reset();document.getElementById('date').value=localISODate();};
 document.getElementById('partyForm').onsubmit=e=>{e.preventDefault();state.parties.push({name:document.getElementById('partyName').value.trim(),type:document.getElementById('partyType').value,phone:document.getElementById('partyPhone').value.trim(),note:document.getElementById('partyNote').value.trim()});if(!save())return;e.target.reset();};
 function table(rows,heads){if(!rows.length)return '<div class="empty">لا توجد بيانات مسجلة حتى الآن</div>';return '<table><thead><tr>'+heads.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table>'}
 function render(){const inc=state.entries.filter(x=>x.type==='income').reduce((s,x)=>s+x.amount,0),out=state.entries.filter(x=>x.type==='expense').reduce((s,x)=>s+x.amount,0);document.getElementById('incomeTotal').textContent=money(inc);document.getElementById('expenseTotal').textContent=money(out);document.getElementById('netTotal').textContent=money(inc-out);document.getElementById('entryCount').textContent=state.entries.length;

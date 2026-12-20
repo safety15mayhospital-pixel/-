@@ -40,7 +40,7 @@ if (doc?.body && !doc.getElementById('hsmModuleHistoryPanel')) {
   panel.id = 'hsmModuleHistoryPanel';
   panel.style.cssText = 'margin:14px auto;max-width:1100px;padding:15px;border:1px solid #dce5ed;border-radius:12px;background:#fff';
   const heading = element(doc, 'h3', 'النسخ السابقة للوحدات السحابية');
-  const intro = element(doc, 'p', 'يعرض آخر 20 إصدارًا محفوظًا لكل وحدة. الاستعادة لمالك الشركة فقط، وتحدّث الدفتر المحلي بعد التحقق من تطابق الوحدات الأخرى.');
+  const intro = element(doc, 'p', 'يعرض آخر 20 إصدارًا محفوظًا لكل وحدة. الاستعادة لمالك الشركة فقط. تنزيل البيانات يحفظ نسخة أمان ثم يستبدل اللقطة المحلية بما يسمح به الخادم من وحدات وفروع لهذا الحساب.');
   intro.className = 'muted';
   const controls = element(doc, 'div', undefined, 'row');
   controls.style.cssText = 'display:flex;gap:8px;align-items:center;flex-wrap:wrap';
@@ -61,7 +61,7 @@ if (doc?.body && !doc.getElementById('hsmModuleHistoryPanel')) {
   const downloadButton = element(doc, 'button', 'تنزيل بيانات الشركة إلى هذا الجهاز');
   downloadButton.type = 'button';
   downloadButton.className = 'primary';
-  const downloadStatus = element(doc, 'span', 'للـمالك: تنزيل الوحدات الثماني وربط هذا الجهاز بعد حفظ نسخة محلية.');
+  const downloadStatus = element(doc, 'span', 'تنزيل البيانات المصرح بها لهذا الحساب والفروع المعيّنة إلى هذا الجهاز بعد حفظ نسخة أمان.');
   downloadStatus.id = 'hsmCompanyDownloadStatus';
   downloadStatus.setAttribute('role', 'status');
   controls.append(downloadButton, select, loadButton, status, downloadStatus);
@@ -243,7 +243,7 @@ if (doc?.body && !doc.getElementById('hsmModuleHistoryPanel')) {
       try {
         legacy = await cloud.readLegacyCompany();
       } catch (error) {
-        if (error?.status !== 404) throw error;
+        if (error?.status !== 404 && error?.status !== 403) throw error;
       }
       const snapshots = await Promise.all(WRITABLE.map(module => cloud.read(module)));
       const byModule = new Map(snapshots.map(snapshot => [snapshot.module, snapshot]));
@@ -326,12 +326,12 @@ if (doc?.body && !doc.getElementById('hsmModuleHistoryPanel')) {
         throw new Error('تعذر تنزيل البيانات محليًا؛ أعدنا التخزين السابق. احتفظ بنسخة الأمان: ' + backupKey + '. السبب: ' + (error?.message || 'مساحة التخزين غير كافية.'));
       }
 
-      downloadStatus.textContent = 'تم تنزيل بيانات الشركة وربط الجهاز بها. حُفظت نسخة أمان محلية باسم ' + backupKey + '. سيتم تحديث الصفحة.';
+      downloadStatus.textContent = 'تم تنزيل الوحدات والفروع المصرح بها لهذا الحساب وربط الجهاز بها. حُفظت نسخة أمان محلية باسم ' + backupKey + '. سيتم تحديث الصفحة.';
       globalThis.location?.reload?.();
     } catch (error) {
       downloadStatus.textContent = error?.status === 403
-        ? 'تنزيل الحزمة الكاملة متاح لمالك الشركة فقط. لم يتم تغيير البيانات المحلية.'
-        : (error?.message || 'تعذر تنزيل بيانات الشركة. لم يتم تغيير البيانات المحلية.');
+        ? 'تعذر تنزيل كل الوحدات؛ تأكد أن مالك الشركة منح هذا الحساب صلاحية القراءة لكل وحدة مطلوبة. لم يتم تغيير البيانات المحلية.'
+        : (error?.message || 'تعذر تنزيل البيانات المصرح بها. لم يتم تغيير البيانات المحلية.');
     } finally {
       downloadButton.disabled = false;
     }

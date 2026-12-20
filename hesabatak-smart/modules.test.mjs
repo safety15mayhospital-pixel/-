@@ -2314,3 +2314,13 @@ test('cloud README documents tenant binding as an accidental-transfer safeguard,
  assert.ok(readme.includes('علامة الشركة المحلية وسلوك التأكيد وسيلة لتجنب النقل العرضي فقط'));
  assert.ok(readme.includes('عزل الشركات الفعلي يظل مفروضًا في Worker وD1'));
 });
+
+
+test('an empty local workspace binds to the signed-in tenant only when the remote legacy package is empty', () => {
+  const cloud=read('cloud-sync.js');
+  const remoteEmpty=cloud.indexOf('if(remote.revision===0)');
+  const localDataBlock=cloud.indexOf("if(!localEmpty(local)){conflict=true",remoteEmpty);
+  const binding=cloud.indexOf("const emptyBinding=window.HesabatakModuleCloud?.tenantStatus?.();if(emptyBinding?.sessionTenant)localStorage.setItem(LOCAL_TENANT,emptyBinding.sessionTenant)",localDataBlock);
+  const ready=cloud.indexOf("state('متصل — لا توجد بيانات بعد')",localDataBlock);
+  assert.ok(remoteEmpty>=0&&localDataBlock>remoteEmpty&&binding>localDataBlock&&ready>binding,'tenant binding must happen after non-empty local data is blocked and only on an empty remote workspace');
+});

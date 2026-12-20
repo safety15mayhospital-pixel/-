@@ -17,7 +17,7 @@ let tenantId='offline',branches=[{id:'LOCAL-MAIN',code:'MAIN',name:'الفرع �
 const clone=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value));
 function decodeTokenTenant(){
  try{
-  const token=sessionStorage.getItem(TOKEN_KEY)||'',part=token.split('.')[0];
+  const token=sessionStorage.getItem(TOKEN_KEY)||'',part=token.split('.')[1];
   if(!part)return '';
   const value=part.replace(/-/g,'+').replace(/_/g,'/');
   const padded=value+'='.repeat((4-value.length%4)%4);
@@ -85,7 +85,7 @@ async function refresh(){
  refreshPromise=(async()=>{
   storageTenant();loadCache();mountSelector();
   const token=sessionStorage.getItem(TOKEN_KEY)||'';
-  if(!token){const status=document.getElementById('afsBranchStatus');if(status)status.textContent='وضع محلي؛ الفرع النشط محفوظ على هذا الجهاز.';paintSelector();return {ok:false,reason:'offline'};}
+  if(!token){const status=document.getElementById('afsBranchStatus');if(status)status.textContent='وضع محلي؛ الفرع النشط محفوظ على هذا الجهاز.';paintSelector();refreshPromise=null;return {ok:false,reason:'offline'};}
   try{
    const response=await fetch(normalizeApi()+'/api/branches',{method:'GET',credentials:'omit',cache:'no-store',headers:{Authorization:'Bearer '+token}});
    const data=await response.json().catch(()=>({}));

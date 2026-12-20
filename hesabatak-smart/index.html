@@ -51,7 +51,7 @@ td,th{border-color:#eadcb7!important}
 <link rel="stylesheet" href="brand-identity-v2.css">
 <link rel="stylesheet" href="brand-identity-v3.css">
 </head>
-<body><div class="mizan-sticky-nav"><header class="top afs-app-header"><div class="afs-branding"><img class="afs-logo" src="brand-mark.svg" alt="شعار الفتح سمارت"><div><strong class="afs-title">الفتح سمارت</strong><div class="sub">نظام الإدارة والحسابات الذكي</div><div class="afs-company">من شركة الفتح للأنظمة الذكية</div></div></div><span class="pill">الجنيه المصري</span></header><div class="mizan-menu" aria-label="القوائم الرئيسية">
+<body><div class="mizan-sticky-nav"><header class="top afs-app-header"><div class="afs-branding"><img class="afs-logo" src="brand-mark.svg" alt="شعار الفتح سمارت"><div><strong class="afs-title">الفتح سمارت</strong><div class="sub">نظام الإدارة والحسابات الذكي</div><div class="afs-company">من شركة الفتح للأنظمة الذكية</div></div></div></header><div class="mizan-menu" aria-label="القوائم الرئيسية">
   <details><summary>ملف</summary><div class="mizan-drop"><a href="index.html">الرئيسية</a><a href="modules.html">كل أقسام البرنامج</a><a href="guide.html">دليل التشغيل والعمل</a></div></details>
   <details><summary>بيانات أساسية</summary><div class="mizan-drop"><a href="operations.html#products">الأصناف والأسعار</a><a href="operations.html#parties">العملاء والموردون</a><a href="operations.html#warehouses">المخازن</a><a href="accounting.html#accounts">دليل الحسابات</a></div></details>
   <details><summary>الحسابات</summary><div class="mizan-drop"><a href="accounting.html#journal">قيود اليومية</a><a href="accounting.html#balance">ميزان المراجعة</a><a href="accounting.html#ledger">الأستاذ العام</a><a href="accounting.html#statement">كشف الحساب</a><a href="accounting.html#income">قائمة الدخل</a><a href="accounting.html#position">المركز المالي</a></div></details>
@@ -76,9 +76,9 @@ td,th{border-color:#eadcb7!important}
 </nav>
 <section id="home" class="section active">
 <div class="grid">
-<div class="card"><div class="muted">إجمالي الإيرادات</div><div class="metric positive" id="incomeTotal">0.00 ج.م</div></div>
-<div class="card"><div class="muted">إجمالي المصروفات</div><div class="metric negative" id="expenseTotal">0.00 ج.م</div></div>
-<div class="card"><div class="muted">صافي الحركة</div><div class="metric" id="netTotal">0.00 ج.م</div></div>
+<div class="card"><div class="muted">إجمالي الإيرادات</div><div class="metric positive" id="incomeTotal">0.00</div></div>
+<div class="card"><div class="muted">إجمالي المصروفات</div><div class="metric negative" id="expenseTotal">0.00</div></div>
+<div class="card"><div class="muted">صافي الحركة</div><div class="metric" id="netTotal">0.00</div></div>
 <div class="card"><div class="muted">عدد الحركات</div><div class="metric" id="entryCount">0</div></div>
 </div>
 <div class="cols"><div class="panel"><h2>آخر الحركات</h2><div id="recent"></div></div><div class="panel"><h2>ملخص الحسابات</h2><p class="muted">ملخص مبسط للإيرادات والمصروفات المسجلة.</p><div id="summary"></div></div></div>
@@ -103,7 +103,7 @@ const ledgerGuard=window.HesabatakLocalLedgerGuard.create(localStorage,KEY);
 const emptySimpleLedger=()=>({entries:[],parties:[]});
 const validSimpleLedger=value=>!!value&&Array.isArray(value.entries)&&Array.isArray(value.parties);
 let state=JSON.parse(localStorage.getItem(KEY)||'{"entries":[],"parties":[]}');
-const money=n=>Number(n||0).toLocaleString('ar-EG',{minimumFractionDigits:2,maximumFractionDigits:2})+' ج.م';
+const money=n=>Number(n||0).toLocaleString('ar-EG',{minimumFractionDigits:2,maximumFractionDigits:2})+'';
 function save(){
  const result=ledgerGuard.save(state);
  if(!result.saved){

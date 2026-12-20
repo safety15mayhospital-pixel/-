@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "backfill:dry-run": "node module-backfill-cli.mjs"
   },
   "engines": {
     "node": ">=20"

@@ -288,7 +288,7 @@ async function route(req,env){
 
  if(path==="/api/branches"&&req.method==="GET"){
   const rows=await env.DB.prepare("SELECT b.id,b.code,b.name,b.address,b.phone,b.is_main,b.is_active,b.created_at,b.updated_at FROM tenant_branches b WHERE b.tenant_id=? AND (?=1 OR (b.is_active=1 AND EXISTS(SELECT 1 FROM tenant_user_branches ub WHERE ub.tenant_id=b.tenant_id AND ub.user_id=? AND ub.branch_id=b.id))) ORDER BY b.is_main DESC,b.name COLLATE NOCASE").bind(session.tenant,Number(session.role==="owner"),session.sub).all();
-  return reply({branches:(rows.results||[]).map(branch=>({...branch,is_main:Number(branch.is_main)===1,is_active:Number(branch.is_active)===1}))});
+  return reply({isOwner:canManageCompanyData(session),branches:(rows.results||[]).map(branch=>({...branch,is_main:Number(branch.is_main)===1,is_active:Number(branch.is_active)===1}))});
  }
  if(path==="/api/branches"&&req.method==="POST"){
   const parsed=await readJsonRecord(req,16_384);if(parsed.error)return reply({error:jsonInputError(parsed)},parsed.status);const body=parsed.value;

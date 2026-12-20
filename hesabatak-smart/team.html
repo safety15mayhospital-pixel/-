@@ -131,7 +131,7 @@ render();
   if(!sessionStorage.getItem(TOKEN_KEY)){panel.hidden=true;$('cloudBranchRows').replaceChildren();branchStatus('سجّل دخول مالك الشركة لعرض الفروع.');return}
   panel.hidden=false;branchStatus('جارٍ تحميل الفروع...');
   try{const data=await call('/api/branches');renderBranches(data.branches||[]);branchStatus('تم تحميل '+(data.branches||[]).length+' فرع من قاعدة بيانات الشركة.')}
-  catch(e){$('cloudBranchRows').replaceChildren();branchStatus(e.message)}
+  catch(e){$('cloudBranchRows').replaceChildren();branchStatus(e.status===404?'إدارة الفروع لم تُفعّل على خادم الشركة بعد. يلزم نشر Worker وتطبيق ترحيلة D1 0008.':e.message)}
  }
  function render(users){const body=$('cloudStaffRows');body.replaceChildren();if(!users.length){const tr=document.createElement('tr'),td=addCell(tr,'لا يوجد موظفون سحابيّون حتى الآن.');td.colSpan=4;body.appendChild(tr);return}
  users.forEach(user=>{const tr=document.createElement('tr');addCell(tr,user.email);addCell(tr,labels[user.role]||user.role);addCell(tr,user.is_active?'نشط':'موقوف');const actions=addCell(tr,'');if(user.role==='owner'){actions.textContent='حساب المالك محمي';body.appendChild(tr);return}
@@ -150,7 +150,7 @@ render();
   if(!/^[A-Za-z0-9][A-Za-z0-9_-]{1,23}$/.test(code)||name.length<2){branchStatus('أدخل كودًا من حرفين على الأقل واسم فرع صحيحًا.');return}
   const b=$('cloudBranchCreate');b.disabled=true;
   try{await call('/api/branches','POST',{code,name,address,phone});$('cloudBranchCode').value='';$('cloudBranchName').value='';$('cloudBranchAddress').value='';$('cloudBranchPhone').value='';branchStatus('تم إنشاء الفرع '+name);await refreshBranches()}
-  catch(e){branchStatus(e.message)}finally{b.disabled=false}
+  catch(e){branchStatus(e.status===404?'إدارة الفروع لم تُفعّل على خادم الشركة بعد. يلزم نشر Worker وتطبيق ترحيلة D1 0008.':e.message)}finally{b.disabled=false}
  });
  $('cloudStaffCreate').addEventListener('click',async()=>{const email=$('cloudStaffEmail').value.trim(),password=$('cloudStaffPassword').value,role=$('cloudStaffRole').value;if(!email||password.length<12){status('أدخل بريدًا صحيحًا وكلمة مرور لا تقل عن 12 حرفًا.');return}const b=$('cloudStaffCreate');b.disabled=true;try{const data=await call('/api/users','POST',{email,password,role});$('cloudStaffEmail').value='';$('cloudStaffPassword').value='';status('تم إنشاء حساب '+data.user.email+' بنجاح.');await refresh()}catch(e){status(e.message)}finally{b.disabled=false}});
  if(sessionStorage.getItem(TOKEN_KEY))refresh();

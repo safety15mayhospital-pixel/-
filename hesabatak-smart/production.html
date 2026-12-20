@@ -119,4 +119,14 @@ window.addEventListener('storage',event=>{if(event.key!==KEY||!event.newValue)re
  window.addEventListener('hashchange',openHashView);
  openHashView();
 })();
-</script></body></html>
+</script><script id="mizan-menu-dismiss">
+(function(){
+ document.addEventListener('click',function(event){
+  var summary=event.target&&event.target.closest?event.target.closest('.mizan-menu summary'):null;
+  document.querySelectorAll('.mizan-menu details[open]').forEach(function(menu){
+   if(!summary||menu!==summary.parentElement)menu.open=false;
+  });
+ },true);
+})();
+</script>
+</body></html>

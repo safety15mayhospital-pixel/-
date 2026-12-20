@@ -69,6 +69,133 @@ function validEmail(s){return typeof s==="string"&&s.length<=254&&/^[^\s@]+@[^\s
 const MODULE_KEYS=Object.freeze(["accounting","parties","sales","purchases","inventory","treasury","production","pos","reports"]);
 const INITIALIZABLE_MODULE_KEYS=Object.freeze(["accounting","parties","sales","purchases","inventory","treasury","production","pos"]);
 function isRecord(value){return !!value&&typeof value==="object"&&!Array.isArray(value)}
+
+const BRANCH_SCOPED_FIELDS=Object.freeze({
+ accounting:["entries","fixedAssets","fixedAssetDepreciations","fixedAssetDisposals","hrEmployees","hrAttendance","payrollRuns"],
+ parties:["crmLeads","crmTasks","serviceTickets","crmInteractions"],
+ sales:["quotations","salesOrders","documents","returns"],
+ purchases:["purchaseRequisitions","supplierQuotes","purchaseOrders","purchaseReceipts","documents","returns"],
+ inventory:["warehouses","transfers","stockCounts"],
+ treasury:["vouchers","treasuryTransfers"],
+ production:["productionOrders","factoryCosts"],
+ pos:["posSessions"]
+});
+function branchCodeOf(row){return typeof row?.branchCode==="string"&&row.branchCode.trim()?row.branchCode.trim():"MAIN"}
+function stableJson(value){
+ if(Array.isArray(value))return "["+value.map(stableJson).join(",")+"]";
+ if(isRecord(value))return "{"+Object.keys(value).sort().map(key=>JSON.stringify(key)+":"+stableJson(value[key])).join(",")+"}";
+ return JSON.stringify(value);
+}
+function branchRecordKey(row){
+ if(!isRecord(row))return null;
+ for(const field of ["id","entryId","ref","originalEntryId","originalRef"]){
+  if(row[field]!==undefined&&row[field]!==null&&String(row[field])!=="")return field+":"+String(row[field]);
+ }
+ return null;
+}
+function denyBranchWrite(message="لا تملك صلاحية تعديل بيانات هذا الفرع."){
+ const error=new Error(message);error.code="BRANCH_ACCESS_DENIED";return error;
+}
+function mergeBranchRows(existingRows,incomingRows,allowedCodes,field){
+ const oldRows=Array.isArray(existingRows)?existingRows:[];
+ if(!Array.isArray(incomingRows))throw new TypeError("بيانات "+field+" يجب أن تكون قائمة.");
+ const protectedRows=oldRows.filter(row=>!allowedCodes.has(branchCodeOf(row)));
+ const allowedRows=[];
+ for(const row of incomingRows){
+  const key=branchRecordKey(row);
+  const oldMatch=key!==null?oldRows.find(old=>branchRecordKey(old)===key):oldRows.find(old=>stableJson(old)===stableJson(row));
+  if(oldMatch&&!allowedCodes.has(branchCodeOf(oldMatch))){
+   if(stableJson(oldMatch)!==stableJson(row))throw denyBranchWrite();
+   continue;
+  }
+  if(!allowedCodes.has(branchCodeOf(row)))throw denyBranchWrite();
+  allowedRows.push(row);
+ }
+ return [...protectedRows,...allowedRows];
+}
+function sumWarehouseQuantities(map){
+ return Object.values(isRecord(map)?map:{}).reduce((sum,value)=>sum+(Number.isFinite(Number(value))?Number(value):0),0);
+}
+function mergeInventoryProducts(existingProducts,incomingProducts,allowedWarehouseIds,isOwner){
+ const oldRows=Array.isArray(existingProducts)?existingProducts:[];
+ if(!Array.isArray(incomingProducts))throw new TypeError("بيانات الأصناف يجب أن تكون قائمة.");
+ const oldBySku=new Map(oldRows.map(row=>[String(row?.sku??row?.id??""),row]));
+ const seen=new Set(),result=[];
+ for(const incoming of incomingProducts){
+  if(!isRecord(incoming))throw new TypeError("بيانات أحد الأصناف غير صالحة.");
+  const key=String(incoming.sku??incoming.id??"");
+  const old=oldBySku.get(key);
+  seen.add(key);
+  const nextMap=isRecord(incoming.warehouseQty)?incoming.warehouseQty:null;
+  if(!old){
+   const warehouseQty={};
+   for(const [warehouseId,quantity] of Object.entries(nextMap||{})){
+    if(!allowedWarehouseIds.has(warehouseId))throw denyBranchWrite("لا يمكن إنشاء رصيد مخزون في مخزن غير مخصص لك.");
+    warehouseQty[warehouseId]=quantity;
+   }
+   result.push({...incoming,warehouseQty,qty:sumWarehouseQuantities(warehouseQty)});
+   continue;
+  }
+  const oldMap=isRecord(old.warehouseQty)?old.warehouseQty:{},warehouseQty={...oldMap};
+  if(nextMap){
+   for(const [warehouseId,quantity] of Object.entries(nextMap)){
+    if(allowedWarehouseIds.has(warehouseId)){warehouseQty[warehouseId]=quantity;continue}
+    if(!Object.prototype.hasOwnProperty.call(oldMap,warehouseId)||stableJson(oldMap[warehouseId])!==stableJson(quantity))throw denyBranchWrite("لا يمكن تعديل رصيد مخزن غير مخصص لك.");
+   }
+   if(!isOwner)for(const warehouseId of allowedWarehouseIds)if(!Object.prototype.hasOwnProperty.call(nextMap,warehouseId))delete warehouseQty[warehouseId];
+   else for(const warehouseId of Object.keys(warehouseQty))if(!Object.prototype.hasOwnProperty.call(nextMap,warehouseId))delete warehouseQty[warehouseId];
+  }
+  result.push({...old,...incoming,warehouseQty,qty:sumWarehouseQuantities(warehouseQty)});
+ }
+ if(!isOwner)for(const old of oldRows)if(!seen.has(String(old?.sku??old?.id??"")))result.push(old);
+ return result;
+}
+export function filterBranchScopedPayload(moduleKey,payload,allowedBranchCodes){
+ if(!isRecord(payload))throw new TypeError("بيانات الوحدة غير صالحة.");
+ const allowed=allowedBranchCodes instanceof Set?allowedBranchCodes:new Set(Array.isArray(allowedBranchCodes)?allowedBranchCodes:[]);
+ const result=JSON.parse(JSON.stringify(payload));
+ for(const field of BRANCH_SCOPED_FIELDS[moduleKey]||[]){
+  if(Array.isArray(result[field]))result[field]=result[field].filter(row=>allowed.has(branchCodeOf(row)));
+ }
+ if(moduleKey==="inventory"&&Array.isArray(result.products)){
+  const warehouseIds=new Set((Array.isArray(result.warehouses)?result.warehouses:[]).map(row=>String(row?.id??"")));
+  result.products=result.products.map(product=>{
+   const warehouseQty=Object.fromEntries(Object.entries(isRecord(product?.warehouseQty)?product.warehouseQty:{}).filter(([id])=>warehouseIds.has(id)));
+   return {...product,warehouseQty,qty:sumWarehouseQuantities(warehouseQty)};
+  });
+ }
+ return result;
+}
+export function mergeBranchScopedPayload(moduleKey,existingPayload,incomingPayload,scope){
+ if(!isRecord(incomingPayload))throw new TypeError("بنية بيانات الوحدة غير صالحة.");
+ const existing=isRecord(existingPayload)?existingPayload:{},result=JSON.parse(JSON.stringify(incomingPayload));
+ const allowed=scope?.codes instanceof Set?scope.codes:new Set(Array.isArray(scope?.codes)?scope.codes:[]);
+ const isOwner=scope?.isOwner===true;
+ for(const field of BRANCH_SCOPED_FIELDS[moduleKey]||[]){
+  if(!Object.prototype.hasOwnProperty.call(incomingPayload,field)){
+   if(Array.isArray(existing[field]))result[field]=JSON.parse(JSON.stringify(existing[field]));
+   continue;
+  }
+  result[field]=mergeBranchRows(existing[field],incomingPayload[field],allowed,field);
+ }
+ if(moduleKey==="inventory"){
+  const warehouses=Array.isArray(result.warehouses)?result.warehouses:[];
+  const warehouseIds=new Set(warehouses.filter(row=>allowed.has(branchCodeOf(row))).map(row=>String(row?.id??"")));
+  if(!Object.prototype.hasOwnProperty.call(incomingPayload,"products")){
+   if(Array.isArray(existing.products))result.products=JSON.parse(JSON.stringify(existing.products));
+  }else result.products=mergeInventoryProducts(existing.products,incomingPayload.products,warehouseIds,isOwner);
+ }
+ return result;
+}
+async function getBranchScope(env,session){
+ const query=session.role==="owner"
+  ?"SELECT id,code FROM tenant_branches WHERE tenant_id=?"
+  :"SELECT b.id,b.code FROM tenant_branches b JOIN tenant_user_branches ub ON ub.tenant_id=b.tenant_id AND ub.branch_id=b.id WHERE b.tenant_id=? AND ub.user_id=?";
+ const args=session.role==="owner"?[session.tenant]:[session.tenant,session.sub];
+ const rows=await env.DB.prepare(query).bind(...args).all();
+ const result=rows.results||[];
+ return {codes:new Set(result.map(row=>row.code)),ids:new Set(result.map(row=>row.id)),isOwner:session.role==="owner"};
+}
 async function readJsonLimited(req,maxBytes){
  const declared=Number(req.headers.get("Content-Length")||0);
  if(Number.isFinite(declared)&&declared>maxBytes)return {error:"too_large"};

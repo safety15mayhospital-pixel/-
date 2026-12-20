@@ -178,7 +178,7 @@ async function route(req,env){
   const seen=new Set(),normalized=[];
   for(const update of updates){
    const moduleKey=typeof update?.module==="string"?update.module.toLowerCase():"";
-   if(!MODULE_KEYS.includes(moduleKey)||seen.has(moduleKey)||!Number.isInteger(update.expectedRevision)||update.expectedRevision<0||!isRecord(update.payload))return reply({error:"بيانات إحدى الوحدات غير صالحة أو مكررة."},400);
+   if(!MODULE_KEYS.includes(moduleKey)||seen.has(moduleKey)||!Number.isSafeInteger(update.expectedRevision)||update.expectedRevision<0||!isRecord(update.payload))return reply({error:"بيانات إحدى الوحدات غير صالحة أو مكررة."},400);
    const serializedPayload=JSON.stringify(update.payload);
    if(enc.encode(serializedPayload).length>1_500_000)return reply({error:"حجم بيانات الوحدة أكبر من الحد المسموح."},413);
    seen.add(moduleKey);
@@ -214,7 +214,7 @@ async function route(req,env){
    return reply({module:moduleKey,revision:row.revision,payload,updatedAt:row.updated_at});
   }
   const parsed=await readJsonLimited(req,1_600_000);if(parsed.error)return reply({error:parsed.error==="too_large"?"حجم طلب الوحدة أكبر من الحد المسموح.":"صيغة JSON غير صالحة."},parsed.error==="too_large"?413:400);const body=parsed.value;
-  if(!body||!Number.isInteger(body.expectedRevision)||body.expectedRevision<0||!isRecord(body.payload))return reply({error:"بيانات الحفظ أو رقم الإصدار غير صالحة."},400);
+  if(!body||!Number.isSafeInteger(body.expectedRevision)||body.expectedRevision<0||!isRecord(body.payload))return reply({error:"بيانات الحفظ أو رقم الإصدار غير صالحة."},400);
   const payload=JSON.stringify(body.payload),size=enc.encode(payload).length;
   if(size>1_500_000)return reply({error:"حجم بيانات الوحدة أكبر من الحد المسموح."},413);
   const current=await env.DB.prepare("SELECT revision FROM tenant_module_data WHERE tenant_id=? AND module_key=?").bind(session.tenant,moduleKey).first();
@@ -273,7 +273,7 @@ async function route(req,env){
  if(req.method==="POST"&&path==="/api/restore"){
   if(!canManageCompanyData(session))return reply({error:"هذه العملية متاحة لمالك الشركة فقط حتى اكتمال نظام صلاحيات الموظفين."},403);
   const parsed=await readJsonRecord(req,16_384);if(parsed.error)return reply({error:jsonInputError(parsed)},parsed.status);const body=parsed.value;
-  if(!Number.isInteger(body.expectedRevision)||!Number.isInteger(body.targetRevision)||body.targetRevision<0||body.targetRevision===body.expectedRevision)return reply({error:"حدد إصدارًا سابقًا صالحًا للاستعادة."},400);
+  if(!Number.isSafeInteger(body.expectedRevision)||!Number.isSafeInteger(body.targetRevision)||body.targetRevision<0||body.targetRevision===body.expectedRevision)return reply({error:"حدد إصدارًا سابقًا صالحًا للاستعادة."},400);
   const now=new Date().toISOString();
   const results=await env.DB.batch([
    env.DB.prepare("INSERT OR REPLACE INTO app_data_versions(tenant_id,revision,payload,updated_at,archived_at) SELECT tenant_id,revision,payload,updated_at,? FROM app_data WHERE tenant_id=? AND revision=?").bind(now,session.tenant,body.expectedRevision),
@@ -287,7 +287,7 @@ async function route(req,env){
  if(req.method==="PUT"&&path==="/api/data"){
   if(!canManageCompanyData(session))return reply({error:"رفع أو تعديل بيانات الشركة متاح لمالك الشركة فقط حتى اكتمال نظام صلاحيات الموظفين."},403);
   const parsed=await readJsonRecord(req,4_600_000);if(parsed.error)return reply({error:jsonInputError(parsed)},parsed.status);const body=parsed.value;
-  if(!Number.isInteger(body.expectedRevision)||!validPayload(body.payload))return reply({error:"بيانات المزامنة غير مكتملة أو تحتوي على حقول غير معتمدة."},400);
+  if(!Number.isSafeInteger(body.expectedRevision)||!validPayload(body.payload))return reply({error:"بيانات المزامنة غير مكتملة أو تحتوي على حقول غير معتمدة."},400);
   const size=enc.encode(JSON.stringify(body.payload)).length;if(size>4_500_000)return reply({error:"حجم البيانات أكبر من الحد المسموح."},413);
   const now=new Date().toISOString(),payload=JSON.stringify(body.payload);
   const results=await env.DB.batch([

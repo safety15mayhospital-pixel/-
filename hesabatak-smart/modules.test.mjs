@@ -1878,3 +1878,40 @@ test('cloud JWT verifier rejects oversized token strings before cryptographic pr
   assert.equal(response.status, 401);
   assert.equal(db.statements.length, 0);
 });
+
+test('Worker rejects unsafe JavaScript integer revisions on legacy, single-module, and atomic write routes', async () => {
+  const tenantId = 'tenant-unsafe-revision';
+  const ownerToken = await testCloudToken('owner-unsafe-revision', tenantId, 'owner');
+  const headers = { Authorization: 'Bearer ' + ownerToken, 'Content-Type': 'application/json' };
+  const unsafe = Number.MAX_SAFE_INTEGER + 1;
+
+  const legacyDb = fakeCloudDb(tenantId);
+  const legacySave = await worker.fetch(new Request('https://cloud.example/api/data', {
+    method: 'PUT', headers, body: JSON.stringify({ expectedRevision: unsafe, payload: { simple: {}, ledger: {} } })
+  }), { DB: legacyDb, SESSION_SECRET: 'test-secret' });
+  assert.equal(legacySave.status, 400);
+  assert.equal(legacyDb.batchStatements, undefined);
+
+  const restoreDb = fakeCloudDb(tenantId);
+  const restore = await worker.fetch(new Request('https://cloud.example/api/restore', {
+    method: 'POST', headers, body: JSON.stringify({ expectedRevision: unsafe, targetRevision: 1 })
+  }), { DB: restoreDb, SESSION_SECRET: 'test-secret' });
+  assert.equal(restore.status, 400);
+  assert.equal(restoreDb.batchStatements, undefined);
+
+  const moduleDb = moduleCloudDb({ tenantId, role: 'owner' });
+  const singleModule = await worker.fetch(new Request('https://cloud.example/api/modules/inventory/data', {
+    method: 'PUT', headers, body: JSON.stringify({ expectedRevision: unsafe, payload: { items: [] } })
+  }), { DB: moduleDb, SESSION_SECRET: 'test-secret' });
+  assert.equal(singleModule.status, 400);
+  assert.equal(moduleDb.statements.some(s => s.sql.includes('SELECT revision FROM tenant_module_data')), false);
+
+  const atomicDb = transactionCloudDb({ tenantId, role: 'owner' });
+  const atomic = await worker.fetch(new Request('https://cloud.example/api/modules/transaction', {
+    method: 'POST', headers, body: JSON.stringify({ updates: [
+      { module: 'inventory', expectedRevision: unsafe, payload: { items: [] } }
+    ] })
+  }), { DB: atomicDb, SESSION_SECRET: 'test-secret' });
+  assert.equal(atomic.status, 400);
+  assert.equal(atomicDb.batchCalls, 0);
+});

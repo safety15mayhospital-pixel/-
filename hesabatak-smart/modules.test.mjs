@@ -119,6 +119,24 @@ test('IBM Plex Sans Arabic is loaded and applied consistently across every page'
   assert.match(css, /button,input,select,textarea/);
 });
 
+test('in-app tabs open linked screens independently and can be selected or closed', () => {
+  const pages = ['index.html', 'accounting.html', 'operations.html', 'pos.html', 'production.html', 'team.html', 'modules.html', 'guide.html'];
+  for (const page of pages) {
+    const html = read(page);
+    assert.ok(html.includes('<script src="app-tabs.js"></script>'), `missing internal tab manager in ${page}`);
+  }
+  const source = read('app-tabs.js');
+  assert.doesNotThrow(() => new Function(source), 'tab manager script must parse');
+  for (const token of [
+    "role='tablist'", "role='tabpanel'", "document.createElement('iframe')",
+    "type:'afs-open-tab'", "function closeTab(id)", "afs-embedded"
+  ]) assert.ok(source.includes(token), `tab manager missing behavior: ${token}`);
+  const css = read('brand.css');
+  assert.ok(css.includes('.afs-tabs-strip'));
+  assert.ok(css.includes('.afs-tab.active'));
+  assert.ok(css.includes('.afs-tab-frame'));
+});
+
 test('open navigation menus close on any click except a menu title, on every page', () => {
   const pages = ['index.html', 'accounting.html', 'operations.html', 'pos.html', 'production.html', 'team.html', 'modules.html', 'guide.html'];
   for (const page of pages) {

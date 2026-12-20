@@ -1773,6 +1773,14 @@ test('branch scoped merge preserves inaccessible rows and refuses edits to anoth
   assert.throws(() => mergeBranchScopedPayload('accounting', existing, {
     entries: [{ id: 'JE-MAIN', branchCode: 'MAIN', memo: 'tampered' }],
   }, { codes: new Set(['NORTH']), isOwner: false }), error => error.code === 'BRANCH_ACCESS_DENIED');
+  assert.throws(() => mergeBranchScopedPayload('accounting', existing, {
+    entries: [{ id: 'JE-NORTH', branchCode: 'SOUTH', memo: 'moved between branches' }],
+  }, { codes: new Set(['NORTH', 'SOUTH']), isOwner: false }), error => error.code === 'BRANCH_ACCESS_DENIED',
+  'even an employee assigned to both branches cannot move an existing record between branches');
+  const ownerMove = mergeBranchScopedPayload('accounting', existing, {
+    entries: [{ id: 'JE-NORTH', branchCode: 'SOUTH', memo: 'owner moved record' }],
+  }, { codes: new Set(['MAIN', 'NORTH', 'SOUTH']), isOwner: true });
+  assert.equal(ownerMove.entries.find(row => row.id === 'JE-NORTH').branchCode, 'SOUTH');
 });
 
 test('branch scoped inventory merge preserves other branch stock and blocks unauthorized warehouse writes', () => {

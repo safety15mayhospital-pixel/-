@@ -25,6 +25,14 @@ async function readJsonLimited(req,maxBytes){
  const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength}
  try{return {value:JSON.parse(new TextDecoder().decode(bytes))}}catch{return {error:"invalid"}}
 }
+async function readJsonRecord(req,maxBytes){
+ const parsed=await readJsonLimited(req,maxBytes);
+ if(parsed.error)return {error:parsed.error,status:parsed.error==="too_large"?413:400};
+ if(!isRecord(parsed.value))return {error:"invalid",status:400};
+ return {value:parsed.value};
+}
+function jsonInputError(parsed){return parsed.error==="too_large"?"حجم الطلب أكبر من الحد المسموح.":"صيغة JSON غير صالحة."}
+
 function normalizeModulePermissions(raw){
  if(!isRecord(raw))return null;
  for(const [key,value] of Object.entries(raw)){
@@ -47,7 +55,7 @@ async function route(req,env){
  if(!env.DB||!env.SESSION_SECRET)return reply({error:"Cloudflare D1 or SESSION_SECRET is not configured."},503);
  if(req.method==="GET"&&path==="/api/health")return reply({ok:true,service:"hesabatak-smart-db",version:1});
  if(req.method==="POST"&&path==="/api/register"){
-  const body=await req.json().catch(()=>null);if(!body)return reply({error:"Invalid JSON."},400);
+  const parsed=await readJsonRecord(req,16_384);if(parsed.error)return reply({error:jsonInputError(parsed)},parsed.status);const body=parsed.value;
   const name=String(body.companyName||"").trim(),email=String(body.email||"").trim().toLowerCase(),password=String(body.password||"");
   if(name.length<2||name.length>120||!validEmail(email)||password.length<10||password.length>200)return reply({error:"أدخل اسم شركة وبريدًا صحيحًا وكلمة مرور من 10 أحرف على الأقل."},400);
   const existing=await env.DB.prepare("SELECT id FROM users WHERE email=?").bind(email).first();if(existing)return reply({error:"هذا البريد مسجل بالفعل. استخدم تسجيل الدخول."},409);
@@ -61,7 +69,7 @@ async function route(req,env){
   return reply({token,company:{id:tenantId,name,email},expiresIn:28800},201);
  }
  if(req.method==="POST"&&path==="/api/login"){
-  const body=await req.json().catch(()=>null);if(!body)return reply({error:"Invalid JSON."},400);
+  const parsed=await readJsonRecord(req,16_384);if(parsed.error)return reply({error:jsonInputError(parsed)},parsed.status);const body=parsed.value;
   const email=String(body.email||"").trim().toLowerCase(),password=String(body.password||"");
   if(email.length>254||!validEmail(email)||password.length<1||password.length>200)return reply({error:"بيانات الدخول غير صالحة."},400);
   const row=await env.DB.prepare("SELECT u.id,u.tenant_id,u.password_salt,u.password_hash,u.role,t.name AS company_name FROM users u JOIN tenants t ON t.id=u.tenant_id WHERE u.email=? AND u.is_active=1").bind(email).first();
@@ -80,6 +88,12 @@ async function route(req,env){
  if(employeePermissionsMatch&&(req.method==="GET"||req.method==="PUT")){
   if(!canManageCompanyData(session))return reply({error:"إدارة صلاحيات الموظفين متاحة لمالك الشركة فقط."},403);
   const employeeId=employeePermissionsMatch[1];
+  let permissionBody=null;
+  if(req.method==="PUT"){
+   const parsed=await readJsonRecord(req,16_384);
+   if(parsed.error)return reply({error:jsonInputError(parsed)},parsed.status);
+   permissionBody=parsed.value;
+  }
   const target=await env.DB.prepare("SELECT id,role FROM users WHERE id=? AND tenant_id=?").bind(employeeId,session.tenant).first();
   if(!target)return reply({error:"الموظف غير موجود داخل شركتك."},404);
   if(target.role==="owner")return reply({error:"لا يمكن تعديل صلاحيات حساب مالك الشركة."},403);
@@ -89,7 +103,7 @@ async function route(req,env){
    for(const row of rows.results||[])if(MODULE_KEYS.includes(row.module_key))permissions[row.module_key]={read:Number(row.can_read)===1,write:Number(row.can_write)===1};
    return reply({userId:employeeId,permissions});
   }
-  const body=await req.json().catch(()=>null),permissions=normalizeModulePermissions(body?.permissions);
+  const permissions=normalizeModulePermissions(permissionBody?.permissions);
   if(!permissions)return reply({error:"مصفوفة الصلاحيات غير صالحة. استخدم الوحدات المعتمدة، واجعل صلاحية التعديل متضمنة لصلاحية القراءة."},400);
   const now=new Date().toISOString(),statements=[env.DB.prepare("DELETE FROM tenant_module_permissions WHERE tenant_id=? AND user_id=?").bind(session.tenant,employeeId)];
   for(const moduleKey of MODULE_KEYS){const access=permissions[moduleKey];if(access.read||access.write)statements.push(env.DB.prepare("INSERT INTO tenant_module_permissions(tenant_id,user_id,module_key,can_read,can_write,updated_at) VALUES(?,?,?,?,?,?)").bind(session.tenant,employeeId,moduleKey,Number(access.read),Number(access.write),now))}
@@ -192,7 +206,7 @@ async function route(req,env){
  const employeeMatch=path.match(/^\/api\/users\/([0-9a-f-]{36})$/i);
  if(req.method==="PATCH"&&employeeMatch){
   if(!canManageCompanyData(session))return reply({error:"تعديل الموظفين متاح لمالك الشركة فقط."},403);
-  const body=await req.json().catch(()=>null);if(!body)return reply({error:"Invalid JSON."},400);
+  const parsed=await readJsonRecord(req,16_384);if(parsed.error)return reply({error:jsonInputError(parsed)},parsed.status);const body=parsed.value;
   const role=body.role===undefined?null:String(body.role),active=body.isActive===undefined?null:body.isActive;
   const allowedRoles=["admin","accountant","inventory","sales","cashier","viewer"];
   if((role!==null&&!allowedRoles.includes(role))||(active!==null&&typeof active!=="boolean")||(role===null&&active===null))return reply({error:"بيانات تعديل الموظف غير صالحة."},400);
@@ -209,7 +223,7 @@ async function route(req,env){
   return reply({users:(rows.results||[]).map(u=>({...u,is_active:!!u.is_active}))});
  }
  if(req.method==="POST"&&path==="/api/users"){
-  const body=await req.json().catch(()=>null);if(!body)return reply({error:"Invalid JSON."},400);
+  const parsed=await readJsonRecord(req,16_384);if(parsed.error)return reply({error:jsonInputError(parsed)},parsed.status);const body=parsed.value;
   const email=String(body.email||"").trim().toLowerCase(),password=String(body.password||""),role=String(body.role||"");
   const allowedRoles=["admin","accountant","inventory","sales","cashier","viewer"];
   if(!validEmail(email)||password.length<12||password.length>200||!allowedRoles.includes(role))return reply({error:"أدخل بريدًا صحيحًا وكلمة مرور لا تقل عن 12 حرفًا ودورًا معتمدًا."},400);
@@ -231,8 +245,8 @@ async function route(req,env){
  }
  if(req.method==="POST"&&path==="/api/restore"){
   if(!canManageCompanyData(session))return reply({error:"هذه العملية متاحة لمالك الشركة فقط حتى اكتمال نظام صلاحيات الموظفين."},403);
-  const body=await req.json().catch(()=>null);
-  if(!body||!Number.isInteger(body.expectedRevision)||!Number.isInteger(body.targetRevision)||body.targetRevision<0||body.targetRevision===body.expectedRevision)return reply({error:"حدد إصدارًا سابقًا صالحًا للاستعادة."},400);
+  const parsed=await readJsonRecord(req,16_384);if(parsed.error)return reply({error:jsonInputError(parsed)},parsed.status);const body=parsed.value;
+  if(!Number.isInteger(body.expectedRevision)||!Number.isInteger(body.targetRevision)||body.targetRevision<0||body.targetRevision===body.expectedRevision)return reply({error:"حدد إصدارًا سابقًا صالحًا للاستعادة."},400);
   const now=new Date().toISOString();
   const results=await env.DB.batch([
    env.DB.prepare("INSERT OR REPLACE INTO app_data_versions(tenant_id,revision,payload,updated_at,archived_at) SELECT tenant_id,revision,payload,updated_at,? FROM app_data WHERE tenant_id=? AND revision=?").bind(now,session.tenant,body.expectedRevision),
@@ -245,7 +259,8 @@ async function route(req,env){
  }
  if(req.method==="PUT"&&path==="/api/data"){
   if(!canManageCompanyData(session))return reply({error:"رفع أو تعديل بيانات الشركة متاح لمالك الشركة فقط حتى اكتمال نظام صلاحيات الموظفين."},403);
-  const body=await req.json().catch(()=>null);if(!body||!Number.isInteger(body.expectedRevision)||!validPayload(body.payload))return reply({error:"بيانات المزامنة غير مكتملة أو تحتوي على حقول غير معتمدة."},400);
+  const parsed=await readJsonRecord(req,4_600_000);if(parsed.error)return reply({error:jsonInputError(parsed)},parsed.status);const body=parsed.value;
+  if(!Number.isInteger(body.expectedRevision)||!validPayload(body.payload))return reply({error:"بيانات المزامنة غير مكتملة أو تحتوي على حقول غير معتمدة."},400);
   const size=enc.encode(JSON.stringify(body.payload)).length;if(size>4_500_000)return reply({error:"حجم البيانات أكبر من الحد المسموح."},413);
   const now=new Date().toISOString(),payload=JSON.stringify(body.payload);
   const results=await env.DB.batch([

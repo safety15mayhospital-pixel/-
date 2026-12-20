@@ -1746,3 +1746,58 @@ test('cloud restore message explains how to preserve an unsubmitted local draft'
   const cloud = read('cloud-sync.js');
   assert.ok(cloud.includes('انسخ تفاصيله خارجها قبل التحديث'), 'cloud restore must explain that active drafts should be copied before refreshing');
 });
+
+test('legacy public auth endpoints cap streamed JSON before any D1 query or PBKDF2 work', async () => {
+  for (const path of ['/api/login', '/api/register']) {
+    const db = fakeCloudDb('tenant-auth-body-cap');
+    const oversized = JSON.stringify({
+      companyName: 'شركة اختبار',
+      email: 'valid@example.com',
+      password: 'A-long-safe-password-2026',
+      extra: 'x'.repeat(20_000)
+    });
+    const response = await worker.fetch(new Request('https://cloud.example' + path, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: oversized
+    }), { DB: db, SESSION_SECRET: 'test-secret' });
+    assert.equal(response.status, 413, path + ' must reject an oversized request body');
+    assert.equal(db.statements.length, 0, path + ' must not query D1 for oversized input');
+  }
+});
+
+test('legacy employee administration caps JSON before employee lookup or password hashing', async () => {
+  const tenantId = 'tenant-staff-body-cap';
+  const token = await testCloudToken('owner-staff-body-cap', tenantId, 'owner');
+  const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+  const largeSuffix = 'x'.repeat(20_000);
+  for (const request of [
+    { path: '/api/users', method: 'POST', body: { email: 'staff@example.com', password: 'A-long-safe-password-2026', role: 'accountant', extra: largeSuffix } },
+    { path: '/api/users/11111111-1111-4111-8111-111111111111', method: 'PATCH', body: { role: 'accountant', extra: largeSuffix } },
+    { path: '/api/users/11111111-1111-4111-8111-111111111111/permissions', method: 'PUT', body: { permissions: {}, extra: largeSuffix } }
+  ]) {
+    const db = fakeCloudDb(tenantId);
+    const response = await worker.fetch(new Request('https://cloud.example' + request.path, {
+      method: request.method, headers, body: JSON.stringify(request.body)
+    }), { DB: db, SESSION_SECRET: 'test-secret' });
+    assert.equal(response.status, 413, request.method + ' ' + request.path + ' must reject oversized JSON');
+    assert.equal(db.statements.length, 1, request.method + ' ' + request.path + ' must stop after authentication');
+  }
+});
+
+test('legacy owner restore and whole-company sync cap JSON before any write batch', async () => {
+  const tenantId = 'tenant-legacy-write-body-cap';
+  const token = await testCloudToken('owner-legacy-write-body-cap', tenantId, 'owner');
+  const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+  const requests = [
+    { path: '/api/restore', method: 'POST', body: JSON.stringify({ expectedRevision: 8, targetRevision: 4, extra: 'x'.repeat(20_000) }) },
+    { path: '/api/data', method: 'PUT', body: JSON.stringify({ expectedRevision: 8, payload: { simple: {}, ledger: {} }, extra: 'x'.repeat(4_700_000) }) }
+  ];
+  for (const request of requests) {
+    const db = fakeCloudDb(tenantId);
+    const response = await worker.fetch(new Request('https://cloud.example' + request.path, {
+      method: request.method, headers, body: request.body
+    }), { DB: db, SESSION_SECRET: 'test-secret' });
+    assert.equal(response.status, 413, request.path + ' must reject oversized JSON');
+    assert.equal(db.batchStatements, undefined, request.path + ' must not start a D1 write batch');
+    assert.equal(db.statements.length, 1, request.path + ' must stop after authentication');
+  }
+});

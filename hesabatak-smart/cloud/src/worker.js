@@ -151,6 +151,47 @@ async function route(req,env){
  if((req.method==="GET"&&(path==="/api/data"||path==="/api/versions"))&&!canManageCompanyData(session))return reply({error:"قراءة بيانات الشركة وسجل النسخ متاحة لمالك الشركة فقط حتى فصل البيانات والصلاحيات حسب الوحدة."},403);
  if(path==="/api/users"&&!canManageCompanyData(session))return reply({error:"إدارة الموظفين متاحة لمالك الشركة فقط."},403);
 
+ const branchIdMatch=path.match(/^\/api\/branches\/([0-9a-f-]{32,36})$/i);
+ if((path==="/api/branches"||branchIdMatch)&&!canManageCompanyData(session))return reply({error:"إدارة فروع الشركة متاحة لمالك الشركة فقط."},403);
+
+ if(path==="/api/branches"&&req.method==="GET"){
+  const rows=await env.DB.prepare("SELECT id,code,name,address,phone,is_main,is_active,created_at,updated_at FROM tenant_branches WHERE tenant_id=? ORDER BY is_main DESC,name COLLATE NOCASE").bind(session.tenant).all();
+  return reply({branches:(rows.results||[]).map(branch=>({...branch,is_main:Number(branch.is_main)===1,is_active:Number(branch.is_active)===1}))});
+ }
+ if(path==="/api/branches"&&req.method==="POST"){
+  const parsed=await readJsonRecord(req,16_384);if(parsed.error)return reply({error:jsonInputError(parsed)},parsed.status);const body=parsed.value;
+  if(typeof body.code!=="string"||typeof body.name!=="string"||(body.address!==undefined&&typeof body.address!=="string")||(body.phone!==undefined&&typeof body.phone!=="string"))return reply({error:"أدخل كود الفرع واسمه والعنوان والهاتف كنصوص صحيحة."},400);
+  const code=body.code.trim().toUpperCase(),name=body.name.trim(),address=(body.address||"").trim(),phone=(body.phone||"").trim();
+  if(!/^[A-Z0-9][A-Z0-9_-]{1,23}$/.test(code)||name.length<2||name.length>120||address.length>240||phone.length>40)return reply({error:"راجع كود الفرع (2 إلى 24 حرفًا/رقمًا) والاسم والعنوان والهاتف."},400);
+  const id=crypto.randomUUID(),now=new Date().toISOString();
+  try{
+   const result=await env.DB.prepare("INSERT INTO tenant_branches(id,tenant_id,code,name,address,phone,is_main,is_active,created_at,updated_at) SELECT ?,?,?,?,?,?,0,1,?,? WHERE EXISTS(SELECT 1 FROM users WHERE id=? AND tenant_id=? AND is_active=1 AND role='owner')").bind(id,session.tenant,code,name,address,phone,now,now,session.sub,session.tenant).run();
+   if(!result.meta?.changes)return reply({error:"تعذر إنشاء الفرع؛ راجع جلسة مالك الشركة."},403);
+  }catch{return reply({error:"يوجد فرع بنفس الكود أو الاسم داخل شركتك."},409)}
+  return reply({ok:true,branch:{id,code,name,address,phone,is_main:false,is_active:true,created_at:now,updated_at:now}},201);
+ }
+ if(branchIdMatch&&req.method==="PATCH"){
+  const parsed=await readJsonRecord(req,16_384);if(parsed.error)return reply({error:jsonInputError(parsed)},parsed.status);const body=parsed.value,branchId=branchIdMatch[1];
+  const allowedFields=new Set(["code","name","address","phone","isActive"]);
+  if(Object.keys(body).some(key=>!allowedFields.has(key)))return reply({error:"تحتوي البيانات على حقول غير مسموح بتعديلها."},400);
+  if(!Object.keys(body).length)return reply({error:"أرسل حقلًا واحدًا على الأقل للتعديل."},400);
+  const current=await env.DB.prepare("SELECT id,code,name,address,phone,is_main,is_active,created_at,updated_at FROM tenant_branches WHERE id=? AND tenant_id=?").bind(branchId,session.tenant).first();
+  if(!current)return reply({error:"الفرع غير موجود داخل شركتك."},404);
+  const code=body.code===undefined?current.code:(typeof body.code==="string"?body.code.trim().toUpperCase():null);
+  const name=body.name===undefined?current.name:(typeof body.name==="string"?body.name.trim():null);
+  const address=body.address===undefined?current.address:(typeof body.address==="string"?body.address.trim():null);
+  const phone=body.phone===undefined?current.phone:(typeof body.phone==="string"?body.phone.trim():null);
+  const isActive=body.isActive===undefined?Number(current.is_active)===1:body.isActive;
+  if(code===null||name===null||address===null||phone===null||typeof isActive!=="boolean")return reply({error:"قيم الفرع غير صالحة."},400);
+  if(!/^[A-Z0-9][A-Z0-9_-]{1,23}$/.test(code)||name.length<2||name.length>120||address.length>240||phone.length>40)return reply({error:"راجع كود الفرع والاسم والعنوان والهاتف."},400);
+  if(Number(current.is_main)===1&&!isActive)return reply({error:"لا يمكن إيقاف الفرع الرئيسي. عيّن فرعًا رئيسيًا بديلًا في مرحلة إدارة الفروع المتقدمة."},400);
+  const now=new Date().toISOString();
+  try{
+   const result=await env.DB.prepare("UPDATE tenant_branches SET code=?,name=?,address=?,phone=?,is_active=?,updated_at=? WHERE id=? AND tenant_id=? AND is_main=? AND EXISTS(SELECT 1 FROM users WHERE id=? AND tenant_id=? AND is_active=1 AND role='owner')").bind(code,name,address,phone,Number(isActive),now,branchId,session.tenant,Number(current.is_main),session.sub,session.tenant).run();
+   if(!result.meta?.changes)return reply({error:"تغيرت بيانات الفرع أو لم يعد متاحًا للتعديل؛ حدّث القائمة وحاول مجددًا."},409);
+  }catch{return reply({error:"يوجد فرع بنفس الكود أو الاسم داخل شركتك."},409)}
+  return reply({ok:true,branch:{id:current.id,code,name,address,phone,is_main:Number(current.is_main)===1,is_active:isActive,created_at:current.created_at,updated_at:now}});
+ }
 
  const employeePermissionsMatch=path.match(/^\/api\/users\/([0-9a-f-]{36})\/permissions$/i);
  if(employeePermissionsMatch&&(req.method==="GET"||req.method==="PUT")){

@@ -254,6 +254,7 @@ test('team page provides owner cloud branch management and explains current limi
     assert.ok(page.includes(token), `missing branch UI behavior: ${token}`);
   }
   assert.ok(page.includes('فصل الفواتير والمخزون والحركات حسب كل فرع يحتاج خطوة ربط لاحقة.'));
+  assert.ok(page.includes('ترحيلة D1 0008'), 'the UI must explain why branch APIs may not yet exist on production');
 });
 
 test('module directory and guide label branch registry as partial rather than full branch accounting isolation', () => {

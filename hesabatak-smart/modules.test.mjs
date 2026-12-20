@@ -129,7 +129,8 @@ test('in-app tabs open linked screens independently and can be selected or close
   assert.doesNotThrow(() => new Function(source), 'tab manager script must parse');
   for (const token of [
     "setAttribute('role','tablist')", "setAttribute('role','tabpanel')", "document.createElement('iframe')",
-    "type:'afs-open-tab'", "function closeTab(id)", "afs-embedded"
+    "type:'afs-open-tab'", "function closeTab(id)", "afs-embedded",
+    "existing.frame.contentWindow.location.hash=url.hash"
   ]) assert.ok(source.includes(token), `tab manager missing behavior: ${token}`);
   const css = read('brand.css');
   assert.ok(css.includes('.afs-tabs-strip'));

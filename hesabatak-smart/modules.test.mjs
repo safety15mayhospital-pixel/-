@@ -174,6 +174,8 @@ test('guide documents CRM pipeline, customer follow-up and after-sales tickets',
   assert.ok(guide.includes('فرص البيع'));
   assert.ok(guide.includes('بلاغات الصيانة'));
   assert.ok(guide.includes('تحويل الفرصة إلى عميل'));
+  const modules = read('modules.html');
+  assert.ok(modules.includes('operations.html#crm'), 'module directory must link to CRM');
 });
 
 test('home page links to every existing major module without changing its data key', () => {

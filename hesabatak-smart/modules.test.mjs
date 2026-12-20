@@ -4,7 +4,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
-import worker, { validPayload } from './cloud/src/worker.js';
+import worker, { validPayload, verifyLoginPassword } from './cloud/src/worker.js';
 import { splitLegacyLedger, mergeLegacyLedger, splitLegacyCompanyPayload, mergeLegacyCompanyPayload } from './module-data.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -1800,4 +1800,37 @@ test('legacy owner restore and whole-company sync cap JSON before any write batc
     assert.equal(db.batchStatements, undefined, request.path + ' must not start a D1 write batch');
     assert.equal(db.statements.length, 1, request.path + ' must stop after authentication');
   }
+});
+
+test('cloud login performs the same password-hash work for unknown and known accounts', async () => {
+  const salts = [];
+  let hashes = 0;
+  const fakeHash = async (password, salt) => {
+    hashes++;
+    salts.push(Array.from(salt));
+    return password === 'correct-password' ? 'same-length-digest' : 'wrong-digest';
+  };
+  const missing = await verifyLoginPassword('candidate-password', null, fakeHash);
+  const valid = await verifyLoginPassword('correct-password', {
+    password_salt: 'AQEBAQEBAQEBAQEBAQEBAQ',
+    password_hash: 'same-length-digest'
+  }, fakeHash);
+  const wrong = await verifyLoginPassword('wrong-password', {
+    password_salt: 'AQEBAQEBAQEBAQEBAQEBAQ',
+    password_hash: 'same-length-digest'
+  }, fakeHash);
+  assert.equal(missing, false);
+  assert.equal(valid, true);
+  assert.equal(wrong, false);
+  assert.equal(hashes, 3, 'password hashing must run even when the account lookup returns no user');
+  assert.equal(salts[0].length, 16, 'the missing-account path must use a fixed-size dummy salt');
+  assert.deepEqual(salts[1], salts[2], 'existing-account checks must use the stored salt');
+});
+
+test('cloud login uses a constant-time text comparison for derived password hashes', () => {
+  const source = read('cloud/src/worker.js');
+  assert.ok(source.includes('function constantTimeTextEqual('));
+  assert.ok(source.includes('difference|=(a[i]||0)^(b[i]||0)'));
+  assert.ok(source.includes('return Boolean(user)&&constantTimeTextEqual(digest,user.password_hash)'));
+  assert.ok(!source.includes('digest!==row.password_hash'), 'login must not use an early-exit string comparison for password hashes');
 });

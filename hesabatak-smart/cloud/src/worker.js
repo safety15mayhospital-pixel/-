@@ -5,6 +5,20 @@ const b64u=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/=/g,"").r
 const unb64u=s=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")+"=".repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));
 const enc=new TextEncoder();
 async function passwordHash(password,salt){const key=await crypto.subtle.importKey("raw",enc.encode(password),"PBKDF2",false,["deriveBits"]);const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:210000,hash:"SHA-256"},key,256);return b64u(bits)}
+const DUMMY_LOGIN_SALT=new Uint8Array(16);
+function constantTimeTextEqual(left,right){
+ const a=enc.encode(typeof left==="string"?left:""),b=enc.encode(typeof right==="string"?right:"");
+ let difference=a.length^b.length;
+ const length=Math.max(a.length,b.length);
+ for(let i=0;i<length;i++)difference|=(a[i]||0)^(b[i]||0);
+ return difference===0;
+}
+export async function verifyLoginPassword(password,user,passwordHasher=passwordHash){
+ const salt=user?unb64u(user.password_salt):DUMMY_LOGIN_SALT;
+ const digest=await passwordHasher(password,salt);
+ return Boolean(user)&&constantTimeTextEqual(digest,user.password_hash);
+}
+
 async function sign(payload,secret){const header=b64u(enc.encode(JSON.stringify({alg:"HS256",typ:"JWT"}))),body=b64u(enc.encode(JSON.stringify(payload))),data=header+"."+body,key=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]),sig=await crypto.subtle.sign("HMAC",key,enc.encode(data));return data+"."+b64u(sig)}
 async function verify(token,secret){try{const [h,p,s]=token.split("."),data=h+"."+p,key=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["verify"]),ok=await crypto.subtle.verify("HMAC",key,unb64u(s),enc.encode(data));if(!ok)return null;const v=JSON.parse(new TextDecoder().decode(unb64u(p)));return v.exp>Date.now()/1000?v:null}catch{return null}}
 async function auth(req,env){const t=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");if(!t)return null;const claims=await verify(t,env.SESSION_SECRET);if(!claims||typeof claims.sub!=="string"||typeof claims.tenant!=="string")return null;const user=await env.DB.prepare("SELECT tenant_id,role,is_active FROM users WHERE id=?").bind(claims.sub).first();if(!user||user.tenant_id!==claims.tenant||user.is_active===0)return null;return {...claims,role:user.role}}
@@ -73,8 +87,7 @@ async function route(req,env){
   const email=String(body.email||"").trim().toLowerCase(),password=String(body.password||"");
   if(email.length>254||!validEmail(email)||password.length<1||password.length>200)return reply({error:"بيانات الدخول غير صالحة."},400);
   const row=await env.DB.prepare("SELECT u.id,u.tenant_id,u.password_salt,u.password_hash,u.role,t.name AS company_name FROM users u JOIN tenants t ON t.id=u.tenant_id WHERE u.email=? AND u.is_active=1").bind(email).first();
-  if(!row)return reply({error:"بيانات الدخول غير صحيحة."},401);
-  const digest=await passwordHash(password,unb64u(row.password_salt));if(digest!==row.password_hash)return reply({error:"بيانات الدخول غير صحيحة."},401);
+  if(!await verifyLoginPassword(password,row))return reply({error:"بيانات الدخول غير صحيحة."},401);
   const token=await sign({sub:row.id,tenant:row.tenant_id,role:row.role,exp:Math.floor(Date.now()/1000)+28800},env.SESSION_SECRET);
   return reply({token,company:{id:row.tenant_id,name:row.company_name,email},expiresIn:28800});
  }

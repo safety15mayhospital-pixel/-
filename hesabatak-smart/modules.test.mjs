@@ -2126,9 +2126,33 @@ test('module reads recheck current read permission in the same D1 query that loa
  assert.deepEqual(read.args,[employeeId,tenantId,"inventory",tenantId,"inventory"]);
 });
 
+test('inventory valuation uses branch-specific average cost throughout operations POS and production', () => {
+  const operations = read('operations.html');
+  const pos = read('pos.html');
+  const production = read('production.html');
+  const branchContext = read('branch-context.js');
+
+  assert.ok(branchContext.includes('branchCostMinor'));
+  assert.ok(branchContext.includes('function receiveInventory('));
+  assert.ok(branchContext.includes('function transferInventory('));
+  assert.ok(branchContext.includes('function addBranchCostValue('));
+
+  assert.ok(operations.includes('getWarehouseCostMinor(x.product,db,warehouseId)'), 'sales COGS must use the invoice warehouse branch cost');
+  assert.ok(operations.includes('receiveInventory(product,db,order.warehouseId,line.qty,line.totalMinor)'), 'purchase receipts must update only their branch weighted average');
+  assert.ok(operations.includes('transferInventory(p,db,from,to,qty)'), 'cross-branch transfers must move source cost into the destination average');
+  assert.ok(operations.includes('getWarehouseCostMinor(p,db,warehouseId)'), 'stock count valuation must use warehouse branch cost');
+
+  assert.ok(pos.includes('getWarehouseCostMinor(p,db,warehouseId)'), 'POS cart cost snapshot must use the selected warehouse branch');
+  assert.ok(pos.includes('unitCostMinor:window.HesabatakBranchContext.getWarehouseCostMinor(product(x.sku),db,warehouseId)'), 'POS invoice must preserve historical branch unit cost');
+
+  assert.ok(production.includes('getWarehouseCostMinor(p,db,warehouseId)'), 'raw material costs must come from the production branch');
+  assert.ok(production.includes('receiveInventory(finished,db,x.warehouseId,x.qty,x.totalMinor)'), 'finished goods must receive their branch manufacturing cost');
+  assert.ok(production.includes('addBranchCostValue(p,db,window.HesabatakBranchContext.codeForWarehouse(db,order.warehouseId),cost.amountMinor)'), 'factory cost allocation must update only the production branch');
+});
+
 test('production orders validate positive material costs and post a traceable inventory transfer entry',()=>{
  const source=read('production.html');
- assert.ok(source.includes('p.costMinor<=0'), 'unpriced raw materials must be blocked before production');
+ assert.ok(source.includes('unitCostMinor<=0'), 'unpriced raw materials must be blocked before production');
  assert.ok(source.includes("const entry=journalPost(productionDate,'تحويل خامات إلى إنتاج تام - '+x.finishedSku"), 'production completion must post its inventory transfer journal');
  assert.ok(source.includes("entryId:entry.id"), 'the production order must retain its journal entry reference');
  assert.ok(source.includes('Number.isSafeInteger(totalMinor)'), 'production totals must stay inside safe integer accounting limits');

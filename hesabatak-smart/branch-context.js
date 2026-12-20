@@ -187,14 +187,17 @@ function summarizeBranches(db,from='',to=''){
  const activeBranches=branches.filter(branch=>branch.is_active!==false);
  const summaries=activeBranches.map(branch=>({
   id:branch.id,code:branch.code,name:branch.name,entries:0,
-  revenueMinor:0,expenseMinor:0,profitMinor:0,assetsMinor:0,liabilitiesMinor:0,equityMinor:0
+  revenueMinor:0,expenseMinor:0,profitMinor:0,
+  assetsMinor:0,liabilitiesMinor:0,equityMinor:0,
+  accumulatedProfitMinor:0,balanceDifferenceMinor:0
  }));
  const byCode=new Map(summaries.map(row=>[row.code,row]));
  for(const entry of Array.isArray(db?.entries)?db.entries:[]){
-  if(entry?.status!=='posted'||(from&&String(entry.date||'')<from)||(to&&String(entry.date||'')>to))continue;
+  if(entry?.status!=='posted'||(to&&String(entry.date||'')>to))continue;
   const code=typeof entry.branchCode==='string'&&entry.branchCode?entry.branchCode:'MAIN';
   const summary=byCode.get(code);if(!summary)continue;
-  summary.entries++;
+  const inPeriod=(!from||String(entry.date||'')>=from)&&(!to||String(entry.date||'')<=to);
+  if(inPeriod)summary.entries++;
   for(const line of Array.isArray(entry.lines)?entry.lines:[]){
    const account=accounts.get(String(line.accountCode));if(!account)continue;
    const debit=Number(line.debitMinor)||0,credit=Number(line.creditMinor)||0;
@@ -203,20 +206,27 @@ function summarizeBranches(db,from='',to=''){
    if(account.type==='asset')summary.assetsMinor+=balance;
    else if(account.type==='liability')summary.liabilitiesMinor+=balance;
    else if(account.type==='equity')summary.equityMinor+=balance;
-   else if(account.type==='revenue')summary.revenueMinor+=balance;
-   else if(account.type==='expense')summary.expenseMinor+=balance;
+   else if(account.type==='revenue'){
+    summary.accumulatedProfitMinor+=balance;
+    if(inPeriod)summary.revenueMinor+=balance;
+   }else if(account.type==='expense'){
+    summary.accumulatedProfitMinor-=balance;
+    if(inPeriod)summary.expenseMinor+=balance;
+   }
   }
  }
  for(const summary of summaries){
   summary.profitMinor=summary.revenueMinor-summary.expenseMinor;
-  summary.balanceDifferenceMinor=summary.assetsMinor-(summary.liabilitiesMinor+summary.equityMinor+summary.profitMinor);
+  summary.balanceDifferenceMinor=summary.assetsMinor-(summary.liabilitiesMinor+summary.equityMinor+summary.accumulatedProfitMinor);
  }
+ const fields=['entries','revenueMinor','expenseMinor','profitMinor','assetsMinor','liabilitiesMinor','equityMinor','accumulatedProfitMinor','balanceDifferenceMinor'];
  const totals=summaries.reduce((total,row)=>{
-  for(const field of ['entries','revenueMinor','expenseMinor','profitMinor','assetsMinor','liabilitiesMinor','equityMinor','balanceDifferenceMinor'])total[field]+=row[field];
+  for(const field of fields)total[field]+=row[field];
   return total;
- },{entries:0,revenueMinor:0,expenseMinor:0,profitMinor:0,assetsMinor:0,liabilitiesMinor:0,equityMinor:0,balanceDifferenceMinor:0});
+ },Object.fromEntries(fields.map(field=>[field,0])));
  return {branches:summaries,totals};
 }
+
 function style(){
  if(document.getElementById('afs-branch-style'))return;
  const node=document.createElement('style');node.id='afs-branch-style';node.textContent='#afsBranchSwitcher{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:4px 8px;padding:5px 9px;border:1px solid rgba(255,255,255,.24);border-radius:9px;color:inherit;font-size:13px}#afsBranchSwitcher label{color:inherit;font-weight:600}#afsBranchSwitcher select{width:auto;min-width:145px;max-width:230px;padding:6px 9px;border-radius:7px;font:inherit}#afsBranchStatus{font-size:11px;opacity:.85;max-width:310px}';

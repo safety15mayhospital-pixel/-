@@ -90,7 +90,7 @@ a{color:var(--odoo-primary)}
   background:var(--odoo-primary-soft)!important;border:1px solid var(--odoo-primary-line)!important;
   color:var(--odoo-primary)!important;font-size:11px;font-weight:600;
 }
-.mizan-sticky-nav .afs-header-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.mizan-sticky-nav .afs-header-actions{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap;margin-top:0!important}
 .mizan-sticky-nav .afs-header-actions a{
   display:inline-flex;align-items:center;gap:6px;padding:7px 10px;
   color:var(--odoo-primary)!important;background:#fff;border:1px solid var(--odoo-border);

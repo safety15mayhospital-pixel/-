@@ -209,24 +209,27 @@ test('fixed asset and depreciation records round-trip inside the accounting clou
     accounts: [{ code: '1510', name: 'الأصول الثابتة', type: 'asset' }],
     entries: [{ id: 'JE-000001', date: '2026-01-15', description: 'اقتناء أصل', status: 'posted', lines: [] }],
     fixedAssets: [{ id: 'FA-000001', code: 'FA-1', name: 'جهاز', costMinor: 100000, acquisitionEntryId: 'JE-000001' }],
-    fixedAssetDepreciations: [{ id: 'FAD-000001', assetId: 'FA-000001', month: '2026-02', amountMinor: 10000, entryId: 'JE-000002' }]
+    fixedAssetDepreciations: [{ id: 'FAD-000001', assetId: 'FA-000001', month: '2026-02', amountMinor: 10000, entryId: 'JE-000002' }],
+    fixedAssetDisposals: [{ id: 'FADSP-000001', assetId: 'FA-000001', date: '2026-03-10', proceedsMinor: 50000, bookValueMinor: 60000, gainLossMinor: -10000, entryId: 'JE-000003' }]
   };
   const split = splitLegacyLedger(ledger);
   assert.deepEqual(split.accounting.fixedAssets, ledger.fixedAssets);
   assert.deepEqual(split.accounting.fixedAssetDepreciations, ledger.fixedAssetDepreciations);
+  assert.deepEqual(split.accounting.fixedAssetDisposals, ledger.fixedAssetDisposals);
   assert.deepEqual(mergeLegacyLedger(split), ledger);
 });
 
 test('accounting page provides guarded fixed assets and monthly straight-line depreciation', () => {
   const html = read('accounting.html');
-  for (const id of ['assets','assetCode','assetName','assetCategory','assetDate','assetCost','assetResidual','assetLifeMonths','assetAcquisitionMode','assetPaymentAccount','assetExistingEntryId','saveFixedAsset','assetSummary','fixedAssetsTable','fixedAssetDepreciationsList']) {
+  for (const id of ['assets','assetCode','assetName','assetCategory','assetDate','assetCost','assetResidual','assetLifeMonths','assetAcquisitionMode','assetPaymentAccount','assetExistingEntryId','saveFixedAsset','assetSummary','fixedAssetsTable','fixedAssetDepreciationsList','assetDisposeId','assetDisposeDate','assetDisposeProceeds','assetDisposeAccount','saveAssetDisposal','assetDisposalsList']) {
     assert.ok(html.includes(`id="${id}"`), `missing fixed asset element: ${id}`);
   }
-  for (const token of ['async function saveFixedAsset()', 'async function postAssetDepreciation(', 'function fixedAssetMonthAfter(', 'function fixedAssetMonthIsValid(', 'function fixedAssetMonthlyAmount(', 'fixedAssetDepreciations.some(row=>row.assetId===assetId&&row.month===month)', "accountCode:'1510'", "accountCode:'1590'", "accountCode:'5230'", "ledgerGuard.save(db)", 'syncCloudMutation(before,db)']) {
+  for (const token of ['async function saveFixedAsset()', 'async function postAssetDepreciation(', 'function fixedAssetMonthAfter(', 'function fixedAssetMonthIsValid(', 'function fixedAssetMonthlyAmount(', 'fixedAssetDepreciations.some(row=>row.assetId===assetId&&row.month===month)', "accountCode:'1510'", "accountCode:'1590'", "accountCode:'5230'", "ledgerGuard.save(db)", 'syncCloudMutation(before,db)', 'async function saveAssetDisposal()', "accountCode:'4150'", "accountCode:'5240'", "asset.status='disposed'", 'lastMonth&&lastMonth>=disposalMonth']) {
     assert.ok(html.includes(token), `missing fixed asset accounting behavior: ${token}`);
   }
   assert.ok(html.includes('fixedAssets:"accounting"') || read('module-data.mjs').includes('fixedAssets:"accounting"'));
   assert.ok(html.includes('fixedAssetDepreciations:"accounting"') || read('module-data.mjs').includes('fixedAssetDepreciations:"accounting"'));
+  assert.ok(read('module-data.mjs').includes('fixedAssetDisposals:"accounting"'));
 });
 
 test('fixed asset depreciation guide explains acquisition linkage and next-month straight-line posting', () => {

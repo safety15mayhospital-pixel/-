@@ -87,6 +87,26 @@ test('all application inline scripts parse before deployment', () => {
   }
 });
 
+test('Al-Fath Smart identity is applied consistently across all application pages', () => {
+  const pages = ['index.html', 'accounting.html', 'operations.html', 'pos.html', 'production.html', 'team.html', 'modules.html', 'guide.html'];
+  for (const page of pages) {
+    const html = read(page);
+    assert.ok(html.includes('<title>الفتح سمارت'), `wrong browser title in ${page}`);
+    assert.ok(html.includes('href="brand.css"'), `missing shared brand stylesheet in ${page}`);
+    assert.ok(html.includes('href="manifest.webmanifest"'), `missing app manifest in ${page}`);
+    assert.ok(html.includes('src="brand-logo.svg"'), `missing Al-Fath Smart logo in ${page}`);
+    assert.ok(html.includes('شركة الفتح للأنظمة الذكية'), `missing company attribution in ${page}`);
+  }
+  const css = read('brand.css');
+  assert.ok(css.includes('--afs-navy:#24215b'));
+  assert.ok(css.includes('--afs-cyan:#35b8db'));
+  const logo = read('brand-logo.svg');
+  assert.ok(logo.includes('<svg') && logo.includes('viewBox="0 0 128 128"'));
+  const manifest = JSON.parse(read('manifest.webmanifest'));
+  assert.equal(manifest.name, 'الفتح سمارت - نظام الإدارة والحسابات الذكي');
+  assert.equal(manifest.short_name, 'الفتح سمارت');
+});
+
 test('open navigation menus close on any click except a menu title, on every page', () => {
   const pages = ['index.html', 'accounting.html', 'operations.html', 'pos.html', 'production.html', 'team.html', 'modules.html', 'guide.html'];
   for (const page of pages) {

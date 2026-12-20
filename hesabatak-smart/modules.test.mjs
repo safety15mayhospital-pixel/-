@@ -3150,6 +3150,21 @@ test('returns and purchase receipts cannot modify inventory in another branch wa
   assert.ok(operations.includes("!window.HesabatakBranchContext.visibleWarehouseList(db).some(warehouse=>warehouse.id===order.warehouseId)"));
 });
 
+test('sales, purchasing, invoices and stock mutations reject warehouses outside the active branch', () => {
+  const operations = read('operations.html');
+  const activeWarehouseGuard = "!window.HesabatakBranchContext.visibleWarehouseList(db).some(w=>w.id===warehouseId)";
+  assert.equal(operations.split(activeWarehouseGuard).length - 1, 5,
+    'quotations, requisitions, manual purchase orders, invoices and stock counts must validate the active branch warehouse at save time');
+  assert.ok(operations.includes("!window.HesabatakBranchContext.visibleWarehouseList(db).some(w=>w.id===req.warehouseId)"),
+    'supplier quotations cannot create a purchase order for a request whose warehouse is outside the active branch');
+  assert.ok(operations.includes("!window.HesabatakBranchContext.visibleWarehouseList(db).some(w=>w.id===from)||!window.HesabatakBranchContext.visibleWarehouseList(db).some(w=>w.id===to)"),
+    'both source and destination warehouses in a stock transfer must belong to the active branch');
+  assert.ok(operations.includes("!window.HesabatakBranchContext.visibleWarehouseList(db).some(warehouse=>warehouse.id===order.warehouseId)"),
+    'purchase receipts must remain restricted to the active branch warehouse');
+  assert.ok(operations.includes("!branchWarehouses.some(warehouse=>warehouse.id===warehouseId)"),
+    'returns must remain restricted to the source invoice branch warehouse');
+});
+
 test('default quotation and purchasing references include the active branch code', () => {
   const operations = read('operations.html');
   assert.ok(operations.includes("'QT-'+date.replace(/-/g,'')+'-'+window.HesabatakBranchContext.getActiveCode()+'-'+String(db.nextQuote)"));

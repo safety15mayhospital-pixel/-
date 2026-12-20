@@ -3046,24 +3046,49 @@ test('document references are normalized and duplicate invoice references are re
   assert.ok(html.includes('if(voucherSaving)return;voucherSaving=true;'));
 });
 
-test('POS checkout locks against repeated submit and generates non-colliding receipt references', () => {
+test('POS checkout locks against repeated submit and generates branch-specific receipt references', () => {
   const html = read('pos.html');
   const start = html.indexOf('function nextPOSReference(');
   const end = html.indexOf('function validPOSDate(', start);
   assert.ok(start >= 0 && end > start, 'POS reference generator must be present');
   const nextReference = runInNewContext('(() => {' + html.slice(start, end) + '; return nextPOSReference; })()');
   const documents = [
-    { pos: true, ref: 'POS-000001' },
-    { pos: true, ref: 'POS-000003' },
-    { pos: false, ref: 'POS-000004' }
+    { pos: true, ref: 'POS-MAIN-000001' },
+    { pos: true, ref: 'POS-MAIN-000003' },
+    { pos: false, ref: 'POS-MAIN-000004' }
   ];
-  assert.equal(nextReference(documents), 'POS-000005');
-  assert.equal(nextReference([{ pos: true, ref: 'POS-000001' }]), 'POS-000002');
+  assert.equal(nextReference(documents, 'MAIN'), 'POS-MAIN-000005');
+  assert.equal(nextReference([{ pos: true, ref: 'POS-SOUTH-000001' }], 'NORTH'), 'POS-NORTH-000001');
+  assert.ok(html.includes("nextPOSReference(db.documents,window.HesabatakBranchContext.getActiveCode())"));
+  assert.ok(html.includes("nextScopedRecordId('SHIFT',db.posSessions,5)"));
   assert.ok(html.includes('if(checkoutSaving)return;checkoutSaving=true;'));
   assert.ok(html.includes('finally{checkoutSaving=false;submitButton.disabled=false}'));
 });
 
 
+
+test('scoped record IDs remain unique when different branches create their first records', () => {
+  const context = read('branch-context.js');
+  const start = context.indexOf('function nextScopedRecordId(');
+  const end = context.indexOf('\nfunction emitChange(', start);
+  const source = context.slice(start, end);
+  assert.ok(start >= 0 && end > start, 'branch-scoped record ID generator must exist');
+  const rows = [{ id: 'SHIFT-NORTH-00001' }, { id: 'SHIFT-SOUTH-00001' }];
+  const north = runInNewContext('(' + source + ')', { activeCode: 'NORTH', activeBranch: () => ({ code: 'NORTH' }) });
+  const south = runInNewContext('(' + source + ')', { activeCode: 'SOUTH', activeBranch: () => ({ code: 'SOUTH' }) });
+  assert.equal(north('SHIFT', rows, 5), 'SHIFT-NORTH-00002');
+  assert.equal(south('SHIFT', rows, 5), 'SHIFT-SOUTH-00002');
+  assert.equal(north('PRD', [], 6), 'PRD-NORTH-000001');
+  assert.equal(south('FC', [], 5), 'FC-SOUTH-00001');
+  const allBranches = runInNewContext('(' + source + ')', { activeCode: 'ALL', activeBranch: () => null });
+  assert.throws(() => allBranches('SHIFT', [], 5), /اختر فرعًا محددًا/);
+});
+
+test('production orders and factory costs use branch-specific identifiers', () => {
+  const production = read('production.html');
+  assert.ok(production.includes("nextScopedRecordId('PRD',db.productionOrders,6)"));
+  assert.ok(production.includes("nextScopedRecordId('FC',db.factoryCosts,5)"));
+});
 test('date defaults use the local calendar date instead of UTC', () => {
   const operations = read('operations.html');
   const start = operations.indexOf('function localISODate(');

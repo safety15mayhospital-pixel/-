@@ -36,6 +36,32 @@ function cacheKey(){return CACHE_PREFIX+tenantId+':'+userId}
 function activeKey(){return ACTIVE_PREFIX+tenantId+':'+userId}
 function ownerKey(){return 'afs_branch_owner_v1:'+tenantId+':'+userId}
 function activeBranch(){if(activeCode==='ALL')return null;return branches.find(x=>x.code===activeCode&&x.is_active!==false)||branches.find(x=>x.code==='MAIN'&&x.is_active!==false)||branches.find(x=>x.is_active!==false)||null}
+function nextScopedRecordId(prefix,rows,width=6){
+ if(activeCode==='ALL')throw new Error('اختر فرعًا محددًا لإنشاء رقم مستند.');
+ const branch=activeBranch(),rawCode=String(branch?.code||activeCode||'MAIN');
+ const safeCode=rawCode.trim().toUpperCase().replace(/[^A-Z0-9_-]/g,'_')||'MAIN';
+ const safePrefix=String(prefix||'').trim().toUpperCase().replace(/[^A-Z0-9_-]/g,'_');
+ if(!safePrefix)throw new Error('بادئة رقم المستند غير صالحة.');
+ const digits=Number.isInteger(width)?Math.min(10,Math.max(1,width)):6;
+ const marker=safePrefix+'-'+safeCode+'-';
+ const list=Array.isArray(rows)?rows:[];
+ let sequence=1;
+ for(const row of list){
+  const value=String(row?.id??'');
+  if(!value.startsWith(marker))continue;
+  const suffix=value.slice(marker.length);
+  if(!/^\d+$/.test(suffix))continue;
+  const used=Number(suffix);
+  if(Number.isSafeInteger(used))sequence=Math.max(sequence,used+1);
+ }
+ let candidate='';
+ do{
+  if(!Number.isSafeInteger(sequence)||sequence<=0)throw new Error('تسلسل أرقام المستندات تجاوز الحد الآمن.');
+  candidate=marker+String(sequence).padStart(digits,'0');
+  sequence++;
+ }while(list.some(row=>String(row?.id??'')===candidate));
+ return candidate;
+}
 function emitChange(){
  const branch=activeBranch(),all=activeCode==='ALL';
  const detail={code:all?'ALL':(branch?.code||'MAIN'),name:all?'كل الفروع — عرض إجمالي للقراءة فقط':(branch?.name||'الفرع الرئيسي')};
@@ -349,7 +375,7 @@ function init(){
  refresh();
 }
 window.HesabatakBranchContext={
- refresh,getActiveCode:()=>activeCode==='ALL'?'ALL':(activeBranch()?.code||''),getActive:activeBranch,setActive,isOwner:()=>isOwner,getBranches:()=>clone(branches),summarizeBranches,
+ refresh,getActiveCode:()=>activeCode==='ALL'?'ALL':(activeBranch()?.code||''),getActive:activeBranch,setActive,isOwner:()=>isOwner,getBranches:()=>clone(branches),nextScopedRecordId,summarizeBranches,
  bindDatabase,prepareSave,recordSaved,rollbackDatabase,
  isCurrent,filter,codeForWarehouse,isWarehouseCurrent,visibleWarehouseList,branchQty,
  branchQtyForCode,branchCostMinor:branchCostValue,getWarehouseCostMinor,getActiveCostMinor,setBranchCostMinor,receiveInventory,addBranchCostValue,refreshCompanyCost,transferInventory,prepareInventoryCosts

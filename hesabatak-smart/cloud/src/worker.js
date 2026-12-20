@@ -142,8 +142,11 @@ function mergeInventoryProducts(existingProducts,incomingProducts,allowedWarehou
     if(allowedWarehouseIds.has(warehouseId)){warehouseQty[warehouseId]=quantity;continue}
     if(!Object.prototype.hasOwnProperty.call(oldMap,warehouseId)||stableJson(oldMap[warehouseId])!==stableJson(quantity))throw denyBranchWrite("لا يمكن تعديل رصيد مخزن غير مخصص لك.");
    }
-   if(!isOwner)for(const warehouseId of allowedWarehouseIds)if(!Object.prototype.hasOwnProperty.call(nextMap,warehouseId))delete warehouseQty[warehouseId];
-   else for(const warehouseId of Object.keys(warehouseQty))if(!Object.prototype.hasOwnProperty.call(nextMap,warehouseId))delete warehouseQty[warehouseId];
+   if(!isOwner){
+    for(const warehouseId of allowedWarehouseIds)if(!Object.prototype.hasOwnProperty.call(nextMap,warehouseId))delete warehouseQty[warehouseId];
+   }else{
+    for(const warehouseId of Object.keys(warehouseQty))if(!Object.prototype.hasOwnProperty.call(nextMap,warehouseId))delete warehouseQty[warehouseId];
+   }
   }
   result.push({...old,...incoming,warehouseQty,qty:sumWarehouseQuantities(warehouseQty)});
  }
@@ -171,6 +174,7 @@ export function mergeBranchScopedPayload(moduleKey,existingPayload,incomingPaylo
  const existing=isRecord(existingPayload)?existingPayload:{},result=JSON.parse(JSON.stringify(incomingPayload));
  const allowed=scope?.codes instanceof Set?scope.codes:new Set(Array.isArray(scope?.codes)?scope.codes:[]);
  const isOwner=scope?.isOwner===true;
+ if(!isOwner&&allowed.size===0)throw denyBranchWrite("لم يتم تعيين أي فرع لهذا المستخدم.");
  for(const field of BRANCH_SCOPED_FIELDS[moduleKey]||[]){
   if(!Object.prototype.hasOwnProperty.call(incomingPayload,field)){
    if(Array.isArray(existing[field]))result[field]=JSON.parse(JSON.stringify(existing[field]));

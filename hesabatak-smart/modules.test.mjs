@@ -4,7 +4,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
-import worker, { validPayload, verifyLoginPassword, consumeAuthRateLimit } from './cloud/src/worker.js';
+import worker, { validPayload, verifyLoginPassword, consumeAuthRateLimit, filterBranchScopedPayload, mergeBranchScopedPayload } from './cloud/src/worker.js';
 import { splitLegacyLedger, mergeLegacyLedger, splitLegacyCompanyPayload, mergeLegacyCompanyPayload } from './module-data.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -1479,10 +1479,13 @@ test('cloud employee creation rejects overlong email before checking duplicates 
 function moduleCloudDb(options={}) {
  const tenantId=options.tenantId||"tenant-module-test",role=options.role||"owner",employeeId=options.employeeId||"employee-module-test",employeeRole=options.employeeRole||"accountant",employeeTenant=options.employeeTenant||tenantId,revokePermissionBeforeWrite=options.revokePermissionBeforeWrite||null,revokePermissionBeforeRead=options.revokePermissionBeforeRead||null;
  const permissions=(options.permissions||[]).map(row=>({...row})),moduleRows={...(options.moduleRows||{})},moduleVersions=options.moduleVersions||[],statements=[];
+ const branchRows=(options.branchRows||[{id:"branch-main",code:"MAIN",name:"الفرع الرئيسي",is_active:1,is_main:1}]).map(row=>({...row}));
+ const assignedBranchIds=options.assignedBranchIds||branchRows.filter(row=>Number(row.is_main)===1).map(row=>row.id);
+ const assignments=new Set(assignedBranchIds);
  const db={statements,prepare(sql){
   const statement={sql,args:[],bind(...args){this.args=args;return this;},
    async first(){
-    if(sql.includes("SELECT tenant_id,role,is_active FROM users WHERE id=?"))return {tenant_id:tenantId,role,is_active:1};
+    if(sql.includes("SELECT tenant_id,role,is_active FROM users WHERE id=?"))return {tenant_id:tenantId,role,isActive:1,is_active:options.isActive===undefined?1:options.isActive};
     if(sql.includes("SELECT id,role FROM users WHERE id=? AND tenant_id=?"))return this.args[0]===employeeId&&this.args[1]===employeeTenant?{id:employeeId,role:employeeRole}:null;
     if(sql.includes("SELECT can_read,can_write FROM tenant_module_permissions"))return permissions.find(row=>row.tenant_id===this.args[0]&&row.user_id===this.args[1]&&row.module_key===this.args[2])||null;
     if(sql.includes("AS authorized")&&sql.includes("LEFT JOIN tenant_module_data")){
@@ -1492,17 +1495,23 @@ function moduleCloudDb(options={}) {
      const authorized=userTenant===tenantId&&dataTenant===tenantId&&dataModule===moduleKey&&active===1&&(role==="owner"||permissions.some(p=>p.tenant_id===userTenant&&p.user_id===userId&&p.module_key===moduleKey&&p.can_read===1));
      return {revision:authorized?(row?.revision??null):null,payload:authorized?(row?.payload??null):null,updated_at:authorized?(row?.updated_at??null):null,authorized:authorized?1:0};
     }
+    if(sql.includes("SELECT revision,payload FROM tenant_module_data WHERE tenant_id=? AND module_key=?"))return moduleRows[this.args[1]]||null;
     if(sql.includes("SELECT revision,payload,updated_at FROM tenant_module_data"))return moduleRows[this.args[1]]||null;
     if(sql.includes("SELECT revision FROM tenant_module_data"))return moduleRows[this.args[1]]?{revision:moduleRows[this.args[1]].revision}:null;
+    if(sql.includes("SELECT id,role,is_active FROM users WHERE id=? AND tenant_id=?"))return this.args[0]===employeeId?{id:employeeId,role:employeeRole,is_active:1}:null;
     return null;
    },
-   async all(){if(sql.includes("tenant_module_data_versions"))return {results:moduleVersions};if(sql.includes("SELECT module_key,can_read,can_write FROM tenant_module_permissions"))return {results:permissions.filter(row=>row.tenant_id===this.args[0]&&row.user_id===this.args[1])};return {results:[]};},
+   async all(){
+    if(sql.includes("tenant_module_data_versions"))return {results:moduleVersions};
+    if(sql.includes("SELECT module_key,can_read,can_write FROM tenant_module_permissions"))return {results:permissions.filter(row=>row.tenant_id===this.args[0]&&row.user_id===this.args[1])};
+    if(sql.includes("JOIN tenant_user_branches"))return {results:branchRows.filter(row=>assignments.has(row.id)&&Number(row.is_active)!==0)};
+    if(sql.includes("FROM tenant_branches"))return {results:branchRows.filter(row=>this.args[0]===tenantId)};
+    return {results:[]};
+   },
    async run(){
     if(sql.startsWith("INSERT INTO tenant_module_data")||sql.startsWith("UPDATE tenant_module_data")){
      const isInsert=sql.startsWith("INSERT INTO"),key=this.args[isInsert?1:3],authOffset=isInsert?4:5;
-     if(revokePermissionBeforeWrite===key){
-      for(let i=permissions.length-1;i>=0;i--)if(permissions[i].module_key===key)permissions.splice(i,1);
-     }
+     if(revokePermissionBeforeWrite===key){for(let i=permissions.length-1;i>=0;i--)if(permissions[i].module_key===key)permissions.splice(i,1);}
      const userId=this.args[authOffset],tenantArg=this.args[authOffset+1],roleArg=this.args[authOffset+2],bypassRole=this.args[authOffset+3];
      const permissionTenant=this.args[authOffset+4],permissionUser=this.args[authOffset+5],permissionModule=this.args[authOffset+6];
      const authorized=tenantArg===tenantId&&roleArg===role&&(bypassRole==="owner"||permissions.some(row=>row.tenant_id===permissionTenant&&row.user_id===permissionUser&&row.module_key===permissionModule&&row.can_write===1));
@@ -1511,14 +1520,194 @@ function moduleCloudDb(options={}) {
      const row=moduleRows[key],expected=this.args[4];if(!row||row.revision!==expected)return {meta:{changes:0}};
      moduleRows[key]={revision:row.revision+1,payload:this.args[0],updated_at:this.args[1]};return {meta:{changes:1}};
     }
+    if(sql.startsWith("DELETE FROM tenant_user_branches")){assignments.clear();return {meta:{changes:1}}}
+    if(sql.startsWith("INSERT INTO tenant_user_branches")){assignments.add(this.args[2]);return {meta:{changes:1}}}
     if(sql.startsWith("DELETE FROM tenant_module_permissions")){for(let i=permissions.length-1;i>=0;i--)if(permissions[i].tenant_id===this.args[0]&&permissions[i].user_id===this.args[1])permissions.splice(i,1);return {meta:{changes:1}}}
     if(sql.startsWith("INSERT INTO tenant_module_permissions")){permissions.push({tenant_id:this.args[0],user_id:this.args[1],module_key:this.args[2],can_read:this.args[3],can_write:this.args[4]});return {meta:{changes:1}}}
     return {meta:{changes:1}};
    }};
   statements.push(statement);return statement;
  },async batch(batchStatements){const results=[];for(const statement of batchStatements)results.push(await statement.run());return results;}};
- db.moduleRows=moduleRows;db.permissions=permissions;return db;
+ db.moduleRows=moduleRows;db.permissions=permissions;db.assignments=assignments;return db;
 }
+test('branch payload filtering restricts accounting and sales rows to assigned branches', () => {
+  const accounting = filterBranchScopedPayload('accounting', {
+    accounts: [{ code: '1110' }],
+    entries: [
+      { id: 'JE-MAIN', branchCode: 'MAIN' },
+      { id: 'JE-NORTH', branchCode: 'NORTH' },
+      { id: 'JE-SOUTH', branchCode: 'SOUTH' },
+    ],
+  }, new Set(['NORTH']));
+  assert.deepEqual(accounting.entries.map(row => row.id), ['JE-NORTH']);
+  assert.deepEqual(accounting.accounts, [{ code: '1110' }], 'company chart of accounts remains shared');
+  const sales = filterBranchScopedPayload('sales', {
+    documents: [
+      { id: 'INV-MAIN', branchCode: 'MAIN' },
+      { id: 'INV-NORTH', branchCode: 'NORTH' },
+    ],
+  }, ['NORTH']);
+  assert.deepEqual(sales.documents.map(row => row.id), ['INV-NORTH']);
+});
+
+test('branch inventory reads expose only assigned warehouses and recompute branch stock quantities', () => {
+  const result = filterBranchScopedPayload('inventory', {
+    warehouses: [
+      { id: 'WH-MAIN', branchCode: 'MAIN' },
+      { id: 'WH-NORTH', branchCode: 'NORTH' },
+      { id: 'WH-SOUTH', branchCode: 'SOUTH' },
+    ],
+    products: [
+      { sku: 'A', qty: 19, warehouseQty: { 'WH-MAIN': 10, 'WH-NORTH': 7, 'WH-SOUTH': 2 } },
+    ],
+  }, ['NORTH']);
+  assert.deepEqual(result.warehouses.map(row => row.id), ['WH-NORTH']);
+  assert.deepEqual(result.products[0].warehouseQty, { 'WH-NORTH': 7 });
+  assert.equal(result.products[0].qty, 7);
+});
+
+test('branch scoped merge preserves inaccessible rows and refuses edits to another branch', () => {
+  const existing = {
+    entries: [
+      { id: 'JE-MAIN', branchCode: 'MAIN', memo: 'main original' },
+      { id: 'JE-NORTH', branchCode: 'NORTH', memo: 'north original' },
+    ],
+  };
+  const merged = mergeBranchScopedPayload('accounting', existing, {
+    entries: [{ id: 'JE-NORTH', branchCode: 'NORTH', memo: 'north updated' }],
+  }, { codes: new Set(['NORTH']), isOwner: false });
+  assert.deepEqual(merged.entries, [
+    { id: 'JE-MAIN', branchCode: 'MAIN', memo: 'main original' },
+    { id: 'JE-NORTH', branchCode: 'NORTH', memo: 'north updated' },
+  ]);
+  assert.throws(() => mergeBranchScopedPayload('accounting', existing, {
+    entries: [{ id: 'JE-MAIN', branchCode: 'MAIN', memo: 'tampered' }],
+  }, { codes: new Set(['NORTH']), isOwner: false }), error => error.code === 'BRANCH_ACCESS_DENIED');
+});
+
+test('branch scoped inventory merge preserves other branch stock and blocks unauthorized warehouse writes', () => {
+  const existing = {
+    warehouses: [
+      { id: 'WH-MAIN', branchCode: 'MAIN' },
+      { id: 'WH-NORTH', branchCode: 'NORTH' },
+    ],
+    products: [
+      { sku: 'A', name: 'منتج', warehouseQty: { 'WH-MAIN': 10, 'WH-NORTH': 4 }, qty: 14 },
+    ],
+  };
+  const merged = mergeBranchScopedPayload('inventory', existing, {
+    warehouses: [{ id: 'WH-NORTH', branchCode: 'NORTH', name: 'مخزن شمال معدل' }],
+    products: [{ sku: 'A', name: 'منتج معدل', warehouseQty: { 'WH-NORTH': 8 }, qty: 8 }],
+  }, { codes: new Set(['NORTH']), isOwner: false });
+  assert.deepEqual(merged.warehouses.map(row => row.id), ['WH-MAIN', 'WH-NORTH']);
+  assert.equal(merged.warehouses[1].name, 'مخزن شمال معدل');
+  assert.deepEqual(merged.products[0].warehouseQty, { 'WH-MAIN': 10, 'WH-NORTH': 8 });
+  assert.equal(merged.products[0].qty, 18);
+  assert.throws(() => mergeBranchScopedPayload('inventory', existing, {
+    warehouses: existing.warehouses,
+    products: [{ sku: 'A', name: 'منتج', warehouseQty: { 'WH-MAIN': 99, 'WH-NORTH': 8 } }],
+  }, { codes: new Set(['NORTH']), isOwner: false }), error => error.code === 'BRANCH_ACCESS_DENIED');
+});
+
+test('module data API filters branch reads and preserves unauthorized branch rows on employee writes', async () => {
+  const tenantId = 'tenant-module-branch-employee';
+  const employeeId = 'employee-module-branch';
+  const existingPayload = {
+    accounts: [{ code: '1110', name: 'نقدية' }],
+    entries: [
+      { id: 'JE-MAIN', branchCode: 'MAIN', description: 'قيد رئيسي' },
+      { id: 'JE-NORTH', branchCode: 'NORTH', description: 'قيد شمال' },
+    ],
+  };
+  const db = moduleCloudDb({
+    tenantId, role: 'accountant', employeeId, employeeRole: 'accountant',
+    branchRows: [
+      { id: 'branch-main', code: 'MAIN', is_main: 1, is_active: 1 },
+      { id: 'branch-north', code: 'NORTH', is_main: 0, is_active: 1 },
+      { id: 'branch-south', code: 'SOUTH', is_main: 0, is_active: 1 },
+    ],
+    assignedBranchIds: ['branch-north'],
+    permissions: [{ tenant_id: tenantId, user_id: employeeId, module_key: 'accounting', can_read: 1, can_write: 1 }],
+    moduleRows: { accounting: { revision: 4, payload: JSON.stringify(existingPayload), updated_at: '2026-12-20T00:00:00.000Z' } },
+  });
+  const token = await testCloudToken(employeeId, tenantId);
+  const env = { DB: db, SESSION_SECRET: 'test-secret' };
+  const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+
+  const read = await worker.fetch(new Request('https://cloud.example/api/modules/accounting/data', { headers }), env);
+  assert.equal(read.status, 200);
+  const readData = await read.json();
+  assert.deepEqual(readData.payload.entries.map(row => row.id), ['JE-NORTH']);
+  assert.deepEqual(readData.payload.accounts, existingPayload.accounts);
+
+  const save = await worker.fetch(new Request('https://cloud.example/api/modules/accounting/data', {
+    method: 'PUT', headers,
+    body: JSON.stringify({ expectedRevision: 4, payload: { ...readData.payload, entries: [
+      { id: 'JE-NORTH', branchCode: 'NORTH', description: 'تعديل شمال' },
+      { id: 'JE-NORTH-NEW', branchCode: 'NORTH', description: 'قيد شمال جديد' },
+    ] } }),
+  }), env);
+  assert.equal(save.status, 200);
+  const saved = JSON.parse(db.moduleRows.accounting.payload);
+  assert.deepEqual(saved.entries.map(row => row.id), ['JE-MAIN', 'JE-NORTH', 'JE-NORTH-NEW']);
+  assert.equal(saved.entries[0].description, 'قيد رئيسي');
+
+  const forbidden = await worker.fetch(new Request('https://cloud.example/api/modules/accounting/data', {
+    method: 'PUT', headers,
+    body: JSON.stringify({ expectedRevision: 5, payload: { ...readData.payload, entries: [
+      { id: 'JE-MAIN', branchCode: 'MAIN', description: 'تعديل غير مصرح' },
+    ] } }),
+  }), env);
+  assert.equal(forbidden.status, 403);
+  const afterDenied = JSON.parse(db.moduleRows.accounting.payload);
+  assert.equal(afterDenied.entries.find(row => row.id === 'JE-MAIN').description, 'قيد رئيسي');
+});
+
+test('module inventory API exposes only assigned warehouse stock and preserves other branch stock on writes', async () => {
+  const tenantId = 'tenant-inventory-branch';
+  const employeeId = 'employee-inventory-branch';
+  const existingPayload = {
+    warehouses: [
+      { id: 'WH-MAIN', name: 'الرئيسي', branchCode: 'MAIN', is_active: true },
+      { id: 'WH-NORTH', name: 'الشمال', branchCode: 'NORTH', is_active: true },
+    ],
+    products: [
+      { sku: 'A', name: 'منتج', qty: 14, warehouseQty: { 'WH-MAIN': 10, 'WH-NORTH': 4 } },
+    ],
+  };
+  const db = moduleCloudDb({
+    tenantId, role: 'inventory', employeeId, employeeRole: 'inventory',
+    branchRows: [
+      { id: 'branch-main', code: 'MAIN', is_main: 1, is_active: 1 },
+      { id: 'branch-north', code: 'NORTH', is_main: 0, is_active: 1 },
+    ],
+    assignedBranchIds: ['branch-north'],
+    permissions: [{ tenant_id: tenantId, user_id: employeeId, module_key: 'inventory', can_read: 1, can_write: 1 }],
+    moduleRows: { inventory: { revision: 2, payload: JSON.stringify(existingPayload), updated_at: '2026-12-20T00:00:00.000Z' } },
+  });
+  const token = await testCloudToken(employeeId, tenantId);
+  const env = { DB: db, SESSION_SECRET: 'test-secret' };
+  const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+  const read = await worker.fetch(new Request('https://cloud.example/api/modules/inventory/data', { headers }), env);
+  assert.equal(read.status, 200);
+  const payload = (await read.json()).payload;
+  assert.deepEqual(payload.warehouses.map(row => row.id), ['WH-NORTH']);
+  assert.equal(payload.products[0].qty, 4);
+  assert.deepEqual(payload.products[0].warehouseQty, { 'WH-NORTH': 4 });
+
+  const save = await worker.fetch(new Request('https://cloud.example/api/modules/inventory/data', {
+    method: 'PUT', headers,
+    body: JSON.stringify({ expectedRevision: 2, payload: {
+      warehouses: [{ id: 'WH-NORTH', name: 'الشمال الجديد', branchCode: 'NORTH', is_active: true }],
+      products: [{ sku: 'A', name: 'منتج معدل', warehouseQty: { 'WH-NORTH': 8 }, qty: 8 }],
+    } }),
+  }), env);
+  assert.equal(save.status, 200);
+  const saved = JSON.parse(db.moduleRows.inventory.payload);
+  assert.deepEqual(saved.warehouses.map(row => row.id), ['WH-MAIN', 'WH-NORTH']);
+  assert.deepEqual(saved.products[0].warehouseQty, { 'WH-MAIN': 10, 'WH-NORTH': 8 });
+  assert.equal(saved.products[0].qty, 18);
+});
 
 test('module data reads use only the requested tenant module store and never fall back to legacy company data',async()=>{
  const tenantId="tenant-module-owner",db=moduleCloudDb({tenantId,moduleRows:{inventory:{revision:3,payload:JSON.stringify({items:[{sku:"A-1",qty:5}]}),updated_at:"2026-12-19T00:00:00.000Z"}}});

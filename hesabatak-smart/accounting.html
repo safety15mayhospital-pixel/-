@@ -92,7 +92,12 @@ async function syncCloudMutation(beforeSnapshot,afterSnapshot){
   if(result.reason==='not-initialized')return ' تم الحفظ محليًا فقط؛ وحدة المحاسبة لم تُهيأ سحابيًا بعد.';
   if(result.reason==='session-unavailable')return ' تم الحفظ محليًا؛ تعذر الوصول إلى جلسة السحابة.';
   return '';
- }catch(error){return ' تم الحفظ محليًا، وتعذرت المزامنة السحابية: '+(error?.message||'خطأ غير معروف')+'.'}
+ }catch(error){
+  if(error?.conflict||error?.status===409)return ' تم الحفظ محليًا فقط؛ توجد نسخة أحدث على جهاز آخر. لم تُرفع هذه العملية، وتم إلغاء معاملة السحابة كاملة دون حفظ جزئي. حدّث البيانات وراجع التعارض قبل إعادة المحاولة.';
+  if(error?.status===403)return ' تم الحفظ محليًا فقط؛ حسابك لا يملك صلاحية الكتابة إلى إحدى وحدات العملية. لم تُرفع أي وحدة.';
+  if(error?.status===401)return ' تم الحفظ محليًا فقط؛ انتهت جلسة السحابة. سجّل الدخول مجددًا قبل المزامنة.';
+  return ' تم الحفظ محليًا، وتعذرت المزامنة السحابية: '+(error?.message||'خطأ غير معروف')+'.';
+}
 }
 
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('primary',x===b));document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id===b.dataset.view));render();if(b.dataset.view==='statement')renderStatement();if(b.dataset.view==='ledger')renderGeneralLedger();if(b.dataset.view==='income')renderIncome();if(b.dataset.view==='position')renderBalanceSheet()});

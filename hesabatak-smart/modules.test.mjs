@@ -174,6 +174,16 @@ test('cloud restore refreshes ledger pages in the current tab after replacing lo
   assert.ok(home.includes("window.addEventListener('hesabatak:cloud-snapshot-updated'"), 'the simple ledger page must rebase and refresh after the same cloud restore');
 });
 
+test('ledger screens explain atomic cloud revision conflicts and permission/session failures', () => {
+  for (const page of ['operations.html', 'pos.html', 'accounting.html', 'production.html']) {
+    const html = read(page);
+    assert.ok(html.includes('error?.conflict||error?.status===409'), page + ' must recognize an optimistic revision conflict');
+    assert.ok(html.includes('error?.status===403'), page + ' must explain missing module write permission');
+    assert.ok(html.includes('error?.status===401'), page + ' must explain an expired cloud session');
+    assert.ok(html.includes('لم تُرفع أي وحدة') || html.includes('لم تُرفع هذه العملية'), page + ' must state that a rejected atomic transaction did not partially sync');
+  }
+});
+
 test('failed cloud restore rolls back both local stores after a partial LocalStorage write', () => {
   const cloud = read('cloud-sync.js');
   assert.ok(cloud.includes('const previous={simple:localStorage.getItem(KEYS.simple),ledger:localStorage.getItem(KEYS.ledger)}'), 'cloud restore must capture both original local stores');

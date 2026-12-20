@@ -1477,7 +1477,7 @@ test('POS checkout locks against repeated submit and generates non-colliding rec
     { pos: true, ref: 'POS-000003' },
     { pos: false, ref: 'POS-000004' }
   ];
-  assert.equal(nextReference(documents), 'POS-000004');
+  assert.equal(nextReference(documents), 'POS-000005');
   assert.equal(nextReference([{ pos: true, ref: 'POS-000001' }]), 'POS-000002');
   assert.ok(html.includes('if(checkoutSaving)return;checkoutSaving=true;'));
   assert.ok(html.includes('finally{checkoutSaving=false;submitButton.disabled=false}'));

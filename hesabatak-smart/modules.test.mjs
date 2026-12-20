@@ -56,7 +56,7 @@ test('accounting page preserves its existing data key and includes the new repor
     assert.ok(html.includes(`id="${id}"`), `missing accounting report element: ${id}`);
   }
   assert.ok(html.includes('localStorage.getItem(KEY)'), 'existing local data must still be loaded');
-  assert.ok(html.includes('localStorage.setItem(KEY,JSON.stringify(db))'), 'existing local data must still be saved');
+  assert.ok(html.includes('ledgerGuard.save(db)'), 'existing local data must be saved through the stale-tab guard');
   assert.ok(html.includes("document.getElementById('post').onclick=async()=>{"), 'manual journal posting must use guarded asynchronous sync');
   assert.ok(html.includes("document.getElementById('addaccount').onclick=async()=>{"), 'chart account creation must use guarded asynchronous sync');
   assert.ok(html.includes('async function syncCloudMutation(beforeSnapshot,afterSnapshot)'), 'accounting page must define the shared guarded sync helper');
@@ -160,7 +160,7 @@ test('failed cloud restore rolls back both local stores after a partial LocalSto
 test('failed sales or purchase return processing restores the pre-return local ledger snapshot', () => {
   const html = read('operations.html');
   assert.ok(html.includes("async function saveReturn(){if(returnSaving)return;returnSaving=true;const submitButton=document.getElementById('saveReturn');submitButton.disabled=true;const before=JSON.stringify(db);try{"), 'return processing must snapshot the database before posting');
-  assert.ok(html.includes("db=JSON.parse(before);try{localStorage.setItem(KEY,before)}catch{}"), 'a failed return must restore in-memory and persisted data');
+  assert.ok(html.includes('rollbackLocal(before);') && html.includes('ledgerGuard.rollback(snapshot)'), 'a failed return must restore safely without overwriting a newer tab snapshot');
   assert.ok(html.includes("render();returnOptions();alert(e.message)}finally{returnSaving=false;submitButton.disabled=false}}"), 'the page must refresh after rollback');
 });
 
@@ -177,19 +177,19 @@ test('cloud auto-sync polling starts after login and stops on logout or expired 
 test('failed invoice posting restores the complete pre-invoice ledger and inventory snapshot', () => {
   const html = read('operations.html');
   assert.ok(html.includes("document.getElementById('saveDoc').onclick=async()=>{if(invoiceSaving)return;invoiceSaving=true;const submitButton=document.getElementById('saveDoc');submitButton.disabled=true;const before=JSON.stringify(db);try{"), 'invoice save must snapshot existing data before posting');
-  assert.ok(html.includes("db=JSON.parse(before);try{localStorage.setItem(KEY,before)}catch{}render();alert(e.message)}finally{invoiceSaving=false;submitButton.disabled=false}};"), 'failed invoice save must restore in-memory and persisted data');
+  assert.ok(html.includes('rollbackLocal(before);render();alert(e.message)}finally{invoiceSaving=false;submitButton.disabled=false}};'), 'failed invoice save must restore safely without overwriting a newer tab snapshot');
 });
 
 test('failed stock count adjustment restores inventory and ledger snapshot', () => {
   const html = read('operations.html');
   assert.ok(html.includes("document.getElementById('saveCount').onclick=async()=>{const beforeState=JSON.stringify(db);try{"), 'stock count must snapshot data before posting');
-  assert.ok(html.includes("db=JSON.parse(beforeState);try{localStorage.setItem(KEY,beforeState)}catch{}render();renderWarehouseTools();alert(e.message)}};"), 'failed stock count must restore in-memory and persisted data');
+  assert.ok(html.includes('rollbackLocal(beforeState);render();renderWarehouseTools();alert(e.message)}};'), 'failed stock count must restore safely without overwriting newer data');
 });
 
 test('failed warehouse transfer restores both warehouse balances and ledger snapshot', () => {
   const html = read('operations.html');
   assert.ok(html.includes("document.getElementById('saveTransfer').onclick=async()=>{const beforeState=JSON.stringify(db);try{"), 'warehouse transfer must snapshot data before changing stock');
-  assert.ok(html.includes("db=JSON.parse(beforeState);try{localStorage.setItem(KEY,beforeState)}catch{}render();renderWarehouseTools();alert(e.message)}};"), 'failed warehouse transfer must restore in-memory and persisted data');
+  assert.ok(html.includes('rollbackLocal(beforeState);render();renderWarehouseTools();alert(e.message)}};'), 'failed warehouse transfer must restore safely without overwriting newer data');
 });
 
 test('failed production and factory-cost postings restore inventory and ledger snapshots', () => {
@@ -199,13 +199,13 @@ test('failed production and factory-cost postings restore inventory and ledger s
     ["document.getElementById('saveFactoryCost').onclick=async()=>{const beforeState=JSON.stringify(db);try{", 'factory cost'],
     ["document.getElementById('allocateFactoryCost').onclick=async()=>{const beforeState=JSON.stringify(db);try{", 'factory cost allocation']
   ]) assert.ok(html.includes(handler), label + ' must snapshot data before posting');
-  assert.ok((html.match(/db=JSON.parse\(beforeState\);try\{save\(\)\}catch\{\}render\(\);alert\(e\.message\)\}\};/g)||[]).length >= 3, 'all production posting failures must restore the saved database snapshot');
+  assert.ok((html.match(/rollbackLocal\(beforeState\);render\(\);alert\(e\.message\)\}\};/g)||[]).length >= 3, 'all production posting failures must restore safely without overwriting newer data');
 });
 
 test('failed POS checkout restores inventory, shift totals, and ledger snapshot', () => {
   const html = read('pos.html');
   assert.ok(html.includes("async function checkout(){if(checkoutSaving)return;checkoutSaving=true;const submitButton=document.getElementById('checkout');submitButton.disabled=true;const beforeState=JSON.stringify(db);try{"), 'POS checkout must snapshot shared data before posting');
-  assert.ok(html.includes("}catch(e){db=JSON.parse(beforeState);try{save()}catch{}fill();msg(e.message)}finally{checkoutSaving=false;submitButton.disabled=false}}\nfunction printReceipt"), 'failed POS checkout must restore persisted and in-memory data');
+  assert.ok(html.includes("}catch(e){rollbackLocal(beforeState);fill();msg(e.message)}finally{checkoutSaving=false;submitButton.disabled=false}}\nfunction printReceipt"), 'failed POS checkout must restore persisted and in-memory data');
 });
 
 test('failed voucher and treasury transfer postings restore the shared ledger snapshot', () => {

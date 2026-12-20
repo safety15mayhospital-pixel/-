@@ -498,5 +498,36 @@ class D1MigrationTests(unittest.TestCase):
             3,
         )
 
+
+    def test_module_history_cascades_when_parent_module_row_is_deleted(self):
+        self.db.execute(
+            """INSERT INTO tenant_module_data(tenant_id,module_key,revision,payload,updated_at)
+               VALUES(?,?,?,?,?)""",
+            ("tenant-a", "inventory", 1, '{"qty":1}', "time-1"),
+        )
+        self.db.execute(
+            """UPDATE tenant_module_data
+               SET revision=2,payload=?,updated_at=?
+               WHERE tenant_id=? AND module_key=? AND revision=1""",
+            ('{"qty":2}', "time-2", "tenant-a", "inventory"),
+        )
+        before = self.db.execute(
+            """SELECT COUNT(*) FROM tenant_module_data_versions
+               WHERE tenant_id=? AND module_key=?""",
+            ("tenant-a", "inventory"),
+        ).fetchone()[0]
+        self.assertEqual(before, 1)
+        with self.db:
+            self.db.execute(
+                "DELETE FROM tenant_module_data WHERE tenant_id=? AND module_key=?",
+                ("tenant-a", "inventory"),
+            )
+        after = self.db.execute(
+            """SELECT COUNT(*) FROM tenant_module_data_versions
+               WHERE tenant_id=? AND module_key=?""",
+            ("tenant-a", "inventory"),
+        ).fetchone()[0]
+        self.assertEqual(after, 0, "module history must not outlive its parent module row")
+
 if __name__ == "__main__":
     unittest.main()

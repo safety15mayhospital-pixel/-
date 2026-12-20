@@ -35,6 +35,7 @@ async function listVersions(module){
 }
 async function restore(module,expectedRevision,targetRevision){
  assertModule(module);
+ if(!INITIALIZABLE_MODULES.includes(module))throw new TypeError('لا يمكن استعادة وحدة التقارير لأنها للقراءة فقط.');
  if(!Number.isSafeInteger(expectedRevision)||expectedRevision<0||!Number.isSafeInteger(targetRevision)||targetRevision<1||targetRevision===expectedRevision)throw new TypeError('إصدارات استعادة الوحدة غير صالحة.');
  return request('/api/modules/'+module+'/restore','POST',{expectedRevision,targetRevision});
 }

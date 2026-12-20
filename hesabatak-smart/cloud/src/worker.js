@@ -216,6 +216,7 @@ async function route(req,env){
   const moduleKey=moduleRestoreMatch[1].toLowerCase();
   if(req.method!=="POST")return reply({error:"طريقة الطلب غير مدعومة."},405);
   if(!MODULE_KEYS.includes(moduleKey))return reply({error:"الوحدة المطلوبة غير معتمدة."},404);
+  if(!INITIALIZABLE_MODULE_KEYS.includes(moduleKey))return reply({error:"لا يمكن استعادة وحدة التقارير لأنها للقراءة فقط."},403);
   if(!canManageCompanyData(session))return reply({error:"استعادة إصدارات الوحدات متاحة لمالك الشركة فقط."},403);
   const parsed=await readJsonRecord(req,16_384);
   if(parsed.error)return reply({error:jsonInputError(parsed)},parsed.status);

@@ -2060,3 +2060,31 @@ test('module history UI compares all cloud modules and backs up locally before r
   assert.ok(page.indexOf('module-history.mjs') > page.indexOf('ledger-cloud.mjs'));
   await assert.doesNotReject(() => import('./module-history.mjs'));
 });
+
+test('reports are read-only and cannot be restored even by the company owner', async () => {
+  const tenantId = 'tenant-reports-restore-denied';
+  const token = await testCloudToken('owner-reports-restore-denied', tenantId, 'owner');
+  const db = {
+    statements: [],
+    prepare(sql) {
+      const statement = { sql, args: [], bind(...args) { this.args = args; return this; },
+        async first() { if (sql.includes('SELECT tenant_id,role,is_active FROM users WHERE id=?')) return { tenant_id: tenantId, role: 'owner', is_active: 1 }; return null; },
+        async run() { throw new Error('read-only reports must never be updated'); }
+      };
+      this.statements.push(statement); return statement;
+    }
+  };
+  const response = await worker.fetch(new Request('https://cloud.example/api/modules/reports/restore', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ expectedRevision: 1, targetRevision: 1 })
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(response.status, 403);
+  assert.equal(db.statements.length, 1, 'owner authentication must be the only database query');
+});
+
+test('module client refuses to restore the read-only reports module before network access', async () => {
+  let calls = 0;
+  const client = createModuleCloudHarness(async () => { calls++; return { ok: true, json: async () => ({}) }; });
+  await assert.rejects(client.restore('reports', 4, 2), /للقراءة فقط/);
+  assert.equal(calls, 0);
+});

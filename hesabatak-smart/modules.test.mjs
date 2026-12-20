@@ -686,7 +686,7 @@ async function testCloudToken(sub, tenant, claimedRole, overrides = {}) {
   return data + '.' + encode(new Uint8Array(signature)) + (overrides.extraSegment ? '.ignored' : '');
 }
 
-function fakeCloudDb(tenantId, versions = [], restoreChanges = 1, role = 'owner', isActive = 1, employeeActive = 1, employeeRole = 'accountant', employeeTenant = tenantId) {
+function fakeCloudDb(tenantId, versions = [], restoreChanges = 1, role = 'owner', isActive = 1, employeeActive = 1, employeeRole = 'accountant', employeeTenant = tenantId, branchRows = [], branchTenant = tenantId) {
   const statements = [];
   const db = {
     statements,
@@ -698,10 +698,11 @@ function fakeCloudDb(tenantId, versions = [], restoreChanges = 1, role = 'owner'
         async first() {
           if (sql.includes('SELECT tenant_id,role,is_active FROM users')) return { tenant_id: tenantId, role, is_active: isActive };
           if (sql.includes('SELECT id,role,is_active FROM users WHERE id=? AND tenant_id=?')) return this.args[1] === employeeTenant ? { id: '11111111-1111-4111-8111-111111111111', role: employeeRole, is_active: employeeActive } : null;
+          if (sql.includes('FROM tenant_branches WHERE id=? AND tenant_id=?')) return this.args[1] === branchTenant ? (branchRows.find(row => row.id === this.args[0]) || null) : null;
           if (sql.includes('SELECT revision FROM app_data WHERE tenant_id=?')) return { revision: 9 };
           return null;
         },
-        async all() { return { results: versions }; },
+        async all() { return { results: sql.includes('FROM tenant_branches WHERE tenant_id=?') ? (this.args[0] === branchTenant ? branchRows : []) : versions }; },
         async run() { return { meta: { changes: 1 } }; },
       };
       statements.push(statement);
@@ -859,6 +860,127 @@ test('cloud employee management is owner-only and scopes employee listing to the
   const insert = db.statements.find(statement => statement.sql.includes('INSERT INTO users'));
   assert.equal(insert.args[1], tenantId, 'new employee must be assigned to the authenticated tenant');
   assert.equal(insert.args[5], 'accountant');
+});
+
+test('cloud branch registry is owner-only and creates branches under the authenticated tenant', async () => {
+  const tenantId = 'tenant-branches-owner';
+  const mainBranch = {
+    id: '11111111-1111-4111-8111-111111111111',
+    code: 'MAIN', name: 'شركة الفتح', address: '', phone: '',
+    is_main: 1, is_active: 1, created_at: '2026-12-20', updated_at: '2026-12-20',
+  };
+  const db = fakeCloudDb(tenantId, [], 1, 'owner', 1, 1, 'accountant', tenantId, [mainBranch], tenantId);
+  const token = await testCloudToken('user-branches-owner', tenantId);
+  const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+
+  const list = await worker.fetch(new Request('https://cloud.example/api/branches', { headers }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(list.status, 200);
+  const listed = await list.json();
+  assert.equal(listed.branches.length, 1);
+  assert.equal(listed.branches[0].is_main, true);
+  const listQuery = db.statements.find(statement => statement.sql.includes('FROM tenant_branches WHERE tenant_id=? ORDER BY'));
+  assert.deepEqual(listQuery.args, [tenantId]);
+
+  const create = await worker.fetch(new Request('https://cloud.example/api/branches', {
+    method: 'POST', headers,
+    body: JSON.stringify({ code: 'north', name: 'فرع الشمال', address: 'القاهرة', phone: '01000000000' }),
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(create.status, 201);
+  const result = await create.json();
+  assert.equal(result.branch.code, 'NORTH');
+  assert.equal(result.branch.name, 'فرع الشمال');
+  assert.equal(result.branch.is_main, false);
+  const insert = db.statements.find(statement => statement.sql.includes('INSERT INTO tenant_branches'));
+  assert.deepEqual(insert.args.slice(1, 6), [tenantId, 'NORTH', 'فرع الشمال', 'القاهرة', '01000000000']);
+  assert.equal(insert.args[8], 'user-branches-owner');
+  assert.equal(insert.args[9], tenantId);
+});
+
+test('non-owner employees cannot list or create company branches', async () => {
+  const tenantId = 'tenant-branches-denied';
+  const db = fakeCloudDb(tenantId, [], 1, 'accountant');
+  const token = await testCloudToken('user-branches-denied', tenantId);
+  const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+  const list = await worker.fetch(new Request('https://cloud.example/api/branches', { headers }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(list.status, 403);
+  const create = await worker.fetch(new Request('https://cloud.example/api/branches', {
+    method: 'POST', headers,
+    body: JSON.stringify({ code: 'EAST', name: 'فرع الشرق' }),
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(create.status, 403);
+  assert.equal(db.statements.some(statement => statement.sql.includes('tenant_branches')), false, 'denied users must not query or mutate branch records');
+});
+
+test('branch edits are tenant-scoped and the main branch cannot be deactivated', async () => {
+  const tenantId = 'tenant-branches-edit';
+  const mainBranch = {
+    id: '11111111-1111-4111-8111-111111111111',
+    code: 'MAIN', name: 'شركة الفتح', address: '', phone: '',
+    is_main: 1, is_active: 1, created_at: '2026-12-20', updated_at: '2026-12-20',
+  };
+  const childBranch = {
+    id: '22222222-2222-4222-8222-222222222222',
+    code: 'NORTH', name: 'فرع الشمال', address: '', phone: '',
+    is_main: 0, is_active: 1, created_at: '2026-12-20', updated_at: '2026-12-20',
+  };
+  const token = await testCloudToken('user-branches-edit', tenantId);
+  const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+  const db = fakeCloudDb(tenantId, [], 1, 'owner', 1, 1, 'accountant', tenantId, [mainBranch, childBranch], tenantId);
+
+  const protectMain = await worker.fetch(new Request('https://cloud.example/api/branches/' + mainBranch.id, {
+    method: 'PATCH', headers, body: JSON.stringify({ isActive: false }),
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(protectMain.status, 400);
+  assert.equal(db.statements.some(statement => statement.sql.startsWith('UPDATE tenant_branches')), false);
+
+  const update = await worker.fetch(new Request('https://cloud.example/api/branches/' + childBranch.id, {
+    method: 'PATCH', headers, body: JSON.stringify({ name: 'فرع شمال القاهرة', address: 'مدينة نصر', phone: '0220000000' }),
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(update.status, 200);
+  const updateResult = await update.json();
+  assert.equal(updateResult.branch.name, 'فرع شمال القاهرة');
+  assert.equal(updateResult.branch.address, 'مدينة نصر');
+  const statement = db.statements.find(item => item.sql.startsWith('UPDATE tenant_branches'));
+  assert.equal(statement.args[7], tenantId);
+  assert.equal(statement.args[10], tenantId);
+});
+
+test('branch identifiers from another tenant cannot be read or updated', async () => {
+  const tenantId = 'tenant-branches-a';
+  const foreignBranch = {
+    id: '33333333-3333-4333-8333-333333333333',
+    code: 'WEST', name: 'فرع غريب', address: '', phone: '',
+    is_main: 0, is_active: 1, created_at: '2026-12-20', updated_at: '2026-12-20',
+  };
+  const db = fakeCloudDb(tenantId, [], 1, 'owner', 1, 1, 'accountant', tenantId, [foreignBranch], 'tenant-branches-b');
+  const token = await testCloudToken('user-branches-a', tenantId);
+  const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+  const list = await worker.fetch(new Request('https://cloud.example/api/branches', { headers }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(list.status, 200);
+  assert.deepEqual((await list.json()).branches, []);
+  const update = await worker.fetch(new Request('https://cloud.example/api/branches/' + foreignBranch.id, {
+    method: 'PATCH', headers, body: JSON.stringify({ name: 'محاولة تغيير' }),
+  }), { DB: db, SESSION_SECRET: 'test-secret' });
+  assert.equal(update.status, 404);
+  const lookup = db.statements.find(statement => statement.sql.includes('FROM tenant_branches WHERE id=? AND tenant_id=?'));
+  assert.deepEqual(lookup.args, [foreignBranch.id, tenantId]);
+});
+
+test('branch API validates branch codes, names and editable fields', async () => {
+  const tenantId = 'tenant-branches-validation';
+  const db = fakeCloudDb(tenantId);
+  const token = await testCloudToken('user-branches-validation', tenantId);
+  const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+  for (const body of [
+    { code: 'N', name: 'فرع صحيح' },
+    { code: 'NORTH', name: 'س' },
+    { code: 'BAD CODE', name: 'فرع صحيح' },
+  ]) {
+    const response = await worker.fetch(new Request('https://cloud.example/api/branches', {
+      method: 'POST', headers, body: JSON.stringify(body),
+    }), { DB: db, SESSION_SECRET: 'test-secret' });
+    assert.equal(response.status, 400);
+  }
 });
 
 test('cloud employee creation rejects weak passwords and unsupported roles', async () => {

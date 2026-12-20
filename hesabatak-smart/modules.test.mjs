@@ -405,7 +405,7 @@ test('company owner can view every branch together in read-only aggregate mode',
     products: [{ sku: 'A', qty: 14, warehouseQty: { 'WH-MAIN': 10, 'WH-NORTH': 4 } }],
   };
   branches.bindDatabase(db);
-  assert.deepEqual(branches.filter(db.entries).map(row => row.id), ['JE-MAIN-REV', 'JE-MAIN-EXP', 'JE-NORTH-REV', 'JE-NORTH-EXP', 'JE-DRAFT']);
+  assert.deepEqual(branches.filter(db.entries).map(row => row.id), ['JE-MAIN-PRIOR', 'JE-MAIN-REV', 'JE-MAIN-EXP', 'JE-NORTH-REV', 'JE-NORTH-EXP', 'JE-DRAFT']);
   assert.deepEqual(branches.visibleWarehouseList(db).map(row => row.id), ['WH-MAIN', 'WH-NORTH']);
   assert.equal(branches.branchQty(db.products[0], db), 14);
   const comparison = branches.summarizeBranches(db, '2026-12-01', '2026-12-31');

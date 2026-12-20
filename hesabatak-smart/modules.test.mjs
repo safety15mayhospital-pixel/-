@@ -34,6 +34,31 @@ test('module directory links resolve to existing pages and section IDs', () => {
   }
 });
 
+test('quotations and sales orders are isolated in the sales cloud module and survive legacy round-trip', () => {
+  const ledger = {
+    accounts: [{ code: '1110', name: 'الصندوق', type: 'asset' }],
+    entries: [],
+    quotations: [{ id: 'Q-000001', ref: 'QT-1', party: 'عميل تجريبي', status: 'مقبول', items: [{ sku: 'A', qty: 2, unitPrice: 25 }] }],
+    salesOrders: [{ id: 'SO-000001', quoteId: 'Q-000001', party: 'عميل تجريبي', status: 'مفتوح' }]
+  };
+  const split = splitLegacyLedger(ledger);
+  assert.deepEqual(split.sales.quotations, ledger.quotations);
+  assert.deepEqual(split.sales.salesOrders, ledger.salesOrders);
+  assert.deepEqual(mergeLegacyLedger(split), ledger);
+});
+
+test('operations page exposes a guarded quotation-to-sales-order-to-invoice workflow', () => {
+  const html = read('operations.html');
+  for (const id of ['quotations','quoteParty','quoteDate','quoteExpiry','quoteItems','quoteDiscountPercent','saveQuote','quoteList','salesOrdersList']) {
+    assert.ok(html.includes(`id="${id}"`), `missing quotation workflow element: ${id}`);
+  }
+  for (const token of ['function saveQuotation()', 'function createSalesOrderFromQuote(', 'function fillInvoiceFromSalesOrder(', "activeSalesOrderId", "order.status='تم الفوترة'"]) {
+    assert.ok(html.includes(token), `missing quotation workflow behavior: ${token}`);
+  }
+  assert.ok(html.includes('operations.html#quotations'), 'main operations menu must link to quotations');
+  assert.ok(html.includes('async function syncCloudMutation(beforeSnapshot,afterSnapshot)'), 'quotation writes must use the guarded cloud sync helper');
+});
+
 test('home page links to every existing major module without changing its data key', () => {
   const html = read('index.html');
   for (const page of ['accounting.html', 'operations.html', 'pos.html', 'production.html', 'team.html', 'modules.html']) {

@@ -121,7 +121,15 @@ function openTab(href){
   return;
  }
  var existing=tabs.find(function(t){return t.key===key});
- if(existing){activate(existing);if(url.hash&&!existing.root)existing.frame.src=url.href.replace(url.search, url.search+(url.search?'&':'?')+EMBED_PARAM+'=1');else if(url.hash&&existing.root)location.hash=url.hash;return;}
+ if(existing){
+  activate(existing);
+  if(url.hash&&existing.root){location.hash=url.hash}
+  else if(url.hash&&existing.frame){
+   try{existing.frame.contentWindow.location.hash=url.hash}
+   catch(_){var existingUrl=new URL(existing.url);existingUrl.hash=url.hash;existingUrl.searchParams.set(EMBED_PARAM,'1');existing.frame.src=existingUrl.href}
+  }
+  return;
+ }
  var id=nextId++;
  var pane=document.createElement('section');
  pane.className='afs-tab-pane';

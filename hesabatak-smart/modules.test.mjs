@@ -2991,7 +2991,18 @@ test('POS journal helper rejects invalid dates, unsafe amounts, and inactive acc
   const start = html.indexOf('function validPOSDate(');
   const end = html.indexOf('\nasync function syncCloudMutation', start);
   assert.ok(start >= 0 && end > start, 'POS date and journal validators must remain available');
+  const branchSource = read('branch-context.js');
+  const branchStart = branchSource.indexOf('function nextScopedRecordId(');
+  const branchEnd = branchSource.indexOf('\\nfunction emitChange(', branchStart);
+  const nextScopedRecordId = runInNewContext('(' + branchSource.slice(branchStart, branchEnd) + ')', {
+    activeCode: 'MAIN',
+    activeBranch: () => ({ code: 'MAIN' })
+  });
   const sandbox = {
+    window: { HesabatakBranchContext: {
+      getActiveCode: () => 'MAIN',
+      nextScopedRecordId
+    } },
     db: {
       accounts: [
         { code: '1110', active: true },
@@ -3019,7 +3030,7 @@ test('POS journal helper rejects invalid dates, unsafe amounts, and inactive acc
     { accountCode: '5110', debitMinor: 0, creditMinor: 500 }
   ]), /تعذر ترحيل القيد/);
   const entry = api.post('2026-12-20', 'بيع تجريبي', balanced);
-  assert.equal(entry.id, 'JE-000001');
+  assert.equal(entry.id, 'JE-MAIN-000001');
   assert.equal(sandbox.db.entries.length, 1);
   assert.equal(sandbox.db.next, 2);
 });

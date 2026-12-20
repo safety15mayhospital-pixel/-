@@ -110,7 +110,7 @@ test('guide explains the internal requisition and supplier quotation comparison 
   const guide = read('guide.html');
   assert.ok(guide.includes('طلب شراء داخلي'));
   assert.ok(guide.includes('مقارنة عروض الموردين'));
-  assert.ok(guide.includes('تسجيل العروض التي استلمتها'));
+  assert.ok(guide.includes('سجّل كل عرض تستلمه'));
   assert.ok(guide.includes('لا يرسل طلبات الأسعار إلكترونيًا'));
 });
 

@@ -1532,6 +1532,7 @@ test('owner-triggered module initialization compares snapshots, backs up locally
   assert.ok(init.includes('if (button && status && isOperationsPage)') && init.includes('else if (button)'), 'hide module initialization on all other pages');
   assert.ok(client.includes("request('/api/modules/initialize','POST',{updates:normalized})"), 'module client must call the dedicated initialization endpoint');
   assert.ok(cloud.includes('id="hscInitModules"'), 'cloud panel must expose the explicit initialization action');
+  assert.ok(cloud.includes("$('hscInitModules').hidden=!token||!document.getElementById('saveDoc')"), 'the cloud panel must show initialization only on the full operations page');
   assert.ok(workerSource.includes('path==="/api/modules/initialize"') && workerSource.includes('!canManageCompanyData(session)'), 'Worker must enforce owner-only initialization');
   for (const page of ['index.html','operations.html','pos.html','accounting.html','production.html']) {
     assert.ok(read(page).includes('<script type="module" src="module-initialize.mjs"></script>'), page + ' must load the owner initialization action');

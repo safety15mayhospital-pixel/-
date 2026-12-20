@@ -172,7 +172,7 @@ test('guide documents CRM pipeline, customer follow-up and after-sales tickets',
   const guide = read('guide.html');
   assert.ok(guide.includes('operations.html#crm'));
   assert.ok(guide.includes('فرص البيع'));
-  assert.ok(guide.includes('بلاغات الصيانة'));
+  assert.ok(guide.includes('بلاغ صيانة أو ضمان'));
   assert.ok(guide.includes('تحويل الفرصة إلى عميل'));
   const modules = read('modules.html');
   assert.ok(modules.includes('operations.html#crm'), 'module directory must link to CRM');

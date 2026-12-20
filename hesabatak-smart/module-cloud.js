@@ -3,6 +3,7 @@ const TOKEN_KEY='hesabatak_cloud_token_v1';
 const API_KEY='hesabatak_cloud_api_v1';
 const DEFAULT_API='https://hesabatak-smart-db.safety15mayhospital.workers.dev';
 const MODULES=Object.freeze(['accounting','parties','sales','purchases','inventory','treasury','production','pos','reports']);
+const INITIALIZABLE_MODULES=Object.freeze(['accounting','parties','sales','purchases','inventory','treasury','production','pos']);
 const encoder=new TextEncoder();
 function assertModule(module){if(typeof module!=='string'||!MODULES.includes(module))throw new TypeError('وحدة غير معتمدة.');return module}
 function assertPayload(payload){if(!payload||typeof payload!=='object'||Array.isArray(payload))throw new TypeError('بيانات الوحدة يجب أن تكون كائنًا.');return payload}
@@ -60,6 +61,21 @@ function mergeAppendOnlyParties(localParties,remoteParties){
  const cloudAdded=[...localByKey.keys()].filter(key=>!remoteByKey.has(key)).length;
  return {parties:merged,localAdded,cloudAdded};
 }
+async function initialize(updates){
+ if(!Array.isArray(updates)||updates.length!==INITIALIZABLE_MODULES.length)throw new TypeError('يجب إرسال الوحدات الثماني القابلة للكتابة كاملة.');
+ const seen=new Set(),normalized=updates.map(item=>{
+  const module=assertModule(item?.module);
+  if(!INITIALIZABLE_MODULES.includes(module)||seen.has(module))throw new TypeError('وحدة التهيئة غير معتمدة أو مكررة.');
+  seen.add(module);
+  if(!Number.isSafeInteger(item.expectedRevision)||item.expectedRevision<0)throw new TypeError('إصدار إحدى وحدات التهيئة غير صالح.');
+  const payload=assertPayload(item.payload);
+  if(encoder.encode(JSON.stringify(payload)).length>1_500_000)throw new RangeError('حجم بيانات إحدى الوحدات أكبر من الحد المسموح.');
+  return {module,expectedRevision:item.expectedRevision,payload};
+ });
+ if(INITIALIZABLE_MODULES.some(module=>!seen.has(module)))throw new TypeError('قائمة التهيئة لا تشمل كل وحدات الشركة القابلة للكتابة.');
+ if(encoder.encode(JSON.stringify({updates:normalized})).length>4_500_000)throw new RangeError('حجم التهيئة أكبر من الحد المسموح.');
+ return request('/api/modules/initialize','POST',{updates:normalized});
+}
 async function syncParties(localParties){
  const remote=await read('parties'),remoteParties=remote.payload.parties===undefined?[]:remote.payload.parties;
  const merged=mergeAppendOnlyParties(localParties,remoteParties);
@@ -70,5 +86,5 @@ async function syncParties(localParties){
  }
  return {parties:merged.parties,revision,uploaded,downloaded:merged.localAdded};
 }
-globalThis.HesabatakModuleCloud=Object.freeze({modules:MODULES,read,write,transaction,mergeAppendOnlyParties,syncParties});
+globalThis.HesabatakModuleCloud=Object.freeze({modules:MODULES,read,write,transaction,initialize,mergeAppendOnlyParties,syncParties});
 })();

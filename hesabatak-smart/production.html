@@ -102,7 +102,7 @@ document.getElementById('allocateFactoryCost').onclick=async()=>{const beforeSta
 document.getElementById('factoryCostDate').value=localISODate();
 document.getElementById('productionDate').value=localISODate();if(db.products.length===0)document.getElementById('productionPreview').textContent='أضف الأصناف والخامات أولًا من شاشة المخزون.';window.addEventListener('hesabatak:cloud-snapshot-updated',()=>location.reload());
 window.addEventListener('storage',event=>{if(event.key!==KEY||!event.newValue)return;try{const accepted=ledgerGuard.external(event.newValue,incoming=>incoming&&Array.isArray(incoming.products)&&Array.isArray(incoming.entries)),incoming=accepted.value;if(!accepted.accepted)return;if(!incoming||!Array.isArray(incoming.products)||!Array.isArray(incoming.entries))return;db=incoming;db.warehouses=db.warehouses||[];db.recipes=db.recipes||[];db.productionOrders=db.productionOrders||[];db.factoryCosts=db.factoryCosts||[];refresh()}catch(error){console.error('تعذر تحديث التصنيع من تبويب آخر',error)}});refresh();if(db.products.length)addLine();
-</script><script src="module-cloud.js"></script><script src="cloud-sync.js"></script><script type="module" src="ledger-cloud.mjs"></script><script id="mizan-menu-navigation">
+</script><script src="module-cloud.js"></script><script src="cloud-sync.js"></script><script type="module" src="module-initialize.mjs"></script><script type="module" src="ledger-cloud.mjs"></script><script id="mizan-menu-navigation">
 (function(){
  function openHashView(){
   var id=decodeURIComponent(location.hash.slice(1));if(!id)return;

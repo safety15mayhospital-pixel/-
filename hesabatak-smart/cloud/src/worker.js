@@ -12,6 +12,7 @@ function canManageCompanyData(session){return session?.role==="owner"}
 function validEmail(s){return typeof s==="string"&&s.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)}
 
 const MODULE_KEYS=Object.freeze(["accounting","parties","sales","purchases","inventory","treasury","production","pos","reports"]);
+const INITIALIZABLE_MODULE_KEYS=Object.freeze(["accounting","parties","sales","purchases","inventory","treasury","production","pos"]);
 function isRecord(value){return !!value&&typeof value==="object"&&!Array.isArray(value)}
 async function readJsonLimited(req,maxBytes){
  const declared=Number(req.headers.get("Content-Length")||0);
@@ -94,6 +95,40 @@ async function route(req,env){
   for(const moduleKey of MODULE_KEYS){const access=permissions[moduleKey];if(access.read||access.write)statements.push(env.DB.prepare("INSERT INTO tenant_module_permissions(tenant_id,user_id,module_key,can_read,can_write,updated_at) VALUES(?,?,?,?,?,?)").bind(session.tenant,employeeId,moduleKey,Number(access.read),Number(access.write),now))}
   await env.DB.batch(statements);
   return reply({ok:true,userId:employeeId,permissions});
+ }
+
+ if(req.method==="POST"&&path==="/api/modules/initialize"){
+  if(!canManageCompanyData(session))return reply({error:"تهيئة وحدات الشركة السحابية متاحة لمالك الشركة فقط."},403);
+  const parsed=await readJsonLimited(req,4_500_000);
+  if(parsed.error)return reply({error:parsed.error==="too_large"?"حجم طلب التهيئة أكبر من الحد المسموح.":"صيغة JSON غير صالحة."},parsed.error==="too_large"?413:400);
+  const updates=parsed.value?.updates;
+  if(!Array.isArray(updates)||updates.length!==INITIALIZABLE_MODULE_KEYS.length)return reply({error:"يجب إرسال الوحدات الثماني القابلة للكتابة كاملة للتحقق والتهيئة الذرية."},400);
+  const byModule=new Map();
+  for(const update of updates){
+   const moduleKey=typeof update?.module==="string"?update.module.toLowerCase():"";
+   if(!INITIALIZABLE_MODULE_KEYS.includes(moduleKey)||byModule.has(moduleKey)||!Number.isSafeInteger(update.expectedRevision)||update.expectedRevision<0||!isRecord(update.payload))return reply({error:"بيانات إحدى وحدات التهيئة غير صالحة أو مكررة."},400);
+   const serializedPayload=JSON.stringify(update.payload);
+   if(enc.encode(serializedPayload).length>1_500_000)return reply({error:"حجم بيانات الوحدة أكبر من الحد المسموح."},413);
+   byModule.set(moduleKey,{module:moduleKey,expectedRevision:update.expectedRevision,payload:serializedPayload});
+  }
+  if(INITIALIZABLE_MODULE_KEYS.some(moduleKey=>!byModule.has(moduleKey)))return reply({error:"لم يتم إرسال كل وحدات الشركة القابلة للكتابة."},400);
+  if(enc.encode(JSON.stringify(updates)).length>4_500_000)return reply({error:"حجم التهيئة متعددة الوحدات أكبر من الحد المسموح."},413);
+  const normalized=INITIALIZABLE_MODULE_KEYS.map(moduleKey=>byModule.get(moduleKey));
+  const now=new Date().toISOString(),statements=[];
+  for(const item of normalized){
+   if(item.expectedRevision===0){
+    statements.push(env.DB.prepare("INSERT INTO tenant_module_data(tenant_id,module_key,revision,payload,updated_at) SELECT ?, ?, 1, ?, ? WHERE NOT EXISTS(SELECT 1 FROM tenant_module_data WHERE tenant_id=? AND module_key=?) AND EXISTS(SELECT 1 FROM users WHERE id=? AND tenant_id=? AND is_active=1 AND role='owner') ON CONFLICT(tenant_id,module_key) DO NOTHING").bind(session.tenant,item.module,item.payload,now,session.tenant,item.module,session.sub,session.tenant));
+    statements.push(env.DB.prepare("INSERT INTO tenant_module_write_guard(id,success) VALUES(1,changes())"));
+   }else{
+    statements.push(env.DB.prepare("INSERT INTO tenant_module_write_guard(id,success) SELECT 1, CASE WHEN EXISTS(SELECT 1 FROM tenant_module_data WHERE tenant_id=? AND module_key=? AND revision=?) AND EXISTS(SELECT 1 FROM users WHERE id=? AND tenant_id=? AND is_active=1 AND role='owner') THEN 1 ELSE 0 END").bind(session.tenant,item.module,item.expectedRevision,session.sub,session.tenant));
+   }
+   statements.push(env.DB.prepare("DELETE FROM tenant_module_write_guard WHERE id=1"));
+  }
+  try{await env.DB.batch(statements)}catch(error){
+   if(/CHECK constraint failed/i.test(String(error?.message||error)))return reply({error:"تغيرت بيانات أو إصدارات إحدى الوحدات أثناء التهيئة؛ تم إلغاء العملية كاملة ولم تُكتب أي وحدة.",conflict:true},409);
+   throw error;
+  }
+  return reply({ok:true,updatedAt:now,revisions:Object.fromEntries(normalized.map(item=>[item.module,item.expectedRevision===0?1:item.expectedRevision]))});
  }
 
  if(req.method==="POST"&&path==="/api/modules/transaction"){

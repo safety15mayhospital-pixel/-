@@ -989,6 +989,7 @@ test('team page loads the owner module-permissions editor and its script parses'
 function transactionCloudDb(options={}) {
  const tenantId=options.tenantId||"tenant-transaction",role=options.role||"accountant",permissions=options.permissions||[],moduleRows={...(options.moduleRows||{})},isActive=options.isActive===undefined?1:options.isActive,revokePermissionBeforeBatch=options.revokePermissionBeforeBatch||null;
  const statements=[];let batchCalls=0;
+ const restoreRows=(snapshot)=>{for(const key of Object.keys(moduleRows))delete moduleRows[key];Object.assign(moduleRows,snapshot)};
  const db={statements,moduleRows,get batchCalls(){return batchCalls;},
   prepare(sql){const statement={sql,args:[],bind(...args){this.args=args;return this;},
    async first(){
@@ -1003,28 +1004,96 @@ function transactionCloudDb(options={}) {
    try{
     for(const statement of batchStatements){
      if(statement.sql.startsWith("INSERT INTO tenant_module_data")){
-      const [tenant,module,payload,updatedAt,expected,legacyTenant,legacyModule,userId,userTenant,userRole,permissionRole,permissionTenant,permissionUser,permissionModule,finalExpected]=statement.args;
-      const current=moduleRows[module];
-      const userStillValid=userTenant===tenantId&&userId!=="";
-      const permissionStillValid=permissionRole==="owner"||permissions.some(row=>row.tenant_id===permissionTenant&&row.user_id===permissionUser&&row.module_key===permissionModule&&row.can_write===1);
-      const revisionEligible=(!current&&expected===0)||!!current;
-      if(userStillValid&&userRole===role&&isActive===1&&permissionStillValid&&revisionEligible&&!current){moduleRows[module]={revision:1,payload,updated_at:updatedAt};lastChanges=1}
-      else if(userStillValid&&userRole===role&&isActive===1&&permissionStillValid&&current&&current.revision===finalExpected){moduleRows[module]={revision:current.revision+1,payload,updated_at:updatedAt};lastChanges=1}
-      else lastChanges=0;
+      if(statement.args.length===8){
+       const [tenant,module,payload,updatedAt,whereTenant,whereModule,userId,userTenant]=statement.args;
+       const current=moduleRows[module],valid=tenant===tenantId&&whereTenant===tenantId&&whereModule===module&&userId!==""&&userTenant===tenantId&&role==="owner"&&isActive===1&&!current;
+       if(valid){moduleRows[module]={revision:1,payload,updated_at:updatedAt};lastChanges=1}else lastChanges=0;
+      }else{
+       const [tenant,module,payload,updatedAt,expected,legacyTenant,legacyModule,userId,userTenant,userRole,permissionRole,permissionTenant,permissionUser,permissionModule,finalExpected]=statement.args;
+       const current=moduleRows[module];
+       const userStillValid=userTenant===tenantId&&userId!=="";
+       const permissionStillValid=permissionRole==="owner"||permissions.some(row=>row.tenant_id===permissionTenant&&row.user_id===permissionUser&&row.module_key===permissionModule&&row.can_write===1);
+       const revisionEligible=(!current&&expected===0)||!!current;
+       if(userStillValid&&userRole===role&&isActive===1&&permissionStillValid&&revisionEligible&&!current){moduleRows[module]={revision:1,payload,updated_at:updatedAt};lastChanges=1}
+       else if(userStillValid&&userRole===role&&isActive===1&&permissionStillValid&&current&&current.revision===finalExpected){moduleRows[module]={revision:current.revision+1,payload,updated_at:updatedAt};lastChanges=1}
+       else lastChanges=0;
+      }
       results.push({meta:{changes:lastChanges}});
+     }else if(statement.sql.startsWith("INSERT INTO tenant_module_write_guard")&&statement.sql.includes("SELECT 1, CASE WHEN EXISTS")){
+      const [tenant,module,revision,userId,userTenant]=statement.args,current=moduleRows[module];
+      const valid=tenant===tenantId&&userId!==""&&userTenant===tenantId&&role==="owner"&&isActive===1&&current?.revision===revision;
+      if(!valid)throw new Error("CHECK constraint failed: success=1");
+      lastChanges=1;results.push({meta:{changes:1}});
      }else if(statement.sql.startsWith("INSERT INTO tenant_module_write_guard")){
-      if(lastChanges!==1){for(const key of Object.keys(moduleRows))delete moduleRows[key];Object.assign(moduleRows,snapshot);throw new Error("CHECK constraint failed: success=1")}
+      if(lastChanges!==1)throw new Error("CHECK constraint failed: success=1");
       lastChanges=1;results.push({meta:{changes:1}});
      }else if(statement.sql.startsWith("DELETE FROM tenant_module_write_guard")){
       lastChanges=1;results.push({meta:{changes:1}});
      }
     }
     return results;
-   }catch(error){for(const key of Object.keys(moduleRows))delete moduleRows[key];Object.assign(moduleRows,snapshot);throw error}
+   }catch(error){restoreRows(snapshot);throw error}
   }
  };
  return db;
 }
+
+test('owner can atomically initialize all eight writable modules while validating already initialized revisions',async()=>{
+ const tenantId="tenant-initialize",userId="user-initialize";
+ const existingSales={module:"sales",rows:[{id:"S-1"}]};
+ const db=transactionCloudDb({tenantId,role:"owner",moduleRows:{sales:{revision:4,payload:JSON.stringify(existingSales),updated_at:"before"}}});
+ const modules=["accounting","parties","sales","purchases","inventory","treasury","production","pos"];
+ const updates=modules.map(module=>({module,expectedRevision:module==="sales"?4:0,payload:module==="sales"?existingSales:{module,rows:[]}}));
+ const token=await testCloudToken(userId,tenantId),headers={Authorization:"Bearer "+token,"Content-Type":"application/json"};
+ const response=await worker.fetch(new Request("https://cloud.example/api/modules/initialize",{method:"POST",headers,body:JSON.stringify({updates})}),{DB:db,SESSION_SECRET:"test-secret"});
+ assert.equal(response.status,200);
+ const result=await response.json();
+ assert.equal(db.batchCalls,1);
+ assert.equal(Object.keys(db.moduleRows).length,8);
+ assert.deepEqual(result.revisions,{accounting:1,parties:1,sales:4,purchases:1,inventory:1,treasury:1,production:1,pos:1});
+ assert.deepEqual(JSON.parse(db.moduleRows.sales.payload),existingSales,'existing matching module must not be overwritten or advanced');
+});
+
+test('module initialization is owner-only even when an employee has every module write permission',async()=>{
+ const tenantId="tenant-initialize-denied",userId="user-initialize-denied";
+ const modules=["accounting","parties","sales","purchases","inventory","treasury","production","pos"];
+ const permissions=modules.map(module_key=>({tenant_id:tenantId,user_id:userId,module_key,can_read:1,can_write:1}));
+ const db=transactionCloudDb({tenantId,role:"accountant",permissions});
+ const updates=modules.map(module=>({module,expectedRevision:0,payload:{rows:[]}}));
+ const token=await testCloudToken(userId,tenantId),headers={Authorization:"Bearer "+token,"Content-Type":"application/json"};
+ const response=await worker.fetch(new Request("https://cloud.example/api/modules/initialize",{method:"POST",headers,body:JSON.stringify({updates})}),{DB:db,SESSION_SECRET:"test-secret"});
+ assert.equal(response.status,403);
+ assert.equal(db.batchCalls,0);
+ assert.deepEqual(Object.keys(db.moduleRows),[]);
+});
+
+test('stale existing module revision cancels the entire initialization batch without partial inserts',async()=>{
+ const tenantId="tenant-initialize-stale",userId="user-initialize-stale";
+ const existingSales={module:"sales",rows:[{id:"S-1"}]};
+ const initialRows={sales:{revision:4,payload:JSON.stringify(existingSales),updated_at:"before"}};
+ const db=transactionCloudDb({tenantId,role:"owner",moduleRows:initialRows});
+ const modules=["accounting","parties","sales","purchases","inventory","treasury","production","pos"];
+ const updates=modules.map(module=>({module,expectedRevision:module==="sales"?3:0,payload:module==="sales"?existingSales:{module,rows:[]}}));
+ const token=await testCloudToken(userId,tenantId),headers={Authorization:"Bearer "+token,"Content-Type":"application/json"};
+ const response=await worker.fetch(new Request("https://cloud.example/api/modules/initialize",{method:"POST",headers,body:JSON.stringify({updates})}),{DB:db,SESSION_SECRET:"test-secret"});
+ assert.equal(response.status,409);
+ assert.equal((await response.json()).conflict,true);
+ assert.equal(db.batchCalls,1);
+ assert.deepEqual(Object.keys(db.moduleRows),["sales"]);
+ assert.deepEqual(db.moduleRows.sales,initialRows.sales);
+});
+
+test('module initialization rejects incomplete or read-only reports module sets',async()=>{
+ const tenantId="tenant-initialize-invalid",userId="user-initialize-invalid";
+ const db=transactionCloudDb({tenantId,role:"owner"});
+ const base=["accounting","parties","sales","purchases","inventory","treasury","production","pos"].map(module=>({module,expectedRevision:0,payload:{rows:[]}}));
+ const token=await testCloudToken(userId,tenantId),headers={Authorization:"Bearer "+token,"Content-Type":"application/json"};
+ const incomplete=await worker.fetch(new Request("https://cloud.example/api/modules/initialize",{method:"POST",headers,body:JSON.stringify({updates:base.slice(1)})}),{DB:db,SESSION_SECRET:"test-secret"});
+ assert.equal(incomplete.status,400);
+ const withReports=await worker.fetch(new Request("https://cloud.example/api/modules/initialize",{method:"POST",headers,body:JSON.stringify({updates:[...base.slice(1),{module:"reports",expectedRevision:0,payload:{rows:[]}}]})}),{DB:db,SESSION_SECRET:"test-secret"});
+ assert.equal(withReports.status,400);
+ assert.equal(db.batchCalls,0);
+});
 
 test('multi-module transaction saves related module payloads together with one revision advance',async()=>{
  const tenantId="tenant-atomic-success",userId="user-atomic-success";
@@ -1399,6 +1468,28 @@ test('Pages upload and deployment use one unique artifact name for each workflow
  const uniqueName='github-pages-${{ github.run_id }}-${{ github.run_attempt }}';
  assert.ok(workflow.includes('name: '+uniqueName));
  assert.ok(workflow.includes('artifact_name: '+uniqueName));
+});
+
+test('owner-triggered module initialization compares snapshots, backs up locally, and requires confirmation', async() => {
+  const init = read('module-initialize.mjs');
+  const client = read('module-cloud.js');
+  const cloud = read('cloud-sync.js');
+  const workerSource = read('cloud/src/worker.js');
+  for (const fragment of [
+    "import { splitLegacyLedger } from './module-data.mjs'",
+    'cloud.read(module)',
+    'samePayload(snapshot.payload, localPayloads[module])',
+    'localStorage.setItem(backupKey, JSON.stringify(backup))',
+    'if (!confirmed)',
+    'cloud.initialize(updates)'
+  ]) assert.ok(init.includes(fragment), 'missing safe module initialization behavior: ' + fragment);
+  await assert.doesNotReject(() => import('./module-initialize.mjs'), 'module initialization browser module must parse safely in Node');
+  assert.ok(client.includes("request('/api/modules/initialize','POST',{updates:normalized})"), 'module client must call the dedicated initialization endpoint');
+  assert.ok(cloud.includes('id="hscInitModules"'), 'cloud panel must expose the explicit initialization action');
+  assert.ok(workerSource.includes('path==="/api/modules/initialize"') && workerSource.includes('!canManageCompanyData(session)'), 'Worker must enforce owner-only initialization');
+  for (const page of ['index.html','operations.html','pos.html','accounting.html','production.html']) {
+    assert.ok(read(page).includes('<script type="module" src="module-initialize.mjs"></script>'), page + ' must load the owner initialization action');
+  }
 });
 
 test('team page clearly distinguishes local PIN from real cloud module authorization', () => {

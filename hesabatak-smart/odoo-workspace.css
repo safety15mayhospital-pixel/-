@@ -354,9 +354,10 @@ tr:nth-child(even) td{background:#fdfcfd}
   .mizan-sticky-nav .afs-title,.mizan-sticky-nav .afs-guide-heading h1{font-size:16px!important}
   .mizan-sticky-nav .sub,.mizan-sticky-nav .afs-guide-heading p{font-size:10px!important}
   .mizan-sticky-nav .afs-company{font-size:9px!important}
-  .mizan-menu{min-height:39px!important}
+  .mizan-menu{min-height:39px!important;flex-wrap:wrap!important;overflow:visible!important}
+  .mizan-menu details{position:relative!important}
   .mizan-menu summary{font-size:10px!important;padding:8px 7px!important}
-  .mizan-drop{position:fixed!important;top:auto;right:6px;left:6px;min-width:0;max-height:60vh;overflow:auto}
+  .mizan-drop{position:absolute!important;top:calc(100% + 2px)!important;right:0!important;left:auto!important;min-width:205px;max-width:min(92vw,340px);max-height:60vh;overflow:auto}
   .mizan-toolbar{min-height:40px!important}
   .mizan-toolbar a{font-size:10px!important}
   .mizan-toolbar span{width:18px;height:18px;font-size:12px!important}
@@ -368,7 +369,7 @@ tr:nth-child(even) td{background:#fdfcfd}
   .panel h3,.group h2{margin:-11px -11px 11px!important;padding:9px 10px!important}
   .grid,.cols,.layout,.report-filters{grid-template-columns:1fr!important}
   .line{grid-template-columns:1fr 1fr!important}
-  table{font-size:11px!important;min-width:500px}
+  table{display:block!important;max-width:100%;overflow-x:auto!important;font-size:11px!important;white-space:nowrap;min-width:0}
 }
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}

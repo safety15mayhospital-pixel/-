@@ -68,6 +68,57 @@ test('home dashboard reads the posted accounting ledger and respects the active 
   assert.ok(html.includes('src="branch-context.js"'), 'home page must load the branch context');
 });
 
+test('branch-scoped treasury balances exclude entries from other branches', () => {
+  const operations = read('operations.html');
+  const source = operations.split('\n').find((line) => line.startsWith('function treasuryBalance('));
+  assert.ok(source, 'treasury balance helper must exist');
+  const db = { entries: [
+    { id: 'A', status: 'posted', branchCode: 'NORTH', lines: [{ accountCode: '1110', debitMinor: 5000, creditMinor: 0 }] },
+    { id: 'B', status: 'posted', branchCode: 'SOUTH', lines: [{ accountCode: '1110', debitMinor: 9000, creditMinor: 0 }] },
+  ] };
+  const window = { HesabatakBranchContext: { filter: (rows) => rows.filter((row) => row.branchCode === 'NORTH') } };
+  const treasuryBalance = runInNewContext('(' + source + ')', { db, window });
+  assert.equal(treasuryBalance('1110'), 5000);
+});
+
+test('pending purchase receipts are limited to the active branch', () => {
+  const operations = read('operations.html');
+  const source = operations.split('\n').find((line) => line.startsWith('function pendingPurchaseReceiptLines('));
+  assert.ok(source, 'pending receipt helper must exist');
+  const db = { purchaseReceipts: [
+    { id: 'R-N', branchCode: 'NORTH', orderId: 'PO-1', items: [{ qty: 5, invoicedQty: 1, sku: 'N' }] },
+    { id: 'R-S', branchCode: 'SOUTH', orderId: 'PO-1', items: [{ qty: 8, invoicedQty: 0, sku: 'S' }] },
+  ] };
+  const window = { HesabatakBranchContext: { filter: (rows) => rows.filter((row) => row.branchCode === 'NORTH') } };
+  const pending = runInNewContext('(' + source + ')', { db, window });
+  assert.deepEqual(JSON.parse(JSON.stringify(pending('PO-1'))).map((row) => row.sku), ['N']);
+});
+
+test('payroll and fixed-asset screens only read records belonging to the active branch', () => {
+  const accounting = read('accounting.html');
+  const source = accounting.split('\n').find((line) => line.startsWith('function hrUnpaidDays('));
+  assert.ok(source, 'unpaid days helper must exist');
+  const db = { hrAttendance: [
+    { employeeId: 'HR-1', branchCode: 'NORTH', date: '2026-12-03', status: 'غائب' },
+    { employeeId: 'HR-1', branchCode: 'SOUTH', date: '2026-12-04', status: 'غائب' },
+  ] };
+  const window = { HesabatakBranchContext: { filter: (rows) => rows.filter((row) => row.branchCode === 'NORTH') } };
+  const unpaidDays = runInNewContext('(' + source + ')', { db, window });
+  assert.equal(unpaidDays('HR-1', '2026-12'), 1);
+  assert.ok(accounting.includes('HesabatakBranchContext.filter(db.hrEmployees).filter(x=>x.active&&x.startDate<=endDate)'));
+  assert.ok(accounting.includes('HesabatakBranchContext.filter(db.payrollRuns).some(x=>x.month===month)'));
+  assert.ok(accounting.includes("id='PAY-'+month.replace('-','')+'-'+window.HesabatakBranchContext.getActiveCode()"));
+  assert.ok(accounting.includes("HesabatakBranchContext.filter(db.entries).filter(entry=>entry.status==='posted'"));
+  assert.ok(accounting.includes('HesabatakBranchContext.filter(db.fixedAssetDepreciations).filter(row=>row.assetId===assetId)'));
+});
+
+test('purchase receipt, treasury transfer, and supplier quote lists use active-branch rows', () => {
+  const operations = read('operations.html');
+  assert.ok(operations.includes('const branchReceipts=window.HesabatakBranchContext.filter(db.purchaseReceipts)'));
+  assert.ok(operations.includes('const branchTransfers=window.HesabatakBranchContext.filter(db.treasuryTransfers)'));
+  assert.ok(operations.includes('const branchRequisitions=window.HesabatakBranchContext.filter(db.purchaseRequisitions),branchSupplierQuotes=window.HesabatakBranchContext.filter(db.supplierQuotes)'));
+});
+
 test('module directory links resolve to existing pages and section IDs', () => {
   const html = read('modules.html');
   const links = [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);

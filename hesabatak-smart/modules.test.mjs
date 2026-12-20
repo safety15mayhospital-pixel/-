@@ -52,7 +52,7 @@ test('operations page exposes a guarded quotation-to-sales-order-to-invoice work
   for (const id of ['quotations','quoteParty','quoteDate','quoteExpiry','quoteItems','quoteDiscountPercent','saveQuote','quoteList','salesOrdersList']) {
     assert.ok(html.includes(`id="${id}"`), `missing quotation workflow element: ${id}`);
   }
-  for (const token of ['function saveQuotation()', 'function createSalesOrderFromQuote(', 'function fillInvoiceFromSalesOrder(', "activeSalesOrderId", "order.status='تم الفوترة'"]) {
+  for (const token of ['function saveQuotation()', 'function createSalesOrderFromQuote(', 'function fillInvoiceFromSalesOrder(', "activeSalesOrderId", "sourceOrder.status='تم الفوترة'"]) {
     assert.ok(html.includes(token), `missing quotation workflow behavior: ${token}`);
   }
   assert.ok(html.includes('operations.html#quotations'), 'main operations menu must link to quotations');

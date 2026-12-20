@@ -6,7 +6,7 @@ const CACHE_PREFIX='afs_branch_cache_v1:';
 const ACTIVE_PREFIX='afs_active_branch_v1:';
 const DEFAULT_API='https://hesabatak-smart-db.safety15mayhospital.workers.dev';
 const COLLECTIONS=[
- 'entries','fixedAssets','fixedAssetDepreciations','fixedAssetDisposals',
+ 'entries','warehouses','fixedAssets','fixedAssetDepreciations','fixedAssetDisposals',
  'hrEmployees','hrAttendance','payrollRuns',
  'documents','quotations','salesOrders','purchaseRequisitions','supplierQuotes',
  'purchaseOrders','purchaseReceipts','transfers','stockCounts','crmLeads',

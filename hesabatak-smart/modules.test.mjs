@@ -537,6 +537,10 @@ test('branch registry migration seeds one main branch and creates one for new te
   assert.ok(pythonTests.includes('"0008_tenant_branches.sql"'));
   assert.ok(pythonTests.includes('test_default_main_branch_is_seeded_for_existing_and_new_tenants'));
   assert.ok(pythonTests.includes('test_branch_reads_are_scoped_by_both_branch_id_and_tenant_id'));
+  const assignments = read('cloud/migrations/0009_user_branch_assignments.sql');
+  assert.ok(assignments.includes('CREATE TABLE IF NOT EXISTS tenant_user_branches'));
+  assert.ok(pythonTests.includes('"0009_user_branch_assignments.sql"'));
+  assert.ok(pythonTests.includes('test_existing_and_new_users_receive_a_main_branch_assignment'));
 });
 
 test('team page provides owner cloud branch management and explains current limits', () => {
@@ -547,7 +551,11 @@ test('team page provides owner cloud branch management and explains current limi
   for (const token of ["'/api/branches'", "'/api/branches/'+encodeURIComponent(branch.id)", 'refreshBranches()', 'لا يمكن إيقاف الفرع الرئيسي']) {
     assert.ok(page.includes(token), `missing branch UI behavior: ${token}`);
   }
-  assert.ok(page.includes('فصل الفواتير والمخزون والحركات حسب كل فرع يحتاج خطوة ربط لاحقة.'));
+  assert.ok(page.includes('الفروع المسموح بها'));
+  assert.ok(page.includes("'/api/users/'+encodeURIComponent(user.id)+'/branches'"));
+  assert.ok(page.includes("'/api/users/'+encodeURIComponent(user.id)+'/branches','PUT'"));
+  assert.ok(page.includes('حفظ الفروع'));
+  assert.ok(page.includes('Worker الإنتاج لم يُحدّث بعد.'));
   assert.ok(page.includes('ترحيلة D1 0008'), 'the UI must explain why branch APIs may not yet exist on production');
 });
 
@@ -555,9 +563,11 @@ test('module directory and guide label branch registry as partial rather than fu
   const modules = read('modules.html');
   const guide = read('guide.html');
   assert.ok(modules.includes('team.html#cloudBranches'));
-  assert.ok(modules.includes('فصل الحركات حسب الفرع ما زال قيد التطوير'));
+  assert.ok(modules.includes('تعيين الفروع للموظفين وتصفية حركاتها على الخادم'));
   assert.ok(guide.includes('team.html#cloudBranches'));
-  assert.ok(guide.includes('الفواتير والمخزون والقيود والموظفون لم تُربط بعد بفرع محدد'));
+  assert.ok(guide.includes('قائمة «الفرع النشط»'));
+  assert.ok(guide.includes('الخادم نفسه يفلتر القراءات ويحمي الكتابة'));
+  assert.ok(guide.includes('ترحيلتي D1 0008 و0009'));
 });
 
 test('home page links to every existing major module without changing its data key', () => {

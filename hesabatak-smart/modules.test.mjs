@@ -164,10 +164,43 @@ test('each application page provides a route back to the module directory', () =
 });
 
 
+test('fixed asset and depreciation records round-trip inside the accounting cloud module', () => {
+  const ledger = {
+    accounts: [{ code: '1510', name: 'الأصول الثابتة', type: 'asset' }],
+    entries: [{ id: 'JE-000001', date: '2026-01-15', description: 'اقتناء أصل', status: 'posted', lines: [] }],
+    fixedAssets: [{ id: 'FA-000001', code: 'FA-1', name: 'جهاز', costMinor: 100000, acquisitionEntryId: 'JE-000001' }],
+    fixedAssetDepreciations: [{ id: 'FAD-000001', assetId: 'FA-000001', month: '2026-02', amountMinor: 10000, entryId: 'JE-000002' }]
+  };
+  const split = splitLegacyLedger(ledger);
+  assert.deepEqual(split.accounting.fixedAssets, ledger.fixedAssets);
+  assert.deepEqual(split.accounting.fixedAssetDepreciations, ledger.fixedAssetDepreciations);
+  assert.deepEqual(mergeLegacyLedger(split), ledger);
+});
+
+test('accounting page provides guarded fixed assets and monthly straight-line depreciation', () => {
+  const html = read('accounting.html');
+  for (const id of ['assets','assetCode','assetName','assetCategory','assetDate','assetCost','assetResidual','assetLifeMonths','assetAcquisitionMode','assetPaymentAccount','assetExistingEntryId','saveFixedAsset','assetSummary','fixedAssetsTable','fixedAssetDepreciationsList']) {
+    assert.ok(html.includes(`id="${id}"`), `missing fixed asset element: ${id}`);
+  }
+  for (const token of ['async function saveFixedAsset()', 'async function postAssetDepreciation(', 'function fixedAssetMonthAfter(', 'function fixedAssetMonthIsValid(', 'function fixedAssetMonthlyAmount(', 'fixedAssetDepreciations.some(row=>row.assetId===assetId&&row.month===month)', "accountCode:'1510'", "accountCode:'1590'", "accountCode:'5230'", "ledgerGuard.save(db)", 'syncCloudMutation(before,db)']) {
+    assert.ok(html.includes(token), `missing fixed asset accounting behavior: ${token}`);
+  }
+  assert.ok(html.includes('fixedAssets:"accounting"') || read('module-data.mjs').includes('fixedAssets:"accounting"'));
+  assert.ok(html.includes('fixedAssetDepreciations:"accounting"') || read('module-data.mjs').includes('fixedAssetDepreciations:"accounting"'));
+});
+
+test('fixed asset depreciation guide explains acquisition linkage and next-month straight-line posting', () => {
+  const guide = read('guide.html');
+  assert.ok(guide.includes('الأصول الثابتة والإهلاك'));
+  assert.ok(guide.includes('ربط بقيد اقتناء مُرحّل بالفعل'));
+  assert.ok(guide.includes('الشهر التالي لتاريخ الاقتناء'));
+  assert.ok(guide.includes('مصروف الإهلاك 5230'));
+});
+
 test('accounting page preserves its existing data key and includes the new reports', () => {
   const html = read('accounting.html');
   assert.ok(html.includes("const KEY='hesabatak_double_entry_v1'"), 'existing accounting data key must remain unchanged');
-  for (const id of ['ledger','statement','income','position','generalLedger','statementResult','incomeResult','balanceSheetResult']) {
+  for (const id of ['ledger','statement','income','position','assets','generalLedger','statementResult','incomeResult','balanceSheetResult','assetSummary','fixedAssetsTable','fixedAssetDepreciationsList']) {
     assert.ok(html.includes(`id="${id}"`), `missing accounting report element: ${id}`);
   }
   assert.ok(html.includes('localStorage.getItem(KEY)'), 'existing local data must still be loaded');

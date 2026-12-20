@@ -286,7 +286,7 @@ async function route(req,env){
  if(((path==="/api/branches"&&req.method!=="GET")||branchIdMatch)&&!canManageCompanyData(session))return reply({error:"إدارة فروع الشركة متاحة لمالك الشركة فقط."},403);
 
  if(path==="/api/branches"&&req.method==="GET"){
-  const rows=await env.DB.prepare("SELECT id,code,name,address,phone,is_main,is_active,created_at,updated_at FROM tenant_branches WHERE tenant_id=? ORDER BY is_main DESC,name COLLATE NOCASE").bind(session.tenant).all();
+  const rows=await env.DB.prepare("SELECT b.id,b.code,b.name,b.address,b.phone,b.is_main,b.is_active,b.created_at,b.updated_at FROM tenant_branches b WHERE b.tenant_id=? AND (?=1 OR (b.is_active=1 AND EXISTS(SELECT 1 FROM tenant_user_branches ub WHERE ub.tenant_id=b.tenant_id AND ub.user_id=? AND ub.branch_id=b.id))) ORDER BY b.is_main DESC,b.name COLLATE NOCASE").bind(session.tenant,Number(session.role==="owner"),session.sub).all();
   return reply({branches:(rows.results||[]).map(branch=>({...branch,is_main:Number(branch.is_main)===1,is_active:Number(branch.is_active)===1}))});
  }
  if(path==="/api/branches"&&req.method==="POST"){
@@ -350,6 +350,38 @@ async function route(req,env){
   for(const moduleKey of MODULE_KEYS){const access=permissions[moduleKey];if(access.read||access.write)statements.push(env.DB.prepare("INSERT INTO tenant_module_permissions(tenant_id,user_id,module_key,can_read,can_write,updated_at) VALUES(?,?,?,?,?,?)").bind(session.tenant,employeeId,moduleKey,Number(access.read),Number(access.write),now))}
   await env.DB.batch(statements);
   return reply({ok:true,userId:employeeId,permissions});
+ }
+
+
+ const employeeBranchesMatch=path.match(/^\/api\/users\/([0-9a-f-]{36})\/branches$/i);
+ if(employeeBranchesMatch&&(req.method==="GET"||req.method==="PUT")){
+  if(!canManageCompanyData(session))return reply({error:"إدارة تعيين فروع الموظفين متاحة لمالك الشركة فقط."},403);
+  const employeeId=employeeBranchesMatch[1];
+  const target=await env.DB.prepare("SELECT id,role FROM users WHERE id=? AND tenant_id=?").bind(employeeId,session.tenant).first();
+  if(!target)return reply({error:"الموظف غير موجود داخل شركتك."},404);
+  if(target.role==="owner")return reply({error:"مالك الشركة لديه صلاحية الوصول إلى جميع الفروع."},403);
+  if(req.method==="GET"){
+   const rows=await env.DB.prepare("SELECT b.id,b.code,b.name,b.is_active FROM tenant_user_branches ub JOIN tenant_branches b ON b.id=ub.branch_id AND b.tenant_id=ub.tenant_id WHERE ub.tenant_id=? AND ub.user_id=? ORDER BY b.is_main DESC,b.name COLLATE NOCASE").bind(session.tenant,employeeId).all();
+   return reply({userId:employeeId,branches:(rows.results||[]).map(row=>({...row,is_active:Number(row.is_active)===1})),branchIds:(rows.results||[]).map(row=>row.id)});
+  }
+  const parsed=await readJsonRecord(req,16_384);if(parsed.error)return reply({error:jsonInputError(parsed)},parsed.status);const body=parsed.value;
+  if(!Array.isArray(body.branchIds)||body.branchIds.length<1||body.branchIds.length>100)return reply({error:"خصص فرعًا نشطًا واحدًا على الأقل للموظف."},400);
+  const branchIds=body.branchIds.map(value=>typeof value==="string"?value.trim():"");
+  if(branchIds.some(id=>!/^[0-9a-f-]{36}$/i.test(id))||new Set(branchIds).size!==branchIds.length)return reply({error:"قائمة الفروع تحتوي على معرف غير صالح أو مكرر."},400);
+  const placeholders=branchIds.map(()=>"?").join(",");
+  const validRows=await env.DB.prepare("SELECT id FROM tenant_branches WHERE tenant_id=? AND is_active=1 AND id IN ("+placeholders+")").bind(session.tenant,...branchIds).all();
+  if((validRows.results||[]).length!==branchIds.length)return reply({error:"تأكد أن كل الفروع المختارة نشطة وتتبع شركتك."},400);
+  const now=new Date().toISOString(),statements=[env.DB.prepare("DELETE FROM tenant_user_branches WHERE tenant_id=? AND user_id=?").bind(session.tenant,employeeId)];
+  for(const branchId of branchIds){
+   statements.push(env.DB.prepare("INSERT INTO tenant_user_branches(tenant_id,user_id,branch_id,created_at) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM users WHERE id=? AND tenant_id=? AND role!='owner') AND EXISTS(SELECT 1 FROM tenant_branches WHERE id=? AND tenant_id=? AND is_active=1) AND EXISTS(SELECT 1 FROM users WHERE id=? AND tenant_id=? AND role='owner' AND is_active=1)").bind(session.tenant,employeeId,branchId,now,employeeId,session.tenant,branchId,session.tenant,session.sub,session.tenant));
+   statements.push(env.DB.prepare("INSERT INTO tenant_module_write_guard(id,success) VALUES(1,changes())"));
+   statements.push(env.DB.prepare("DELETE FROM tenant_module_write_guard WHERE id=1"));
+  }
+  try{await env.DB.batch(statements)}catch(error){
+   if(/CHECK constraint failed/i.test(String(error?.message||error)))return reply({error:"تغيرت بيانات الموظف أو الفروع أثناء الحفظ؛ لم يتم تغيير التعيينات."},409);
+   throw error;
+  }
+  return reply({ok:true,userId:employeeId,branchIds});
  }
 
  if(req.method==="POST"&&path==="/api/modules/initialize"){

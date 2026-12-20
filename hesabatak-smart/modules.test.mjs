@@ -391,6 +391,7 @@ test('company owner can view every branch together in read-only aggregate mode',
       { code: '5200', name: 'مصروفات', type: 'expense' },
     ],
     entries: [
+      { id: 'JE-MAIN-PRIOR', branchCode: 'MAIN', status: 'posted', date: '2026-11-30', lines: [{ accountCode: '1110', debitMinor: 20000, creditMinor: 0 }, { accountCode: '4100', debitMinor: 0, creditMinor: 20000 }] },
       { id: 'JE-MAIN-REV', branchCode: 'MAIN', status: 'posted', date: '2026-12-10', lines: [{ accountCode: '1110', debitMinor: 10000, creditMinor: 0 }, { accountCode: '4100', debitMinor: 0, creditMinor: 10000 }] },
       { id: 'JE-MAIN-EXP', branchCode: 'MAIN', status: 'posted', date: '2026-12-11', lines: [{ accountCode: '5200', debitMinor: 4000, creditMinor: 0 }, { accountCode: '1110', debitMinor: 0, creditMinor: 4000 }] },
       { id: 'JE-NORTH-REV', branchCode: 'NORTH', status: 'posted', date: '2026-12-10', lines: [{ accountCode: '1110', debitMinor: 5000, creditMinor: 0 }, { accountCode: '4100', debitMinor: 0, creditMinor: 5000 }] },
@@ -413,14 +414,16 @@ test('company owner can view every branch together in read-only aggregate mode',
   assert.equal(comparison.branches[0].revenueMinor, 10000);
   assert.equal(comparison.branches[0].expenseMinor, 4000);
   assert.equal(comparison.branches[0].profitMinor, 6000);
-  assert.equal(comparison.branches[0].assetsMinor, 6000);
+  assert.equal(comparison.branches[0].assetsMinor, 26000, 'balance sheet assets include opening history before the selected P&L period');
+  assert.equal(comparison.branches[0].accumulatedProfitMinor, 26000);
   assert.equal(comparison.branches[0].balanceDifferenceMinor, 0);
   assert.equal(comparison.branches[1].profitMinor, 4000);
   assert.equal(comparison.totals.entries, 4, 'draft entries must not be included');
   assert.equal(comparison.totals.revenueMinor, 15000);
   assert.equal(comparison.totals.expenseMinor, 5000);
   assert.equal(comparison.totals.profitMinor, 10000);
-  assert.equal(comparison.totals.assetsMinor, 10000);
+  assert.equal(comparison.totals.assetsMinor, 30000);
+  assert.equal(comparison.totals.accumulatedProfitMinor, 30000);
   assert.equal(comparison.totals.balanceDifferenceMinor, 0);
   branches.prepareSave(db);
   db.entries[0].description = 'forbidden edit';

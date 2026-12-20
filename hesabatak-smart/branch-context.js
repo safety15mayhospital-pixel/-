@@ -138,14 +138,72 @@ function recordKey(item,index){
  for(const field of ['id','entryId','ref','code'])if(item[field]!==undefined&&item[field]!==null&&String(item[field])!=='')return field+':'+String(item[field]);
  return 'index:'+index;
 }
-function bindDatabase(db){baseline=clone(db||{});}
+function safeMinor(value,fallback=0){
+ const number=Number(value);
+ return Number.isSafeInteger(number)&&number>=0?number:fallback;
+}
+function warehousesFor(db){return Array.isArray(db?.warehouses)?db.warehouses:[];}
+function warehouseBranch(warehouse){return typeof warehouse?.branchCode==="string"&&warehouse.branchCode.trim()?warehouse.branchCode.trim():"MAIN";}
+function totalWarehouseQty(product){
+ const map=product?.warehouseQty&&typeof product.warehouseQty==="object"?product.warehouseQty:{};
+ return Object.values(map).reduce((sum,value)=>sum+(Number.isFinite(Number(value))?Number(value):0),0);
+}
+function branchQtyForCode(product,db,code){
+ const source=product?.warehouseQty||{};
+ return warehousesFor(db).reduce((sum,warehouse)=>warehouseBranch(warehouse)===String(code)?sum+Number(source[warehouse.id]||0):sum,0);
+}
+function branchCostValue(product,code){
+ const costs=product?.branchCostMinor&&typeof product.branchCostMinor==="object"?product.branchCostMinor:{};
+ return safeMinor(costs[String(code)],safeMinor(product?.costMinor,0));
+}
+function recalculateCompanyCost(product,db){
+ if(!product||typeof product!=="object")return 0;
+ const warehouses=warehousesFor(db);
+ const costs=product.branchCostMinor&&typeof product.branchCostMinor==="object"?product.branchCostMinor:{};
+ const qtyByBranch=new Map();
+ for(const warehouse of warehouses){
+  const code=warehouseBranch(warehouse);
+  const qty=Number(product.warehouseQty?.[warehouse.id]||0);
+  if(Number.isFinite(qty)&&qty>0)qtyByBranch.set(code,(qtyByBranch.get(code)||0)+qty);
+ }
+ let quantity=0,value=0;
+ for(const [code,qty] of qtyByBranch){
+  quantity+=qty;
+  value+=qty*branchCostValue({...product,branchCostMinor:costs},code);
+ }
+ if(quantity>0){
+  const average=Math.round(value/quantity);
+  if(Number.isSafeInteger(average)&&average>=0)product.costMinor=average;
+ }
+ product.qty=totalWarehouseQty(product);
+ return safeMinor(product.costMinor,0);
+}
+function prepareInventoryCosts(db){
+ if(!db||typeof db!=="object"||!Array.isArray(db.products))return;
+ for(const warehouse of warehousesFor(db))if(!warehouse.branchCode)warehouse.branchCode="MAIN";
+ const codes=new Set(warehousesFor(db).map(warehouseBranch));
+ if(!codes.size)codes.add("MAIN");
+ for(const product of db.products){
+  if(!product||typeof product!=="object")continue;
+  const fallback=safeMinor(product.costMinor,0);
+  if(!product.branchCostMinor||typeof product.branchCostMinor!=="object"||Array.isArray(product.branchCostMinor))product.branchCostMinor={};
+  for(const code of codes){
+   if(!Number.isSafeInteger(product.branchCostMinor[code])||product.branchCostMinor[code]<0)product.branchCostMinor[code]=fallback;
+  }
+  for(const [code,value] of Object.entries(product.branchCostMinor)){
+   if(!Number.isSafeInteger(value)||value<0)product.branchCostMinor[code]=fallback;
+  }
+  recalculateCompanyCost(product,db);
+ }
+}
+function bindDatabase(db){prepareInventoryCosts(db);baseline=clone(db||{});}
 function prepareSave(db){
  if(!db||typeof db!=='object')return;
- if(!baseline)baseline=clone(db);
+ if(!baseline){prepareInventoryCosts(db);baseline=clone(db);}
  if(userId!=='offline'&&!activeBranch()&&activeCode!=='ALL')throw new Error('لا يمكن الحفظ قبل تحميل فرع مصرح به لهذا الحساب. تواصل مع مالك الشركة لتعيين فرع.');
  if(activeCode==='ALL'){
   const branchCollectionsChanged=COLLECTIONS.some(name=>JSON.stringify(Array.isArray(db[name])?db[name]:[])!==JSON.stringify(Array.isArray(baseline?.[name])?baseline[name]:[]));
-  const stockShape=rows=>(Array.isArray(rows)?rows:[]).map(row=>({key:String(row?.sku??row?.id??''),qty:row?.qty,warehouseQty:row?.warehouseQty}));
+  const stockShape=rows=>(Array.isArray(rows)?rows:[]).map(row=>({key:String(row?.sku??row?.id??''),qty:row?.qty,warehouseQty:row?.warehouseQty,branchCostMinor:row?.branchCostMinor}));
   const stockChanged=JSON.stringify(stockShape(db.products))!==JSON.stringify(stockShape(baseline?.products));
   if(branchCollectionsChanged||stockChanged)throw new Error('عرض كل الفروع مخصص للقراءة فقط. اختر فرعًا محددًا قبل إضافة أو تعديل حركة أو رصيد مخزون.');
   return;
@@ -161,9 +219,10 @@ function prepareSave(db){
    else if(typeof row.branchCode!=='string'||!row.branchCode)row.branchCode=activeCode||'MAIN';
   });
  }
+ prepareInventoryCosts(db);
 }
-function recordSaved(db){baseline=clone(db||{});}
-function rollbackDatabase(db){baseline=clone(db||{});}
+function recordSaved(db){prepareInventoryCosts(db);baseline=clone(db||{});}
+function rollbackDatabase(db){prepareInventoryCosts(db);baseline=clone(db||{});}
 function isCurrent(record){
  if(activeCode==='ALL'&&isOwner)return true;
  const code=record&&typeof record.branchCode==='string'&&record.branchCode?record.branchCode:'MAIN';
@@ -171,16 +230,69 @@ function isCurrent(record){
 }
 function filter(records){return Array.isArray(records)?records.filter(isCurrent):[];}
 function codeForWarehouse(db,warehouseId){
- const warehouse=Array.isArray(db?.warehouses)?db.warehouses.find(x=>x.id===warehouseId):null;
- return warehouse?.branchCode||'MAIN';
+ const warehouse=warehousesFor(db).find(x=>x.id===warehouseId);
+ return warehouseBranch(warehouse);
 }
 function isWarehouseCurrent(db,warehouse){return isCurrent(warehouse);}
-function visibleWarehouseList(db){return (Array.isArray(db?.warehouses)?db.warehouses:[]).filter(x=>x.active!==false&&isWarehouseCurrent(db,x));}
+function visibleWarehouseList(db){return warehousesFor(db).filter(x=>x.active!==false&&isWarehouseCurrent(db,x));}
 function branchQty(product,db){
  const warehouses=visibleWarehouseList(db);
  if(!warehouses.length)return 0;
  const source=product?.warehouseQty||{};
  return warehouses.reduce((sum,warehouse)=>sum+Number(source[warehouse.id]||0),0);
+}
+function getWarehouseCostMinor(product,db,warehouseId){
+ return branchCostValue(product,codeForWarehouse(db,warehouseId));
+}
+function getActiveCostMinor(product,db){
+ return activeCode==="ALL"?safeMinor(product?.costMinor,0):branchCostValue(product,activeCode||"MAIN");
+}
+function setBranchCostMinor(product,db,code,costMinor){
+ if(!product||typeof product!=="object"||activeCode==="ALL")throw new Error("اختر فرعًا محددًا لتعديل تكلفة الصنف.");
+ const value=Number(costMinor);
+ if(!Number.isSafeInteger(value)||value<0)throw new Error("تكلفة الفرع يجب أن تكون مبلغًا صحيحًا غير سالب.");
+ product.branchCostMinor=product.branchCostMinor&&typeof product.branchCostMinor==="object"?product.branchCostMinor:{};
+ product.branchCostMinor[String(code)]=value;
+ recalculateCompanyCost(product,db);
+ return value;
+}
+function receiveInventory(product,db,warehouseId,qty,valueMinor){
+ const warehouse=warehousesFor(db).find(row=>row.id===warehouseId);
+ const quantity=Number(qty),value=Number(valueMinor);
+ if(!warehouse||!Number.isFinite(quantity)||quantity<=0||!Number.isSafeInteger(value)||value<0)throw new Error("تعذر تسجيل استلام مخزون أو تكلفة غير صالحة.");
+ const code=warehouseBranch(warehouse),oldQty=branchQtyForCode(product,db,code),oldCost=branchCostValue(product,code),newQty=oldQty+quantity;
+ if(!Number.isFinite(newQty)||newQty<=0)throw new Error("كمية المخزون بعد الاستلام غير صالحة.");
+ const newCost=Math.round((oldQty*oldCost+value)/newQty);
+ if(!Number.isSafeInteger(newCost)||newCost<0)throw new Error("تعذر حساب متوسط تكلفة الفرع.");
+ product.branchCostMinor=product.branchCostMinor&&typeof product.branchCostMinor==="object"?product.branchCostMinor:{};
+ product.branchCostMinor[code]=newCost;
+ product.warehouseQty=product.warehouseQty&&typeof product.warehouseQty==="object"?product.warehouseQty:{};
+ product.warehouseQty[warehouseId]=Number(product.warehouseQty[warehouseId]||0)+quantity;
+ recalculateCompanyCost(product,db);
+ return newCost;
+}
+function addBranchCostValue(product,db,code,valueMinor){
+ const quantity=branchQtyForCode(product,db,code),value=Number(valueMinor),oldCost=branchCostValue(product,code);
+ if(!(quantity>0)||!Number.isSafeInteger(value)||value<0)throw new Error("لا يمكن تحميل تكلفة إضافية على فرع دون رصيد موجب أو بقيمة غير صالحة.");
+ const newCost=Math.round((quantity*oldCost+value)/quantity);
+ if(!Number.isSafeInteger(newCost)||newCost<0)throw new Error("تعذر حساب متوسط تكلفة الفرع بعد التحميل.");
+ product.branchCostMinor=product.branchCostMinor&&typeof product.branchCostMinor==="object"?product.branchCostMinor:{};
+ product.branchCostMinor[String(code)]=newCost;
+ recalculateCompanyCost(product,db);
+ return newCost;
+}
+function refreshCompanyCost(product,db){return recalculateCompanyCost(product,db);}
+function transferInventory(product,db,fromWarehouseId,toWarehouseId,qty){
+ const from=warehousesFor(db).find(row=>row.id===fromWarehouseId),to=warehousesFor(db).find(row=>row.id===toWarehouseId);
+ const quantity=Number(qty);
+ if(!from||!to||fromWarehouseId===toWarehouseId||!Number.isFinite(quantity)||quantity<=0)throw new Error("بيانات تحويل المخزون غير صالحة.");
+ if(Number(product?.warehouseQty?.[fromWarehouseId]||0)+1e-9<quantity)throw new Error("الكمية أكبر من رصيد المخزن المصدر.");
+ const unitCostMinor=getWarehouseCostMinor(product,db,fromWarehouseId),sourceCode=warehouseBranch(from),targetCode=warehouseBranch(to);
+ if(sourceCode!==targetCode)receiveInventory(product,db,toWarehouseId,quantity,Math.round(quantity*unitCostMinor));
+ product.warehouseQty[fromWarehouseId]=Number(product.warehouseQty[fromWarehouseId]||0)-quantity;
+ if(sourceCode===targetCode)product.warehouseQty[toWarehouseId]=Number(product.warehouseQty[toWarehouseId]||0)+quantity;
+ recalculateCompanyCost(product,db);
+ return {unitCostMinor,sourceBranchCode:sourceCode,targetBranchCode:targetCode,valueMinor:Math.round(quantity*unitCostMinor)};
 }
 function summarizeBranches(db,from='',to=''){
  const accounts=new Map((Array.isArray(db?.accounts)?db.accounts:[]).map(account=>[String(account.code),account]));
@@ -239,7 +351,8 @@ function init(){
 window.HesabatakBranchContext={
  refresh,getActiveCode:()=>activeCode==='ALL'?'ALL':(activeBranch()?.code||''),getActive:activeBranch,setActive,isOwner:()=>isOwner,getBranches:()=>clone(branches),summarizeBranches,
  bindDatabase,prepareSave,recordSaved,rollbackDatabase,
- isCurrent,filter,codeForWarehouse,isWarehouseCurrent,visibleWarehouseList,branchQty
+ isCurrent,filter,codeForWarehouse,isWarehouseCurrent,visibleWarehouseList,branchQty,
+ branchQtyForCode,branchCostMinor:branchCostValue,getWarehouseCostMinor,getActiveCostMinor,setBranchCostMinor,receiveInventory,addBranchCostValue,refreshCompanyCost,transferInventory,prepareInventoryCosts
 };
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();

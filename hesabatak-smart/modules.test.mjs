@@ -404,7 +404,7 @@ test('company owner can view every branch together in read-only aggregate mode',
     products: [{ sku: 'A', qty: 14, warehouseQty: { 'WH-MAIN': 10, 'WH-NORTH': 4 } }],
   };
   branches.bindDatabase(db);
-  assert.deepEqual(branches.filter(db.entries).map(row => row.id), ['JE-MAIN', 'JE-NORTH']);
+  assert.deepEqual(branches.filter(db.entries).map(row => row.id), ['JE-MAIN-REV', 'JE-MAIN-EXP', 'JE-NORTH-REV', 'JE-NORTH-EXP', 'JE-DRAFT']);
   assert.deepEqual(branches.visibleWarehouseList(db).map(row => row.id), ['WH-MAIN', 'WH-NORTH']);
   assert.equal(branches.branchQty(db.products[0], db), 14);
   const comparison = branches.summarizeBranches(db, '2026-12-01', '2026-12-31');
@@ -586,7 +586,7 @@ test('branch selection is wired into accounting, operations, POS, production and
   assert.ok(accounting.includes('id="branchCompareTab"'));
   assert.ok(accounting.includes('id="branchCompareResult"'));
   assert.ok(accounting.includes('summarizeBranches(db,from,to)'));
-  assert.ok(accounting.includes('القراءة فقط'));
+  assert.ok(accounting.includes('للقراءة فقط'));
   assert.ok(accounting.includes('refreshBranchCompare'));
   assert.ok(operations.includes('HesabatakBranchContext.visibleWarehouseList(db)'));
   assert.ok(operations.includes('const branchDocuments='));

@@ -1484,6 +1484,8 @@ test('owner-triggered module initialization compares snapshots, backs up locally
     'cloud.initialize(updates)'
   ]) assert.ok(init.includes(fragment), 'missing safe module initialization behavior: ' + fragment);
   await assert.doesNotReject(() => import('./module-initialize.mjs'), 'module initialization browser module must parse safely in Node');
+  assert.ok(init.includes("const isOperationsPage = Boolean(globalThis.document?.getElementById?.('saveDoc'))"), 'initialization must be restricted to the operations page with the full ledger initialized');
+  assert.ok(init.includes('if (button && status && isOperationsPage)') && init.includes('else if (button)'), 'hide module initialization on all other pages');
   assert.ok(client.includes("request('/api/modules/initialize','POST',{updates:normalized})"), 'module client must call the dedicated initialization endpoint');
   assert.ok(cloud.includes('id="hscInitModules"'), 'cloud panel must expose the explicit initialization action');
   assert.ok(workerSource.includes('path==="/api/modules/initialize"') && workerSource.includes('!canManageCompanyData(session)'), 'Worker must enforce owner-only initialization');

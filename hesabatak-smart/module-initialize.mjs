@@ -24,8 +24,9 @@ function samePayload(left, right) {
 
 const button = globalThis.document?.getElementById?.('hscInitModules') || null;
 const status = globalThis.document?.getElementById?.('hscMsg') || null;
+const isOperationsPage = Boolean(globalThis.document?.getElementById?.('saveDoc'));
 
-if (button && status) {
+if (button && status && isOperationsPage) {
   button.addEventListener('click', async () => {
     if (button.disabled) return;
     button.disabled = true;
@@ -119,4 +120,6 @@ if (button && status) {
       button.disabled = false;
     }
   });
+} else if (button) {
+  button.hidden = true;
 }

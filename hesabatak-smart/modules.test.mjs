@@ -2305,3 +2305,12 @@ test('all ledger screens explain when cloud sync is blocked by a different compa
     assert.ok(html.includes('جلسة السحابة تخص شركة مختلفة'), page + ' must explain why the cloud write was blocked');
   }
 });
+
+
+test('cloud README documents tenant binding as an accidental-transfer safeguard, not a server security boundary', () => {
+ const readme=read('cloud/README.md');
+ assert.ok(readme.includes('hesabatak_local_data_tenant_v1'));
+ assert.ok(readme.includes('يرفض الكتابة والمزامنة المباشرة')||readme.includes('تُرفض الكتابة والمزامنة المباشرة'));
+ assert.ok(readme.includes('علامة الشركة المحلية وسلوك التأكيد وسيلة لتجنب النقل العرضي فقط'));
+ assert.ok(readme.includes('عزل الشركات الفعلي يظل مفروضًا في Worker وD1'));
+});

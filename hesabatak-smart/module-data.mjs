@@ -2,7 +2,7 @@
 // It performs no browser-storage or network operations.
 const MODULE_NAMES=["accounting","parties","sales","purchases","inventory","treasury","production","pos","reports"];
 const FIELD_OWNER={
- accounts:"accounting",entries:"accounting",next:"accounting",
+ accounts:"accounting",entries:"accounting",next:"accounting",fixedAssets:"accounting",fixedAssetDepreciations:"accounting",
  parties:"parties",
  quotations:"sales",salesOrders:"sales",
  purchaseRequisitions:"purchases",supplierQuotes:"purchases",purchaseOrders:"purchases",purchaseReceipts:"purchases",

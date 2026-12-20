@@ -65,6 +65,23 @@ td,th{border-color:#eadcb7!important}
 <section class="panel" id="setup"><h3>تأسيس حساب المدير</h3><p class="muted">أنشئ أول حساب مدير. استخدم رقمًا سريًا لا يقل عن 6 أرقام.</p><div class="grid"><div class="field"><label>اسم المدير</label><input id="adminName" maxlength="70" placeholder="اسم المدير"></div><div class="field"><label>رقم سري للمدير</label><input id="adminPin" type="password" inputmode="numeric" maxlength="12" placeholder="6 أرقام أو أكثر"></div><div class="field"><label>تأكيد الرقم السري</label><input id="adminPin2" type="password" inputmode="numeric" maxlength="12" placeholder="أعد كتابة الرقم"></div></div><button class="primary" id="setupBtn">إنشاء حساب المدير</button></section>
 <section class="panel" id="login" hidden><h3>تسجيل دخول الموظف</h3><div class="grid"><div class="field"><label>اختر حساب الموظف</label><select id="managerSelect"></select></div><div class="field"><label>الرقم السري</label><input id="managerPin" type="password" inputmode="numeric" maxlength="12"></div></div><button class="primary" id="loginBtn">دخول</button> <button id="logoutBtn">تسجيل الخروج</button><span id="loginStatus" class="muted"></span></section>
 <section class="panel" id="staffPortal" hidden><h3 id="staffWelcome"></h3><p class="muted">الوحدات المعروضة حسب الدور المسجل. هذه روابط تنظيمية وليست حظرًا تقنيًا على الصفحات الأخرى.</p><div id="staffLinks"></div><button id="staffLogout" style="margin-top:12px">تسجيل الخروج</button></section><section class="panel" id="cloudStaffPanel"><h3>إدارة موظفي الشركة على السحابة</h3><p class="muted">هذه الحسابات مستقلة عن أرقام PIN المحلية. تسجيل الدخول هنا يتحقق من صلاحية مالك الشركة على الخادم قبل السماح بإدارة الموظفين.</p><div class="grid"><div class="field"><label for="cloudStaffApi">رابط خدمة السحابة</label><input id="cloudStaffApi" type="url" autocomplete="url" value="https://hesabatak-smart-db.safety15mayhospital.workers.dev"></div><div class="field"><label for="cloudStaffLoginEmail">بريد مالك الشركة</label><input id="cloudStaffLoginEmail" type="email" autocomplete="username"></div><div class="field"><label for="cloudStaffLoginPassword">كلمة مرور السحابة</label><input id="cloudStaffLoginPassword" type="password" autocomplete="current-password"></div></div><div class="row" style="margin-bottom:12px"><button class="primary" id="cloudStaffLogin" type="button">تسجيل دخول المالك</button><button id="cloudStaffLogout" type="button">تسجيل خروج</button><button id="cloudStaffRefresh" type="button">تحديث الموظفين</button><span class="muted" id="cloudStaffStatus" role="status">سجّل دخول مالك الشركة للبدء.</span></div><div class="grid"><div class="field"><label for="cloudStaffEmail">بريد الموظف الجديد</label><input id="cloudStaffEmail" type="email" autocomplete="off" maxlength="190" placeholder="employee@example.com"></div><div class="field"><label for="cloudStaffPassword">كلمة مرور الموظف (12 حرفًا على الأقل)</label><input id="cloudStaffPassword" type="password" autocomplete="new-password" minlength="12" maxlength="200"></div><div class="field"><label for="cloudStaffRole">الدور</label><select id="cloudStaffRole"><option value="admin">مدير</option><option value="accountant">محاسب</option><option value="inventory">مخازن</option><option value="sales">مبيعات</option><option value="cashier">كاشير</option><option value="viewer">مشاهدة فقط</option></select></div></div><button class="primary" id="cloudStaffCreate" type="button">إنشاء حساب موظف سحابي</button><div style="overflow:auto;margin-top:14px"><table><thead><tr><th>البريد</th><th>الدور</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody id="cloudStaffRows"><tr><td colspan="4" class="muted">لم يتم تحميل الموظفين بعد.</td></tr></tbody></table></div></section>
+<section class="panel" id="cloudBranchesPanel" hidden>
+ <h3>فروع الشركة</h3>
+ <p class="muted">سجل الفروع تابع لشركتك. يمكنك إضافة الفروع وتعديل بياناتها وإيقاف الفروع غير الرئيسية. هذا الإصدار يحفظ بيانات الفروع فقط؛ فصل الفواتير والمخزون والحركات حسب كل فرع يحتاج خطوة ربط لاحقة.</p>
+ <div class="grid">
+  <div class="field"><label for="cloudBranchCode">كود الفرع</label><input id="cloudBranchCode" maxlength="24" placeholder="NORTH"></div>
+  <div class="field"><label for="cloudBranchName">اسم الفرع</label><input id="cloudBranchName" maxlength="120" placeholder="فرع مدينة نصر"></div>
+  <div class="field"><label for="cloudBranchAddress">العنوان</label><input id="cloudBranchAddress" maxlength="240"></div>
+  <div class="field"><label for="cloudBranchPhone">الهاتف</label><input id="cloudBranchPhone" maxlength="40"></div>
+ </div>
+ <button type="button" class="primary" id="cloudBranchCreate">إضافة فرع</button>
+ <span id="cloudBranchStatus" class="muted" role="status" style="display:block;margin-top:8px">سجّل دخول مالك الشركة لعرض الفروع.</span>
+ <div style="overflow:auto;margin-top:14px">
+  <table><thead><tr><th>الكود</th><th>اسم الفرع</th><th>العنوان</th><th>الهاتف</th><th>النوع</th><th>الحالة</th><th>إجراء</th></tr></thead>
+   <tbody id="cloudBranchRows"><tr><td colspan="7" class="muted">لم يتم تحميل الفروع بعد.</td></tr></tbody>
+  </table>
+ </div>
+</section>
 <div id="adminArea" hidden><section class="panel"><div class="row" style="justify-content:space-between"><h3>إضافة موظف</h3><span class="pill" id="adminBadge"></span></div><div class="grid"><div class="field"><label>اسم الموظف</label><input id="employeeName" maxlength="70" placeholder="الاسم بالكامل"></div><div class="field"><label>الدور الوظيفي</label><select id="employeeRole"><option value="accountant">محاسب</option><option value="cashier">كاشير</option><option value="warehouse">مسؤول مخزن</option><option value="manager">مدير</option></select></div><div class="field"><label>رقم سري مؤقت (6 أرقام على الأقل)</label><input id="employeePin" type="password" inputmode="numeric" maxlength="12"></div></div><button class="primary" id="addEmployee">حفظ الموظف</button><p class="muted">يُحفظ الرقم السري بصيغة مشتقة مع ملح عشوائي، ولا يُعرض بعد الحفظ.</p></section>
 <section class="panel"><h3>الموظفون</h3><div style="overflow:auto"><table><thead><tr><th>الاسم</th><th>الدور</th><th>الصلاحيات المقترحة</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody id="employees"></tbody></table></div></section>
 <section class="panel"><h3>مصفوفة الصلاحيات</h3><div style="overflow:auto"><table><thead><tr><th>الدور</th><th>الرئيسية</th><th>المحاسبة</th><th>المبيعات والمخازن</th><th>الكاشير</th><th>التصنيع</th><th>إدارة الفريق</th></tr></thead><tbody id="matrix"></tbody></table></div><p class="muted">هذه المصفوفة توثّق الأدوار المقترحة ولا تُطبّق بعد كحاجز أمني على الصفحات.</p></section>
@@ -93,6 +110,29 @@ render();
  async function call(path,method='GET',body){return request(path,method,body,true)}
  function button(text,fn,cls){const b=document.createElement('button');b.type='button';b.textContent=text;if(cls)b.className=cls;b.addEventListener('click',fn);return b}
  function addCell(row,value){const td=document.createElement('td');td.textContent=value;row.appendChild(td);return td}
+ const branchStatus=t=>{$('cloudBranchStatus').textContent=t};
+ function renderBranches(branches){
+  const body=$('cloudBranchRows');body.replaceChildren();
+  if(!branches.length){const tr=document.createElement('tr'),td=addCell(tr,'لا توجد فروع مسجلة.');td.colSpan=7;body.appendChild(tr);return}
+  branches.forEach(branch=>{
+   const tr=document.createElement('tr');addCell(tr,branch.code);
+   const nameCell=addCell(tr,''),nameInput=document.createElement('input');nameInput.value=branch.name;nameInput.maxLength=120;nameInput.setAttribute('aria-label','اسم الفرع');nameCell.appendChild(nameInput);
+   const addressCell=addCell(tr,''),addressInput=document.createElement('input');addressInput.value=branch.address||'';addressInput.maxLength=240;addressInput.setAttribute('aria-label','عنوان الفرع');addressCell.appendChild(addressInput);
+   const phoneCell=addCell(tr,''),phoneInput=document.createElement('input');phoneInput.value=branch.phone||'';phoneInput.maxLength=40;phoneInput.setAttribute('aria-label','هاتف الفرع');phoneCell.appendChild(phoneInput);
+   addCell(tr,branch.is_main?'رئيسي':'فرعي');addCell(tr,branch.is_active?'نشط':'موقوف');const actions=addCell(tr,'');
+   actions.appendChild(button('حفظ التعديلات',async()=>{try{await call('/api/branches/'+encodeURIComponent(branch.id),'PATCH',{name:nameInput.value.trim(),address:addressInput.value.trim(),phone:phoneInput.value.trim()});branchStatus('تم حفظ بيانات '+branch.name);await refreshBranches()}catch(e){branchStatus(e.message)}}));
+   const toggle=button(branch.is_active?'إيقاف':'تفعيل',async()=>{try{await call('/api/branches/'+encodeURIComponent(branch.id),'PATCH',{isActive:!branch.is_active});branchStatus('تم تحديث حالة الفرع '+branch.name);await refreshBranches()}catch(e){branchStatus(e.message)}},branch.is_active?'danger':'');
+   if(branch.is_main){toggle.disabled=true;toggle.title='لا يمكن إيقاف الفرع الرئيسي';}
+   actions.appendChild(toggle);body.appendChild(tr);
+  });
+ }
+ async function refreshBranches(){
+  const panel=$('cloudBranchesPanel');
+  if(!sessionStorage.getItem(TOKEN_KEY)){panel.hidden=true;$('cloudBranchRows').replaceChildren();branchStatus('سجّل دخول مالك الشركة لعرض الفروع.');return}
+  panel.hidden=false;branchStatus('جارٍ تحميل الفروع...');
+  try{const data=await call('/api/branches');renderBranches(data.branches||[]);branchStatus('تم تحميل '+(data.branches||[]).length+' فرع من قاعدة بيانات الشركة.')}
+  catch(e){$('cloudBranchRows').replaceChildren();branchStatus(e.message)}
+ }
  function render(users){const body=$('cloudStaffRows');body.replaceChildren();if(!users.length){const tr=document.createElement('tr'),td=addCell(tr,'لا يوجد موظفون سحابيّون حتى الآن.');td.colSpan=4;body.appendChild(tr);return}
  users.forEach(user=>{const tr=document.createElement('tr');addCell(tr,user.email);addCell(tr,labels[user.role]||user.role);addCell(tr,user.is_active?'نشط':'موقوف');const actions=addCell(tr,'');if(user.role==='owner'){actions.textContent='حساب المالك محمي';body.appendChild(tr);return}
  const select=document.createElement('select');Object.entries(labels).filter(([key])=>key!=='owner').forEach(([key,label])=>{const option=document.createElement('option');option.value=key;option.textContent=label;option.selected=key===user.role;select.appendChild(option)});actions.appendChild(select);
@@ -100,11 +140,18 @@ render();
  actions.appendChild(button(user.is_active?'إيقاف الحساب':'تفعيل الحساب',async()=>{try{await call('/api/users/'+encodeURIComponent(user.id),'PATCH',{isActive:!user.is_active});status('تم تحديث حالة '+user.email);await refresh()}catch(e){status(e.message)}},user.is_active?'danger':''));
  body.appendChild(tr);
  })}
- async function refresh(){status('جارٍ تحميل موظفي الشركة...');try{const data=await call('/api/users');render(data.users||[]);status('تم تحميل '+(data.users||[]).length+' حساب من قاعدة بيانات الشركة.')}catch(e){if(e.status===401||e.status===403){sessionStorage.removeItem(TOKEN_KEY);$('cloudStaffRows').replaceChildren()}status(e.message)}}
+ async function refresh(){status('جارٍ تحميل موظفي الشركة...');try{const data=await call('/api/users');render(data.users||[]);status('تم تحميل '+(data.users||[]).length+' حساب من قاعدة بيانات الشركة.');await refreshBranches()}catch(e){if(e.status===401||e.status===403){sessionStorage.removeItem(TOKEN_KEY);$('cloudStaffRows').replaceChildren();$('cloudBranchesPanel').hidden=true}status(e.message)}}
  $('cloudStaffApi').value=localStorage.getItem(API_KEY)||DEFAULT_API;
  $('cloudStaffLogin').addEventListener('click',async()=>{const b=$('cloudStaffLogin');b.disabled=true;status('جارٍ التحقق من حساب المالك...');try{const data=await request('/api/login','POST',{email:$('cloudStaffLoginEmail').value.trim(),password:$('cloudStaffLoginPassword').value},false);sessionStorage.setItem(TOKEN_KEY,data.token);$('cloudStaffLoginPassword').value='';await refresh()}catch(e){sessionStorage.removeItem(TOKEN_KEY);status(e.message)}finally{b.disabled=false}});
- $('cloudStaffLogout').addEventListener('click',()=>{sessionStorage.removeItem(TOKEN_KEY);$('cloudStaffRows').replaceChildren();status('تم تسجيل الخروج من إدارة السحابة. البيانات لم تتغير.')});
+ $('cloudStaffLogout').addEventListener('click',()=>{sessionStorage.removeItem(TOKEN_KEY);$('cloudStaffRows').replaceChildren();$('cloudBranchesPanel').hidden=true;$('cloudBranchRows').replaceChildren();status('تم تسجيل الخروج من إدارة السحابة. البيانات لم تتغير.');branchStatus('سجّل دخول مالك الشركة لعرض الفروع.')});
  $('cloudStaffRefresh').addEventListener('click',refresh);
+ $('cloudBranchCreate').addEventListener('click',async()=>{
+  const code=$('cloudBranchCode').value.trim(),name=$('cloudBranchName').value.trim(),address=$('cloudBranchAddress').value.trim(),phone=$('cloudBranchPhone').value.trim();
+  if(!/^[A-Za-z0-9][A-Za-z0-9_-]{1,23}$/.test(code)||name.length<2){branchStatus('أدخل كودًا من حرفين على الأقل واسم فرع صحيحًا.');return}
+  const b=$('cloudBranchCreate');b.disabled=true;
+  try{await call('/api/branches','POST',{code,name,address,phone});$('cloudBranchCode').value='';$('cloudBranchName').value='';$('cloudBranchAddress').value='';$('cloudBranchPhone').value='';branchStatus('تم إنشاء الفرع '+name);await refreshBranches()}
+  catch(e){branchStatus(e.message)}finally{b.disabled=false}
+ });
  $('cloudStaffCreate').addEventListener('click',async()=>{const email=$('cloudStaffEmail').value.trim(),password=$('cloudStaffPassword').value,role=$('cloudStaffRole').value;if(!email||password.length<12){status('أدخل بريدًا صحيحًا وكلمة مرور لا تقل عن 12 حرفًا.');return}const b=$('cloudStaffCreate');b.disabled=true;try{const data=await call('/api/users','POST',{email,password,role});$('cloudStaffEmail').value='';$('cloudStaffPassword').value='';status('تم إنشاء حساب '+data.user.email+' بنجاح.');await refresh()}catch(e){status(e.message)}finally{b.disabled=false}});
  if(sessionStorage.getItem(TOKEN_KEY))refresh();
 })();

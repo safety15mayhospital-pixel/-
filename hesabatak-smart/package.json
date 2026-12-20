@@ -1,0 +1,12 @@
+{
+  "name": "al-fath-smart-accounting-core",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "backfill:dry-run": "node module-backfill-cli.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

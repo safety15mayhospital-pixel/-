@@ -1,0 +1,9 @@
+name = "hesabatak-smart-db"
+main = "src/worker.js"
+compatibility_date = "2026-12-19"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "hesabatak-smart-db"
+database_id = "593146da-21ba-4033-ac81-1f4897c45dc1"
+migrations_dir = "migrations"

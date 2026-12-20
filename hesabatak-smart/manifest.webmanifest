@@ -1,0 +1,20 @@
+{
+  "name": "الفتح سمارت - نظام الإدارة والحسابات الذكي",
+  "short_name": "الفتح سمارت",
+  "lang": "ar-EG",
+  "dir": "rtl",
+  "description": "نظام إدارة الحسابات والمبيعات والمشتريات والمخازن من شركة الفتح للأنظمة الذكية",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f7fb",
+  "theme_color": "#14213e",
+  "icons": [
+    {
+      "src": "./brand-mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

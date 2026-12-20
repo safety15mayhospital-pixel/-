@@ -1,0 +1,377 @@
+const allowedOrigin=origin=>!origin||origin==="https://safety15mayhospital-pixel.github.io"||/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+const corsHeaders=req=>({"Access-Control-Allow-Origin":req.headers.get("Origin")||"https://safety15mayhospital-pixel.github.io","Vary":"Origin","Access-Control-Allow-Methods":"GET,POST,PUT,PATCH,OPTIONS","Access-Control-Allow-Headers":"Content-Type,Authorization","Access-Control-Max-Age":"86400"});
+const json=(data,status=200,req)=>new Response(JSON.stringify(data),{status,headers:{...corsHeaders(req||new Request("https://localhost")),"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}});
+const b64u=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_");
+const unb64u=s=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")+"=".repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));
+const enc=new TextEncoder();
+async function passwordHash(password,salt){const key=await crypto.subtle.importKey("raw",enc.encode(password),"PBKDF2",false,["deriveBits"]);const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:210000,hash:"SHA-256"},key,256);return b64u(bits)}
+const DUMMY_LOGIN_SALT=new Uint8Array(16);
+function constantTimeTextEqual(left,right){
+ const a=enc.encode(typeof left==="string"?left:""),b=enc.encode(typeof right==="string"?right:"");
+ let difference=a.length^b.length;
+ const length=Math.max(a.length,b.length);
+ for(let i=0;i<length;i++)difference|=(a[i]||0)^(b[i]||0);
+ return difference===0;
+}
+export async function verifyLoginPassword(password,user,passwordHasher=passwordHash){
+ const salt=user?unb64u(user.password_salt):DUMMY_LOGIN_SALT;
+ const digest=await passwordHasher(password,salt);
+ return Boolean(user)&&constantTimeTextEqual(digest,user.password_hash);
+}
+
+async function authRateLimitKey(secret,scope,identifier){
+ const key=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+ const signature=await crypto.subtle.sign("HMAC",key,enc.encode(scope+String.fromCharCode(0)+identifier));
+ return b64u(signature);
+}
+export async function consumeAuthRateLimit(env,scope,identifier,limit,windowMs,nowMs=Date.now()){
+ if(!env?.DB||typeof env.SESSION_SECRET!=="string"||!env.SESSION_SECRET)throw new Error("Authentication rate limiting is not configured.");
+ if(typeof scope!=="string"||!scope||scope.length>64||typeof identifier!=="string"||!identifier||identifier.length>512||!Number.isSafeInteger(limit)||limit<1||!Number.isSafeInteger(windowMs)||windowMs<1||!Number.isSafeInteger(nowMs)||nowMs<0)throw new TypeError("Invalid authentication rate-limit input.");
+ const bucketKey=await authRateLimitKey(env.SESSION_SECRET,scope,identifier),resetBefore=nowMs-windowMs;
+ const row=await env.DB.prepare("INSERT INTO auth_rate_limits(bucket_key,window_started_at,attempts) VALUES(?,?,1) ON CONFLICT(bucket_key) DO UPDATE SET attempts=CASE WHEN auth_rate_limits.window_started_at<=? THEN 1 ELSE auth_rate_limits.attempts+1 END,window_started_at=CASE WHEN auth_rate_limits.window_started_at<=? THEN ? ELSE auth_rate_limits.window_started_at END RETURNING attempts,window_started_at").bind(bucketKey,nowMs,resetBefore,resetBefore,nowMs).first();
+ if(!row||!Number.isSafeInteger(Number(row.attempts))||!Number.isSafeInteger(Number(row.window_started_at)))throw new Error("Authentication rate-limit storage is unavailable.");
+ const attempts=Number(row.attempts),windowStartedAt=Number(row.window_started_at);
+ return {allowed:attempts<=limit,attempts,retryAfterMs:Math.max(0,windowStartedAt+windowMs-nowMs)};
+}
+async function clearAuthRateLimit(env,scope,identifier){
+ const bucketKey=await authRateLimitKey(env.SESSION_SECRET,scope,identifier);
+ await env.DB.prepare("DELETE FROM auth_rate_limits WHERE bucket_key=?").bind(bucketKey).run();
+}
+async function checkAuthRateLimits(env,checks,nowMs=Date.now()){
+ await env.DB.prepare("DELETE FROM auth_rate_limits WHERE window_started_at<?").bind(nowMs-86_400_000).run();
+ for(const check of checks){
+  const result=await consumeAuthRateLimit(env,check.scope,check.identifier,check.limit,check.windowMs,nowMs);
+  if(!result.allowed)return result;
+ }
+ return {allowed:true,attempts:0,retryAfterMs:0};
+}
+
+async function sign(payload,secret){const header=b64u(enc.encode(JSON.stringify({alg:"HS256",typ:"JWT"}))),body=b64u(enc.encode(JSON.stringify(payload))),data=header+"."+body,key=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]),sig=await crypto.subtle.sign("HMAC",key,enc.encode(data));return data+"."+b64u(sig)}
+async function verify(token,secret){
+ try{
+  if(typeof token!=="string"||token.length>8192)return null;
+  const parts=token.split(".");
+  if(parts.length!==3||parts.some(part=>!part||!/^[A-Za-z0-9_-]+$/.test(part)))return null;
+  const [h,p,s]=parts;
+  const header=JSON.parse(new TextDecoder().decode(unb64u(h)));
+  if(!header||typeof header!=="object"||Array.isArray(header)||header.alg!=="HS256"||header.typ!=="JWT")return null;
+  const data=h+"."+p,key=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["verify"]),ok=await crypto.subtle.verify("HMAC",key,unb64u(s),enc.encode(data));
+  if(!ok)return null;
+  const claims=JSON.parse(new TextDecoder().decode(unb64u(p)));
+  if(!claims||typeof claims!=="object"||Array.isArray(claims)||typeof claims.sub!=="string"||!claims.sub||claims.sub.length>128||typeof claims.tenant!=="string"||!claims.tenant||claims.tenant.length>128||!Number.isSafeInteger(claims.exp)||claims.exp<=Date.now()/1000)return null;
+  return claims;
+ }catch{return null}
+}
+async function auth(req,env){const t=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");if(!t)return null;const claims=await verify(t,env.SESSION_SECRET);if(!claims||typeof claims.sub!=="string"||typeof claims.tenant!=="string")return null;const user=await env.DB.prepare("SELECT tenant_id,role,is_active FROM users WHERE id=?").bind(claims.sub).first();if(!user||user.tenant_id!==claims.tenant||Number(user.is_active)!==1)return null;return {...claims,role:user.role}}
+function canManageCompanyData(session){return session?.role==="owner"}
+function validEmail(s){return typeof s==="string"&&s.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)}
+
+const MODULE_KEYS=Object.freeze(["accounting","parties","sales","purchases","inventory","treasury","production","pos","reports"]);
+const INITIALIZABLE_MODULE_KEYS=Object.freeze(["accounting","parties","sales","purchases","inventory","treasury","production","pos"]);
+function isRecord(value){return !!value&&typeof value==="object"&&!Array.isArray(value)}
+async function readJsonLimited(req,maxBytes){
+ const declared=Number(req.headers.get("Content-Length")||0);
+ if(Number.isFinite(declared)&&declared>maxBytes)return {error:"too_large"};
+ const reader=req.body?.getReader();if(!reader)return {error:"invalid"};
+ const chunks=[];let size=0;
+ try{
+  while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>maxBytes){await reader.cancel();return {error:"too_large"}}chunks.push(value)}
+ }catch{return {error:"invalid"}}
+ const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength}
+ try{return {value:JSON.parse(new TextDecoder().decode(bytes))}}catch{return {error:"invalid"}}
+}
+async function readJsonRecord(req,maxBytes){
+ const parsed=await readJsonLimited(req,maxBytes);
+ if(parsed.error)return {error:parsed.error,status:parsed.error==="too_large"?413:400};
+ if(!isRecord(parsed.value))return {error:"invalid",status:400};
+ return {value:parsed.value};
+}
+function jsonInputError(parsed){return parsed.error==="too_large"?"حجم الطلب أكبر من الحد المسموح.":"صيغة JSON غير صالحة."}
+
+function normalizeModulePermissions(raw){
+ if(!isRecord(raw))return null;
+ for(const [key,value] of Object.entries(raw)){
+  if(!MODULE_KEYS.includes(key)||!isRecord(value)||typeof value.read!=="boolean"||typeof value.write!=="boolean"||(value.write&&!value.read)||(key==="reports"&&value.write))return null;
+ }
+ return Object.fromEntries(MODULE_KEYS.map(key=>{const value=raw[key]||{};return [key,{read:value.read===true,write:value.write===true}] }));
+}
+async function hasModuleAccess(session,moduleKey,access,env){
+ if(access==="write"&&moduleKey==="reports")return false;
+ if(canManageCompanyData(session))return true;
+ const row=await env.DB.prepare("SELECT can_read,can_write FROM tenant_module_permissions WHERE tenant_id=? AND user_id=? AND module_key=?").bind(session.tenant,session.sub,moduleKey).first();
+ return access==="write"?Number(row?.can_write)===1:Number(row?.can_read)===1;
+}
+export function validPayload(payload){if(!payload||typeof payload!=="object"||Array.isArray(payload))return false;const keys=Object.keys(payload);if(keys.length!==2||!keys.includes("simple")||!keys.includes("ledger"))return false;return ["simple","ledger"].every(k=>payload[k]===null||(typeof payload[k]==="object"&&!Array.isArray(payload[k])))}
+async function route(req,env){
+ const origin=req.headers.get("Origin");if(origin&&!allowedOrigin(origin))return new Response("Origin not allowed",{status:403});
+ const reply=(data,status=200)=>json(data,status,req);
+ const rateLimited=(message,result)=>{
+  const seconds=Math.max(1,Math.ceil(result.retryAfterMs/1000));
+  return new Response(JSON.stringify({error:message,retryAfterSeconds:seconds}),{status:429,headers:{...corsHeaders(req),"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","Retry-After":String(seconds)}});
+ };
+ const url=new URL(req.url),path=url.pathname;
+ if(req.method==="OPTIONS")return new Response(null,{status:204,headers:corsHeaders(req)});
+ if(!env.DB||!env.SESSION_SECRET)return reply({error:"Cloudflare D1 or SESSION_SECRET is not configured."},503);
+ if(req.method==="GET"&&path==="/api/health")return reply({ok:true,service:"hesabatak-smart-db",version:1});
+ if(req.method==="POST"&&path==="/api/register"){
+  const parsed=await readJsonRecord(req,16_384);if(parsed.error)return reply({error:jsonInputError(parsed)},parsed.status);const body=parsed.value;
+  const name=String(body.companyName||"").trim(),email=String(body.email||"").trim().toLowerCase(),password=String(body.password||"");
+  if(name.length<2||name.length>120||!validEmail(email)||password.length<10||password.length>200)return reply({error:"أدخل اسم شركة وبريدًا صحيحًا وكلمة مرور من 10 أحرف على الأقل."},400);
+  const clientIp=req.headers.get("CF-Connecting-IP")||"unknown";
+  const registrationLimit=await checkAuthRateLimits(env,[{scope:"register-ip",identifier:clientIp,limit:10,windowMs:3_600_000}]);
+  if(!registrationLimit.allowed)return rateLimited("طلبات إنشاء الحساب كثيرة من هذا الاتصال. حاول مرة أخرى لاحقًا.",registrationLimit);
+  const existing=await env.DB.prepare("SELECT id FROM users WHERE email=?").bind(email).first();if(existing)return reply({error:"هذا البريد مسجل بالفعل. استخدم تسجيل الدخول."},409);
+  const tenantId=crypto.randomUUID(),userId=crypto.randomUUID(),salt=crypto.getRandomValues(new Uint8Array(16)),hash=await passwordHash(password,salt);
+  try{await env.DB.batch([
+   env.DB.prepare("INSERT INTO tenants(id,name,created_at) VALUES(?,?,?)").bind(tenantId,name,new Date().toISOString()),
+   env.DB.prepare("INSERT INTO users(id,tenant_id,email,password_salt,password_hash,role,created_at) VALUES(?,?,?,?,?,?,?)").bind(userId,tenantId,email,b64u(salt),hash,"owner",new Date().toISOString()),
+   env.DB.prepare("INSERT INTO app_data(tenant_id,revision,payload,updated_at) VALUES(?,?,?,?)").bind(tenantId,0,JSON.stringify({simple:null,ledger:null}),new Date().toISOString())
+  ])}catch(e){return reply({error:"تعذر إنشاء الشركة. قد يكون البريد مستخدمًا بالفعل."},409)}
+  const token=await sign({sub:userId,tenant:tenantId,role:"owner",exp:Math.floor(Date.now()/1000)+28800},env.SESSION_SECRET);
+  return reply({token,company:{id:tenantId,name,email},expiresIn:28800},201);
+ }
+ if(req.method==="POST"&&path==="/api/login"){
+  const parsed=await readJsonRecord(req,16_384);if(parsed.error)return reply({error:jsonInputError(parsed)},parsed.status);const body=parsed.value;
+  const email=String(body.email||"").trim().toLowerCase(),password=String(body.password||"");
+  if(email.length>254||!validEmail(email)||password.length<1||password.length>200)return reply({error:"بيانات الدخول غير صالحة."},400);
+  const clientIp=req.headers.get("CF-Connecting-IP")||"unknown";
+  const loginLimit=await checkAuthRateLimits(env,[
+   {scope:"login-ip",identifier:clientIp,limit:60,windowMs:900_000},
+   {scope:"login-email",identifier:email,limit:10,windowMs:900_000}
+  ]);
+  if(!loginLimit.allowed)return rateLimited("محاولات الدخول كثيرة. حاول مرة أخرى بعد انتهاء فترة الحماية.",loginLimit);
+  const row=await env.DB.prepare("SELECT u.id,u.tenant_id,u.password_salt,u.password_hash,u.role,t.name AS company_name FROM users u JOIN tenants t ON t.id=u.tenant_id WHERE u.email=? AND u.is_active=1").bind(email).first();
+  if(!await verifyLoginPassword(password,row))return reply({error:"بيانات الدخول غير صحيحة."},401);
+  await clearAuthRateLimit(env,"login-email",email);
+  const token=await sign({sub:row.id,tenant:row.tenant_id,role:row.role,exp:Math.floor(Date.now()/1000)+28800},env.SESSION_SECRET);
+  return reply({token,company:{id:row.tenant_id,name:row.company_name,email},expiresIn:28800});
+ }
+
+ const session=await auth(req,env);if(!session)return reply({error:"انتهت الجلسة أو يلزم تسجيل الدخول."},401);
+ if((req.method==="GET"&&(path==="/api/data"||path==="/api/versions"))&&!canManageCompanyData(session))return reply({error:"قراءة بيانات الشركة وسجل النسخ متاحة لمالك الشركة فقط حتى فصل البيانات والصلاحيات حسب الوحدة."},403);
+ if(path==="/api/users"&&!canManageCompanyData(session))return reply({error:"إدارة الموظفين متاحة لمالك الشركة فقط."},403);
+
+
+ const employeePermissionsMatch=path.match(/^\/api\/users\/([0-9a-f-]{36})\/permissions$/i);
+ if(employeePermissionsMatch&&(req.method==="GET"||req.method==="PUT")){
+  if(!canManageCompanyData(session))return reply({error:"إدارة صلاحيات الموظفين متاحة لمالك الشركة فقط."},403);
+  const employeeId=employeePermissionsMatch[1];
+  let permissionBody=null;
+  if(req.method==="PUT"){
+   const parsed=await readJsonRecord(req,16_384);
+   if(parsed.error)return reply({error:jsonInputError(parsed)},parsed.status);
+   permissionBody=parsed.value;
+  }
+  const target=await env.DB.prepare("SELECT id,role FROM users WHERE id=? AND tenant_id=?").bind(employeeId,session.tenant).first();
+  if(!target)return reply({error:"الموظف غير موجود داخل شركتك."},404);
+  if(target.role==="owner")return reply({error:"لا يمكن تعديل صلاحيات حساب مالك الشركة."},403);
+  if(req.method==="GET"){
+   const rows=await env.DB.prepare("SELECT module_key,can_read,can_write FROM tenant_module_permissions WHERE tenant_id=? AND user_id=?").bind(session.tenant,employeeId).all();
+   const permissions=Object.fromEntries(MODULE_KEYS.map(key=>[key,{read:false,write:false}]));
+   for(const row of rows.results||[])if(MODULE_KEYS.includes(row.module_key))permissions[row.module_key]={read:Number(row.can_read)===1,write:Number(row.can_write)===1};
+   return reply({userId:employeeId,permissions});
+  }
+  const permissions=normalizeModulePermissions(permissionBody?.permissions);
+  if(!permissions)return reply({error:"مصفوفة الصلاحيات غير صالحة. استخدم الوحدات المعتمدة، واجعل صلاحية التعديل متضمنة لصلاحية القراءة."},400);
+  const now=new Date().toISOString(),statements=[env.DB.prepare("DELETE FROM tenant_module_permissions WHERE tenant_id=? AND user_id=?").bind(session.tenant,employeeId)];
+  for(const moduleKey of MODULE_KEYS){const access=permissions[moduleKey];if(access.read||access.write)statements.push(env.DB.prepare("INSERT INTO tenant_module_permissions(tenant_id,user_id,module_key,can_read,can_write,updated_at) VALUES(?,?,?,?,?,?)").bind(session.tenant,employeeId,moduleKey,Number(access.read),Number(access.write),now))}
+  await env.DB.batch(statements);
+  return reply({ok:true,userId:employeeId,permissions});
+ }
+
+ if(req.method==="POST"&&path==="/api/modules/initialize"){
+  if(!canManageCompanyData(session))return reply({error:"تهيئة وحدات الشركة السحابية متاحة لمالك الشركة فقط."},403);
+  const parsed=await readJsonLimited(req,4_500_000);
+  if(parsed.error)return reply({error:parsed.error==="too_large"?"حجم طلب التهيئة أكبر من الحد المسموح.":"صيغة JSON غير صالحة."},parsed.error==="too_large"?413:400);
+  const updates=parsed.value?.updates;
+  if(!Array.isArray(updates)||updates.length!==INITIALIZABLE_MODULE_KEYS.length)return reply({error:"يجب إرسال الوحدات الثماني القابلة للكتابة كاملة للتحقق والتهيئة الذرية."},400);
+  const byModule=new Map();
+  for(const update of updates){
+   const moduleKey=typeof update?.module==="string"?update.module.toLowerCase():"";
+   if(!INITIALIZABLE_MODULE_KEYS.includes(moduleKey)||byModule.has(moduleKey)||!Number.isSafeInteger(update.expectedRevision)||update.expectedRevision<0||!isRecord(update.payload))return reply({error:"بيانات إحدى وحدات التهيئة غير صالحة أو مكررة."},400);
+   const serializedPayload=JSON.stringify(update.payload);
+   if(enc.encode(serializedPayload).length>1_500_000)return reply({error:"حجم بيانات الوحدة أكبر من الحد المسموح."},413);
+   byModule.set(moduleKey,{module:moduleKey,expectedRevision:update.expectedRevision,payload:serializedPayload});
+  }
+  if(INITIALIZABLE_MODULE_KEYS.some(moduleKey=>!byModule.has(moduleKey)))return reply({error:"لم يتم إرسال كل وحدات الشركة القابلة للكتابة."},400);
+  if(enc.encode(JSON.stringify(updates)).length>4_500_000)return reply({error:"حجم التهيئة متعددة الوحدات أكبر من الحد المسموح."},413);
+  const normalized=INITIALIZABLE_MODULE_KEYS.map(moduleKey=>byModule.get(moduleKey));
+  const now=new Date().toISOString(),statements=[];
+  for(const item of normalized){
+   if(item.expectedRevision===0){
+    statements.push(env.DB.prepare("INSERT INTO tenant_module_data(tenant_id,module_key,revision,payload,updated_at) SELECT ?, ?, 1, ?, ? WHERE NOT EXISTS(SELECT 1 FROM tenant_module_data WHERE tenant_id=? AND module_key=?) AND EXISTS(SELECT 1 FROM users WHERE id=? AND tenant_id=? AND is_active=1 AND role='owner') ON CONFLICT(tenant_id,module_key) DO NOTHING").bind(session.tenant,item.module,item.payload,now,session.tenant,item.module,session.sub,session.tenant));
+    statements.push(env.DB.prepare("INSERT INTO tenant_module_write_guard(id,success) VALUES(1,changes())"));
+   }else{
+    statements.push(env.DB.prepare("INSERT INTO tenant_module_write_guard(id,success) SELECT 1, CASE WHEN EXISTS(SELECT 1 FROM tenant_module_data WHERE tenant_id=? AND module_key=? AND revision=?) AND EXISTS(SELECT 1 FROM users WHERE id=? AND tenant_id=? AND is_active=1 AND role='owner') THEN 1 ELSE 0 END").bind(session.tenant,item.module,item.expectedRevision,session.sub,session.tenant));
+   }
+   statements.push(env.DB.prepare("DELETE FROM tenant_module_write_guard WHERE id=1"));
+  }
+  try{await env.DB.batch(statements)}catch(error){
+   if(/CHECK constraint failed/i.test(String(error?.message||error)))return reply({error:"تغيرت بيانات أو إصدارات إحدى الوحدات أثناء التهيئة؛ تم إلغاء العملية كاملة ولم تُكتب أي وحدة.",conflict:true},409);
+   throw error;
+  }
+  return reply({ok:true,updatedAt:now,revisions:Object.fromEntries(normalized.map(item=>[item.module,item.expectedRevision===0?1:item.expectedRevision]))});
+ }
+
+ if(req.method==="POST"&&path==="/api/modules/transaction"){
+  const parsed=await readJsonLimited(req,4_500_000);if(parsed.error)return reply({error:parsed.error==="too_large"?"حجم طلب الوحدات أكبر من الحد المسموح.":"صيغة JSON غير صالحة."},parsed.error==="too_large"?413:400);const body=parsed.value,updates=body?.updates;
+  if(!Array.isArray(updates)||updates.length<1||updates.length>8)return reply({error:"أرسل من وحدة إلى ثماني وحدات في العملية الواحدة."},400);
+  const seen=new Set(),normalized=[];
+  for(const update of updates){
+   const moduleKey=typeof update?.module==="string"?update.module.toLowerCase():"";
+   if(!MODULE_KEYS.includes(moduleKey)||seen.has(moduleKey)||!Number.isSafeInteger(update.expectedRevision)||update.expectedRevision<0||!isRecord(update.payload))return reply({error:"بيانات إحدى الوحدات غير صالحة أو مكررة."},400);
+   const serializedPayload=JSON.stringify(update.payload);
+   if(enc.encode(serializedPayload).length>1_500_000)return reply({error:"حجم بيانات الوحدة أكبر من الحد المسموح."},413);
+   seen.add(moduleKey);
+   if(!await hasModuleAccess(session,moduleKey,"write",env))return reply({error:"لا تملك صلاحية تعديل وحدة "+moduleKey+"."},403);
+   normalized.push({module:moduleKey,expectedRevision:update.expectedRevision,payload:serializedPayload});
+  }
+  if(enc.encode(JSON.stringify(updates)).length>4_500_000)return reply({error:"حجم العملية متعددة الوحدات أكبر من الحد المسموح."},413);
+  const now=new Date().toISOString(),statements=[];
+  for(const item of normalized){
+   statements.push(env.DB.prepare("INSERT INTO tenant_module_data(tenant_id,module_key,revision,payload,updated_at) SELECT ?, ?, 1, ?, ? WHERE (?=0 OR EXISTS(SELECT 1 FROM tenant_module_data WHERE tenant_id=? AND module_key=?)) AND EXISTS(SELECT 1 FROM users WHERE id=? AND tenant_id=? AND is_active=1 AND role=?) AND (?='owner' OR EXISTS(SELECT 1 FROM tenant_module_permissions WHERE tenant_id=? AND user_id=? AND module_key=? AND can_write=1)) ON CONFLICT(tenant_id,module_key) DO UPDATE SET payload=excluded.payload,revision=tenant_module_data.revision+1,updated_at=excluded.updated_at WHERE tenant_module_data.revision=?").bind(session.tenant,item.module,item.payload,now,item.expectedRevision,session.tenant,item.module,session.sub,session.tenant,session.role,session.role,session.tenant,session.sub,item.module,item.expectedRevision));
+   statements.push(env.DB.prepare("INSERT INTO tenant_module_write_guard(id,success) VALUES(1,changes())"));
+   statements.push(env.DB.prepare("DELETE FROM tenant_module_write_guard WHERE id=1"));
+  }
+  try{await env.DB.batch(statements)}catch(error){
+   if(/CHECK constraint failed/i.test(String(error?.message||error)))return reply({error:"تعارض في إصدار إحدى الوحدات؛ تم إلغاء العملية كاملة ولم تُحفظ أي وحدة.",conflict:true},409);
+   throw error;
+  }
+  return reply({ok:true,updatedAt:now,revisions:Object.fromEntries(normalized.map(item=>[item.module,item.expectedRevision+1]))});
+ }
+ const moduleVersionsMatch=path.match(/^\/api\/modules\/([a-z-]+)\/versions$/i);
+ if(moduleVersionsMatch){
+  const moduleKey=moduleVersionsMatch[1].toLowerCase();
+  if(req.method!=="GET")return reply({error:"طريقة الطلب غير مدعومة."},405);
+  if(!MODULE_KEYS.includes(moduleKey))return reply({error:"الوحدة المطلوبة غير معتمدة."},404);
+  if(!await hasModuleAccess(session,moduleKey,"read",env))return reply({error:"لا تملك صلاحية قراءة سجل إصدارات هذه الوحدة."},403);
+  const rows=await env.DB.prepare("WITH access AS (SELECT 1 FROM users u WHERE u.id=? AND u.tenant_id=? AND u.is_active=1 AND (u.role='owner' OR EXISTS(SELECT 1 FROM tenant_module_permissions p WHERE p.tenant_id=u.tenant_id AND p.user_id=u.id AND p.module_key=? AND p.can_read=1))) SELECT v.revision,v.updated_at,v.archived_at,CASE WHEN EXISTS(SELECT 1 FROM access) THEN 1 ELSE 0 END AS authorized FROM (SELECT 1) AS request_guard LEFT JOIN tenant_module_data_versions v ON v.tenant_id=? AND v.module_key=? AND EXISTS(SELECT 1 FROM access) ORDER BY v.revision DESC LIMIT 20").bind(session.sub,session.tenant,moduleKey,session.tenant,moduleKey).all();
+  const resultRows=rows.results||[];
+  if(Number(resultRows[0]?.authorized)!==1)return reply({error:"لا تملك صلاحية قراءة سجل إصدارات هذه الوحدة أو تم إيقاف حسابك."},403);
+  const versions=resultRows.filter(row=>row.revision!==null&&row.revision!==undefined).map(row=>({revision:row.revision,updatedAt:row.updated_at,archivedAt:row.archived_at}));
+  return reply({module:moduleKey,versions});
+ }
+
+ const moduleRestoreMatch=path.match(/^\/api\/modules\/([a-z-]+)\/restore$/i);
+ if(moduleRestoreMatch){
+  const moduleKey=moduleRestoreMatch[1].toLowerCase();
+  if(req.method!=="POST")return reply({error:"طريقة الطلب غير مدعومة."},405);
+  if(!MODULE_KEYS.includes(moduleKey))return reply({error:"الوحدة المطلوبة غير معتمدة."},404);
+  if(!INITIALIZABLE_MODULE_KEYS.includes(moduleKey))return reply({error:"لا يمكن استعادة وحدة التقارير لأنها للقراءة فقط."},403);
+  if(!canManageCompanyData(session))return reply({error:"استعادة إصدارات الوحدات متاحة لمالك الشركة فقط."},403);
+  const parsed=await readJsonRecord(req,16_384);
+  if(parsed.error)return reply({error:jsonInputError(parsed)},parsed.status);
+  const body=parsed.value;
+  if(!Number.isSafeInteger(body.expectedRevision)||body.expectedRevision<0||!Number.isSafeInteger(body.targetRevision)||body.targetRevision<1||body.targetRevision===body.expectedRevision)return reply({error:"حدد الإصدار الحالي والإصدار السابق المطلوب استعادته بصورة صحيحة."},400);
+  const now=new Date().toISOString();
+  const restored=await env.DB.prepare("UPDATE tenant_module_data SET payload=(SELECT payload FROM tenant_module_data_versions WHERE tenant_id=? AND module_key=? AND revision=?),revision=revision+1,updated_at=? WHERE tenant_id=? AND module_key=? AND revision=? AND EXISTS(SELECT 1 FROM tenant_module_data_versions WHERE tenant_id=? AND module_key=? AND revision=?) AND EXISTS(SELECT 1 FROM users WHERE id=? AND tenant_id=? AND is_active=1 AND role='owner') RETURNING revision,payload,updated_at").bind(session.tenant,moduleKey,body.targetRevision,now,session.tenant,moduleKey,body.expectedRevision,session.tenant,moduleKey,body.targetRevision,session.sub,session.tenant).first();
+  if(!restored)return reply({error:"تعذرت الاستعادة: الإصدار المطلوب غير موجود أو تغير الإصدار الحالي. حدّث السجل وحاول مجددًا.",conflict:true},409);
+  let restoredPayload;try{restoredPayload=JSON.parse(restored.payload)}catch{return reply({error:"تعذر التحقق من بيانات الإصدار المستعاد."},500)}
+  if(!isRecord(restoredPayload))return reply({error:"بنية بيانات الإصدار المستعاد غير صالحة."},500);
+  return reply({ok:true,module:moduleKey,revision:restored.revision,restoredFrom:body.targetRevision,updatedAt:restored.updated_at,payload:restoredPayload});
+ }
+
+ const moduleDataMatch=path.match(/^\/api\/modules\/([a-z-]+)\/data$/i);
+ if(moduleDataMatch){
+  const moduleKey=moduleDataMatch[1].toLowerCase();
+  if(!MODULE_KEYS.includes(moduleKey))return reply({error:"الوحدة المطلوبة غير معتمدة."},404);
+  if(req.method!=="GET"&&req.method!=="PUT")return reply({error:"طريقة الطلب غير مدعومة."},405);
+  const access=req.method==="PUT"?"write":"read";
+  if(!await hasModuleAccess(session,moduleKey,access,env))return reply({error:"لا تملك صلاحية "+(access==="write"?"تعديل":"قراءة")+" هذه الوحدة."},403);
+  if(req.method==="GET"){
+   const row=await env.DB.prepare("WITH access AS (SELECT 1 FROM users u WHERE u.id=? AND u.tenant_id=? AND u.is_active=1 AND (u.role='owner' OR EXISTS(SELECT 1 FROM tenant_module_permissions p WHERE p.tenant_id=u.tenant_id AND p.user_id=u.id AND p.module_key=? AND p.can_read=1))) SELECT d.revision,d.payload,d.updated_at,CASE WHEN EXISTS(SELECT 1 FROM access) THEN 1 ELSE 0 END AS authorized FROM (SELECT 1) AS request_guard LEFT JOIN tenant_module_data d ON d.tenant_id=? AND d.module_key=? AND EXISTS(SELECT 1 FROM access)").bind(session.sub,session.tenant,moduleKey,session.tenant,moduleKey).first();
+   if(Number(row?.authorized)!==1)return reply({error:"لا تملك صلاحية قراءة هذه الوحدة أو تم إيقاف حسابك."},403);
+   if(row.revision===null||row.revision===undefined)return reply({module:moduleKey,revision:0,payload:{},updatedAt:null});
+   let payload;try{payload=JSON.parse(row.payload)}catch{return reply({error:"بيانات الوحدة غير قابلة للقراءة."},500)}
+   if(!isRecord(payload))return reply({error:"بنية بيانات الوحدة غير صالحة."},500);
+   return reply({module:moduleKey,revision:row.revision,payload,updatedAt:row.updated_at});
+  }
+  const parsed=await readJsonLimited(req,1_600_000);if(parsed.error)return reply({error:parsed.error==="too_large"?"حجم طلب الوحدة أكبر من الحد المسموح.":"صيغة JSON غير صالحة."},parsed.error==="too_large"?413:400);const body=parsed.value;
+  if(!body||!Number.isSafeInteger(body.expectedRevision)||body.expectedRevision<0||!isRecord(body.payload))return reply({error:"بيانات الحفظ أو رقم الإصدار غير صالحة."},400);
+  const payload=JSON.stringify(body.payload),size=enc.encode(payload).length;
+  if(size>1_500_000)return reply({error:"حجم بيانات الوحدة أكبر من الحد المسموح."},413);
+  const current=await env.DB.prepare("SELECT revision FROM tenant_module_data WHERE tenant_id=? AND module_key=?").bind(session.tenant,moduleKey).first();
+  const now=new Date().toISOString();
+  if(!current){
+   if(body.expectedRevision!==0)return reply({error:"تغيرت بيانات الوحدة أو لم يتم تهيئة إصدارها. أعد التحميل.",conflict:true},409);
+   const inserted=await env.DB.prepare("INSERT INTO tenant_module_data(tenant_id,module_key,revision,payload,updated_at) SELECT ?, ?, 1, ?, ? WHERE EXISTS(SELECT 1 FROM users WHERE id=? AND tenant_id=? AND is_active=1 AND role=?) AND (?='owner' OR EXISTS(SELECT 1 FROM tenant_module_permissions WHERE tenant_id=? AND user_id=? AND module_key=? AND can_write=1)) ON CONFLICT(tenant_id,module_key) DO NOTHING").bind(session.tenant,moduleKey,payload,now,session.sub,session.tenant,session.role,session.role,session.tenant,session.sub,moduleKey).run();
+   if(!inserted.meta?.changes)return reply({error:"تغيرت صلاحياتك أو بيانات الوحدة أثناء الحفظ. حدّث الجلسة والبيانات قبل المحاولة مجددًا.",conflict:true},409);
+   return reply({ok:true,module:moduleKey,revision:1,updatedAt:now});
+  }
+  if(current.revision!==body.expectedRevision)return reply({error:"توجد تعديلات أحدث على هذه الوحدة. أعد تحميل البيانات قبل الحفظ.",conflict:true},409);
+  const updated=await env.DB.prepare("UPDATE tenant_module_data SET payload=?,revision=revision+1,updated_at=? WHERE tenant_id=? AND module_key=? AND revision=? AND EXISTS(SELECT 1 FROM users WHERE id=? AND tenant_id=? AND is_active=1 AND role=?) AND (?='owner' OR EXISTS(SELECT 1 FROM tenant_module_permissions WHERE tenant_id=? AND user_id=? AND module_key=? AND can_write=1))").bind(payload,now,session.tenant,moduleKey,body.expectedRevision,session.sub,session.tenant,session.role,session.role,session.tenant,session.sub,moduleKey).run();
+  if(!updated.meta?.changes)return reply({error:"تغيرت صلاحياتك أو بيانات الوحدة أثناء الحفظ. حدّث الجلسة والبيانات قبل المحاولة مجددًا.",conflict:true},409);
+  return reply({ok:true,module:moduleKey,revision:body.expectedRevision+1,updatedAt:now});
+ }
+ const employeeMatch=path.match(/^\/api\/users\/([0-9a-f-]{36})$/i);
+ if(req.method==="PATCH"&&employeeMatch){
+  if(!canManageCompanyData(session))return reply({error:"تعديل الموظفين متاح لمالك الشركة فقط."},403);
+  const parsed=await readJsonRecord(req,16_384);if(parsed.error)return reply({error:jsonInputError(parsed)},parsed.status);const body=parsed.value;
+  const role=body.role===undefined?null:String(body.role),active=body.isActive===undefined?null:body.isActive;
+  const allowedRoles=["admin","accountant","inventory","sales","cashier","viewer"];
+  if((role!==null&&!allowedRoles.includes(role))||(active!==null&&typeof active!=="boolean")||(role===null&&active===null))return reply({error:"بيانات تعديل الموظف غير صالحة."},400);
+  const current=await env.DB.prepare("SELECT id,role,is_active FROM users WHERE id=? AND tenant_id=?").bind(employeeMatch[1],session.tenant).first();
+  if(!current)return reply({error:"الموظف غير موجود داخل شركتك."},404);
+  if(current.role==="owner")return reply({error:"لا يمكن تغيير حساب مالك الشركة من إدارة الموظفين."},403);
+  const nextRole=role??current.role,nextActive=active===null?Number(current.is_active):Number(active);
+  const result=await env.DB.prepare("UPDATE users SET role=?,is_active=? WHERE id=? AND tenant_id=? AND role!='owner'").bind(nextRole,nextActive,employeeMatch[1],session.tenant).run();
+  if(!result.meta.changes)return reply({error:"لم يتم تعديل الموظف."},409);
+  return reply({ok:true,user:{id:employeeMatch[1],role:nextRole,is_active:!!nextActive}});
+ }
+ if(req.method==="GET"&&path==="/api/users"){
+  const rows=await env.DB.prepare("SELECT id,email,role,is_active,created_at FROM users WHERE tenant_id=? ORDER BY created_at ASC").bind(session.tenant).all();
+  return reply({users:(rows.results||[]).map(u=>({...u,is_active:!!u.is_active}))});
+ }
+ if(req.method==="POST"&&path==="/api/users"){
+  const parsed=await readJsonRecord(req,16_384);if(parsed.error)return reply({error:jsonInputError(parsed)},parsed.status);const body=parsed.value;
+  const email=String(body.email||"").trim().toLowerCase(),password=String(body.password||""),role=String(body.role||"");
+  const allowedRoles=["admin","accountant","inventory","sales","cashier","viewer"];
+  if(!validEmail(email)||password.length<12||password.length>200||!allowedRoles.includes(role))return reply({error:"أدخل بريدًا صحيحًا وكلمة مرور لا تقل عن 12 حرفًا ودورًا معتمدًا."},400);
+  const exists=await env.DB.prepare("SELECT id FROM users WHERE email=?").bind(email).first();if(exists)return reply({error:"هذا البريد مسجل بالفعل."},409);
+  const id=crypto.randomUUID(),salt=crypto.getRandomValues(new Uint8Array(16)),hash=await passwordHash(password,salt),createdAt=new Date().toISOString();
+  try{await env.DB.prepare("INSERT INTO users(id,tenant_id,email,password_salt,password_hash,role,created_at,is_active) VALUES(?,?,?,?,?,?,?,1)").bind(id,session.tenant,email,b64u(salt),hash,role,createdAt).run()}catch{return reply({error:"تعذر إنشاء حساب الموظف."},409)}
+  return reply({ok:true,user:{id,email,role,is_active:true,created_at:createdAt}},201);
+ }
+
+ if(req.method==="GET"&&path==="/api/data"){
+  const row=await env.DB.prepare("SELECT revision,payload,updated_at FROM app_data WHERE tenant_id=?").bind(session.tenant).first();
+  if(!row)return reply({error:"لا توجد مساحة بيانات لهذه الشركة."},404);
+  let payload;try{payload=JSON.parse(row.payload)}catch{return reply({error:"بيانات السحابة غير قابلة للقراءة."},500)}
+  return reply({revision:row.revision,payload,updatedAt:row.updated_at,companyId:session.tenant});
+ }
+ if(req.method==="GET"&&path==="/api/versions"){
+  const rows=await env.DB.prepare("SELECT revision,updated_at,archived_at FROM app_data_versions WHERE tenant_id=? ORDER BY revision DESC LIMIT 20").bind(session.tenant).all();
+  return reply({versions:rows.results||[]});
+ }
+ if(req.method==="POST"&&path==="/api/restore"){
+  if(!canManageCompanyData(session))return reply({error:"هذه العملية متاحة لمالك الشركة فقط حتى اكتمال نظام صلاحيات الموظفين."},403);
+  const parsed=await readJsonRecord(req,16_384);if(parsed.error)return reply({error:jsonInputError(parsed)},parsed.status);const body=parsed.value;
+  if(!Number.isSafeInteger(body.expectedRevision)||!Number.isSafeInteger(body.targetRevision)||body.targetRevision<0||body.targetRevision===body.expectedRevision)return reply({error:"حدد إصدارًا سابقًا صالحًا للاستعادة."},400);
+  const now=new Date().toISOString();
+  const results=await env.DB.batch([
+   env.DB.prepare("INSERT OR REPLACE INTO app_data_versions(tenant_id,revision,payload,updated_at,archived_at) SELECT tenant_id,revision,payload,updated_at,? FROM app_data WHERE tenant_id=? AND revision=?").bind(now,session.tenant,body.expectedRevision),
+   env.DB.prepare("UPDATE app_data SET payload=(SELECT payload FROM app_data_versions WHERE tenant_id=? AND revision=?),revision=revision+1,updated_at=? WHERE tenant_id=? AND revision=? AND EXISTS(SELECT 1 FROM app_data_versions WHERE tenant_id=? AND revision=?)").bind(session.tenant,body.targetRevision,now,session.tenant,body.expectedRevision,session.tenant,body.targetRevision)
+  ]);
+  if(!results[1].meta.changes)return reply({error:"تعذر الاستعادة: الإصدار المطلوب غير موجود أو تغيرت بيانات الشركة على جهاز آخر. حدّث قائمة النسخ وحاول مجددًا.",conflict:true},409);
+  await env.DB.prepare("DELETE FROM app_data_versions WHERE tenant_id=? AND revision NOT IN (SELECT revision FROM app_data_versions WHERE tenant_id=? ORDER BY revision DESC LIMIT 20)").bind(session.tenant,session.tenant).run();
+  const row=await env.DB.prepare("SELECT revision FROM app_data WHERE tenant_id=?").bind(session.tenant).first();
+  return reply({ok:true,revision:row.revision,restoredFrom:body.targetRevision,updatedAt:now});
+ }
+ if(req.method==="PUT"&&path==="/api/data"){
+  if(!canManageCompanyData(session))return reply({error:"رفع أو تعديل بيانات الشركة متاح لمالك الشركة فقط حتى اكتمال نظام صلاحيات الموظفين."},403);
+  const parsed=await readJsonRecord(req,4_600_000);if(parsed.error)return reply({error:jsonInputError(parsed)},parsed.status);const body=parsed.value;
+  if(!Number.isSafeInteger(body.expectedRevision)||!validPayload(body.payload))return reply({error:"بيانات المزامنة غير مكتملة أو تحتوي على حقول غير معتمدة."},400);
+  const size=enc.encode(JSON.stringify(body.payload)).length;if(size>4_500_000)return reply({error:"حجم البيانات أكبر من الحد المسموح."},413);
+  const now=new Date().toISOString(),payload=JSON.stringify(body.payload);
+  const results=await env.DB.batch([
+   env.DB.prepare("INSERT INTO app_data_versions(tenant_id,revision,payload,updated_at,archived_at) SELECT tenant_id,revision,payload,updated_at,? FROM app_data WHERE tenant_id=? AND revision=?").bind(now,session.tenant,body.expectedRevision),
+   env.DB.prepare("UPDATE app_data SET payload=?,revision=revision+1,updated_at=? WHERE tenant_id=? AND revision=?").bind(payload,now,session.tenant,body.expectedRevision),
+   env.DB.prepare("DELETE FROM app_data_versions WHERE tenant_id=? AND revision NOT IN (SELECT revision FROM app_data_versions WHERE tenant_id=? ORDER BY revision DESC LIMIT 20)").bind(session.tenant,session.tenant)
+  ]);
+  if(!results[1].meta.changes)return reply({error:"حدث تحديث من جهاز آخر. أعد تحميل بيانات السحابة قبل الحفظ.",conflict:true},409);
+  const row=await env.DB.prepare("SELECT revision FROM app_data WHERE tenant_id=?").bind(session.tenant).first();
+  return reply({ok:true,revision:row.revision,updatedAt:now});
+ }
+ return reply({error:"Not found."},404);
+}
+export default {fetch(req,env){return route(req,env).catch(()=>json({error:"حدث خطأ داخلي في خدمة المزامنة."},500,req))}};

@@ -1,0 +1,17 @@
+{
+  "name": "hesabatak-smart-cloud",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Cloudflare Worker and D1 API for Hesabatak Smart synchronization",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:create": "wrangler d1 create hesabatak-smart-db",
+    "db:migrate:local": "wrangler d1 migrations apply hesabatak-smart-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply hesabatak-smart-db --remote"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  },
+  "type": "module"
+}

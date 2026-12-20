@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style id="afs-modern-font">html,body,button,input,select,textarea,table{font-family:"IBM Plex Sans Arabic",Tahoma,Arial,sans-serif!important}button,input,select,textarea{font-weight:500}h1,h2,h3,h4,strong,th{font-weight:600}</style>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#14213e"><title>الفتح سمارت | المحاسبة والتقارير المالية</title><meta name="description" content="الفتح سمارت من شركة الفتح للأنظمة الذكية: نظام إدارة الحسابات والمبيعات والمشتريات والمخازن والكاشير والتصنيع."><script src="local-ledger-guard.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#172536;font-family:Tahoma,Arial}.top{background:#102b46;color:white;padding:18px 5%;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.wrap{max-width:1200px;margin:22px auto;padding:0 15px}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:15px}.tabs button,.btn{border:0;border-radius:9px;padding:10px 14px;background:#e1eaf2;color:#15334d;font-weight:bold;cursor:pointer}.primary{background:#1769aa!important;color:#fff!important}.panel{background:#fff;border:1px solid #e0e8ef;border-radius:14px;padding:17px;margin-bottom:14px}.muted{color:#6c7b8a;font-size:13px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.field{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}input,select{padding:10px;border:1px solid #cbd6e0;border-radius:8px;font:inherit;width:100%;min-width:0}label{font-size:13px;color:#536779}.line{display:grid;grid-template-columns:1.2fr 1fr 1fr 1.3fr;gap:8px;margin:8px 0}table{width:100%;border-collapse:collapse;font-size:13px;min-width:540px}th,td{padding:10px 7px;text-align:right;border-bottom:1px solid #e9eef3}th{background:#f7f9fb}.table-wrap{overflow-x:auto}.view{display:none}.view.active{display:block}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.totals{font-weight:bold;margin:12px 0;line-height:1.8}.warn{background:#fff7e5;color:#74581a;padding:12px;border-radius:9px;margin-bottom:14px;font-size:13px}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:12px 0}.metric{border:1px solid #e5ebf1;border-radius:10px;padding:12px}.metric b{display:block;font-size:19px;margin-top:8px}.negative{color:#a33}.positive{color:#187044}.report-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end;margin-bottom:12px}.empty{padding:14px;color:#718195}.subtabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}@media(max-width:700px){.grid{grid-template-columns:1fr 1fr}.line{grid-template-columns:1fr 1fr}.report-filters{grid-template-columns:1fr 1fr}}@media(max-width:430px){.grid,.report-filters{grid-template-columns:1fr}}
+</style><style id="hesabatak-mizan-theme">
+:root{--mizan-orange:#f2a000;--mizan-yellow:#ffd45b;--mizan-cream:#fff8e7;--mizan-line:#d9bd79;--mizan-text:#40351e}
+html,body{background:var(--mizan-cream)!important;color:var(--mizan-text)!important;font-family:Tahoma,Arial,sans-serif}
+.mizan-menu{min-height:34px;display:flex;align-items:stretch;gap:0;background:linear-gradient(#fafafa,#e4e4e4);border-bottom:1px solid #aaa;padding:0 8px;position:relative;z-index:50;box-shadow:0 1px 2px #0001}
+.mizan-menu details{position:relative;display:flex;align-items:center}
+.mizan-menu summary{list-style:none;cursor:pointer;padding:8px 12px;font-size:13px;color:#222;white-space:nowrap;border-left:1px solid #ffffff80}
+.mizan-menu summary::-webkit-details-marker{display:none}
+.mizan-menu details[open]>summary,.mizan-menu summary:hover{background:#ffe3a0;color:#382500}
+.mizan-drop{position:absolute;right:0;top:100%;min-width:190px;background:#fffdf6;border:1px solid #c8a75e;box-shadow:0 5px 15px #0002;padding:4px;display:grid;z-index:100}
+.mizan-drop a{padding:8px 10px;text-decoration:none;color:#3c321e;font-size:13px;border-bottom:1px solid #f0e5c8}
+.mizan-drop a:hover{background:#ffedbd}
+.mizan-toolbar{display:flex;align-items:center;gap:3px;min-height:54px;padding:5px 9px;background:linear-gradient(#fff,#eee);border-bottom:1px solid #c5b58e;overflow-x:auto}
+.mizan-toolbar a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:66px;padding:3px 7px;color:#493b1f;text-decoration:none;font-size:11px;white-space:nowrap;border:1px solid transparent;border-radius:2px}
+.mizan-toolbar a:hover{background:#fff0c4;border-color:#d8ad48}
+.mizan-toolbar span{font-size:20px;line-height:22px;color:#bd7800}
+header.top,body>.top{background:linear-gradient(100deg,#f7b51b,#ed9200)!important;color:#fff!important;border-bottom:3px solid #c77b00;padding:17px 24px!important;min-height:86px;box-shadow:inset 0 1px #ffe39b}
+header.top .muted,header.top .sub,header.top a{color:#fff!important}
+header.top nav,header.top .actions{display:none!important}
+.wrap{max-width:none!important;margin:16px 18px!important;padding:0 8px!important}
+.panel,.card,.group,.intro,.tile{border:1px solid var(--mizan-line)!important;border-radius:3px!important;box-shadow:0 1px 2px #7c5b1b18!important;background:#fffdf7}
+.panel h3,.group h2{background:linear-gradient(#ffe18a,#f6b72c);color:#533900;padding:8px 10px;margin:-1px -1px 12px;border-bottom:1px solid #d6a12c;font-size:15px}
+button,.btn,input,select,textarea{border-radius:2px!important}
+button,.btn{border:1px solid #bd9847!important}
+button.primary,.primary{background:linear-gradient(#ffc84a,#e99a00)!important;color:#422d00!important;border-color:#c1840a!important}
+input,select,textarea{background:#fffef9;border-color:#cbb77f!important}
+table{background:#fffdf7!important}th{background:#ffe8a8!important;color:#533900!important;border-bottom:1px solid #d4b15c!important}
+td,th{border-color:#eadcb7!important}
+.warn,.notice{border:1px solid #e4c36f!important;border-radius:3px!important;background:#fff4ce!important;color:#75500c!important}
+.erp-main{margin:0!important;min-width:0}
+@media(max-width:760px){.mizan-menu{overflow-x:auto}.mizan-menu summary{padding:9px 10px}.mizan-toolbar{min-height:48px}.wrap{margin:10px 4px!important;padding:0 5px!important}header.top,body>.top{padding:13px!important}}
+</style><style id="mizan-sticky-navigation">
+.mizan-sticky-nav{position:sticky;top:0;z-index:1000;isolation:isolate;width:100%;background:#f4f4f4;box-shadow:0 2px 5px #00000018}
+.mizan-sticky-nav .mizan-menu{position:relative;top:auto;z-index:50}
+.mizan-sticky-nav .mizan-toolbar{position:relative;top:auto;z-index:1}
+</style><link rel="icon" href="brand-mark.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="brand-mark.svg"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="brand.css"><link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="brand-identity-v2.css">
+<link rel="stylesheet" href="brand-identity-v3.css">
+</head><body><div class="mizan-sticky-nav"><header class="top afs-app-header"><div class="afs-branding"><img class="afs-logo" src="brand-mark.svg" alt="شعار الفتح سمارت"><div><strong class="afs-title">الفتح سمارت</strong><div class="sub">الحسابات العامة والتقارير المالية</div><div class="afs-company">من شركة الفتح للأنظمة الذكية</div></div></div><div class="actions afs-header-actions"><a href="index.html">الرئيسية</a><a href="operations.html">المبيعات والمخزون</a><a href="modules.html">كل الأقسام</a></div></header><div class="mizan-menu" aria-label="القوائم الرئيسية">
+  <details><summary>ملف</summary><div class="mizan-drop"><a href="index.html">الرئيسية</a><a href="modules.html">كل أقسام البرنامج</a><a href="guide.html">دليل التشغيل والعمل</a></div></details>
+  <details><summary>بيانات أساسية</summary><div class="mizan-drop"><a href="operations.html#products">الأصناف والأسعار</a><a href="operations.html#parties">العملاء والموردون</a><a href="operations.html#warehouses">المخازن</a><a href="accounting.html#accounts">دليل الحسابات</a></div></details>
+  <details><summary>الحسابات</summary><div class="mizan-drop"><a href="accounting.html#journal">قيود اليومية</a><a href="accounting.html#balance">ميزان المراجعة</a><a href="accounting.html#ledger">الأستاذ العام</a><a href="accounting.html#statement">كشف الحساب</a><a href="accounting.html#income">قائمة الدخل</a><a href="accounting.html#position">المركز المالي</a></div></details>
+  <details><summary>المبيعات والمشتريات</summary><div class="mizan-drop"><a href="operations.html#doc">فواتير البيع والشراء</a><a href="operations.html#returns">مرتجعات البيع والشراء</a><a href="operations.html#history">سجل الفواتير والمستندات</a></div></details>
+  <details><summary>الخزينة والبنوك</summary><div class="mizan-drop"><a href="operations.html#vouchers">سندات القبض والصرف</a><a href="operations.html#treasury">الخزائن والحسابات البنكية</a></div></details>
+  <details><summary>المخازن</summary><div class="mizan-drop"><a href="operations.html#products">الأصناف وأرصدة المخزون</a><a href="operations.html#warehouses">إدارة المخازن والتحويلات</a></div></details>
+  <details><summary>الكاشير</summary><div class="mizan-drop"><a href="pos.html">شاشة الكاشير والورديات</a></div></details>
+  <details><summary>التصنيع</summary><div class="mizan-drop"><a href="production.html">التصنيع وأوامر الإنتاج</a><a href="production.html#recipeName">وصفات التصنيع والخامات</a><a href="production.html#productionProduct">أوامر الإنتاج والتكلفة</a></div></details>
+  <details><summary>التقارير</summary><div class="mizan-drop"><a href="accounting.html#balance">التقارير المالية</a><a href="operations.html#products">تقارير الأصناف والمخزون</a><a href="modules.html">كل الأقسام والتقارير</a></div></details>
+  <details><summary>المستخدمون</summary><div class="mizan-drop"><a href="team.html">الموظفون وإدارة الصلاحيات</a></div></details>
+  <details><summary>مساعدة</summary><div class="mizan-drop"><a href="guide.html">دليل التشغيل والعمل على البرنامج</a><a href="modules.html">دليل الأقسام</a></div></details>
+</div>
+<div class="mizan-toolbar" aria-label="شريط الأدوات السريع">
+  <a href="index.html"><span>⌂</span> الرئيسية</a><a href="operations.html#products"><span>▦</span> صنف جديد</a><a href="accounting.html#journal"><span>▤</span> قيد يومية</a><a href="operations.html#doc"><span>▣</span> فاتورة بيع/شراء</a><a href="operations.html#vouchers"><span>⇄</span> قبض/صرف</a><a href="accounting.html#balance"><span>▥</span> التقارير</a><a href="guide.html"><span>؟</span> دليل التشغيل</a>
+</div></div><div class="erp-main">
+
+<main class="wrap"><div class="warn">تنبيه: هذه نسخة تشغيلية تجريبية تحفظ البيانات محليًا على هذا المتصفح. التقارير محسوبة من القيود المرحلة الموجودة هنا فقط؛ لا تعتمد عليها كدفتر قانوني أو ضريبي قبل مراجعة محاسب وربطها بقاعدة بيانات مركزية.</div>
+<nav class="tabs">
+<button class="primary" data-view="journal">قيد يومية</button><button data-view="accounts">دليل الحسابات</button><button data-view="balance">ميزان المراجعة</button><button data-view="ledger">الأستاذ العام</button><button data-view="statement">كشف حساب</button><button data-view="income">قائمة الدخل</button><button data-view="position">المركز المالي</button>
+</nav>
+<section id="journal" class="view active"><div class="panel"><h3>إنشاء قيد يومية مزدوج</h3><div class="grid"><div class="field"><label>التاريخ</label><input id="jdate" type="date"></div><div class="field" style="grid-column:span 2"><label>البيان</label><input id="jdesc" placeholder="سبب القيد أو تفاصيل العملية"></div></div><div id="lines"></div><div class="actions"><button id="addline">+ إضافة سطر</button></div><div class="totals" id="totals">المدين: 0.00 | الدائن: 0.00</div><button class="primary btn" id="post">ترحيل القيد</button><p class="muted">يجب أن يتساوى إجمالي المدين والدائن. المبالغ بالجنيه المصري وتُحفظ داخليًا بالقروش.</p></div><div class="panel"><h3>القيود المرحلة</h3><div class="table-wrap" id="entries"></div></div></section>
+<section id="accounts" class="view"><div class="panel"><h3>إضافة حساب</h3><div class="grid"><div class="field"><label>كود الحساب</label><input id="acode" placeholder="مثال 1110"></div><div class="field"><label>اسم الحساب</label><input id="aname" placeholder="اسم الحساب"></div><div class="field"><label>طبيعة الحساب</label><select id="atype"><option value="asset">أصول</option><option value="liability">خصوم</option><option value="equity">حقوق ملكية</option><option value="revenue">إيرادات</option><option value="expense">مصروفات</option></select></div></div><button class="primary btn" id="addaccount">إضافة الحساب</button></div><div class="panel"><h3>دليل الحسابات</h3><div class="table-wrap" id="accounttable"></div></div></section>
+<section id="balance" class="view"><div class="panel"><h3>ميزان المراجعة بالأرصدة الصافية</h3><div class="report-filters"><div class="field"><label>من تاريخ</label><input id="tbfrom" type="date"></div><div class="field"><label>إلى تاريخ</label><input id="tbto" type="date"></div><button class="primary btn" id="refreshTb">تحديث الميزان</button></div><div class="table-wrap" id="trial"></div><div class="totals" id="trialtotal"></div></div></section>
+<section id="ledger" class="view"><div class="panel"><h3>الأستاذ العام</h3><p class="muted">حركة كل حساب مع الرصيد الافتتاحي والحركة المدينة والدائنة والرصيد الختامي للفترة.</p><div class="report-filters"><div class="field"><label>من تاريخ</label><input id="glfrom" type="date"></div><div class="field"><label>إلى تاريخ</label><input id="glto" type="date"></div><button class="primary btn" id="refreshGl">عرض الأستاذ العام</button></div><div id="generalLedger"></div></div></section>
+<section id="statement" class="view"><div class="panel"><h3>كشف حساب تفصيلي</h3><div class="report-filters"><div class="field"><label>الحساب</label><select id="statementAccount"></select></div><div class="field"><label>من تاريخ</label><input id="stfrom" type="date"></div><div class="field"><label>إلى تاريخ</label><input id="stto" type="date"></div></div><button class="primary btn" id="refreshStatement">عرض كشف الحساب</button><div id="statementResult" style="margin-top:14px"></div></div></section>
+<section id="income" class="view"><div class="panel"><h3>قائمة الدخل</h3><p class="muted">الإيرادات ناقص المصروفات خلال الفترة المحددة، من القيود المرحلة فقط.</p><div class="report-filters"><div class="field"><label>من تاريخ</label><input id="incfrom" type="date"></div><div class="field"><label>إلى تاريخ</label><input id="incto" type="date"></div><button class="primary btn" id="refreshIncome">إعداد قائمة الدخل</button></div><div id="incomeResult"></div></div></section>
+<section id="position" class="view"><div class="panel"><h3>قائمة المركز المالي</h3><p class="muted">الأصول والخصوم وحقوق الملكية والأرباح المتراكمة حتى التاريخ المحدد.</p><div class="report-filters"><div class="field"><label>كما في تاريخ</label><input id="bsdate" type="date"></div><button class="primary btn" id="refreshBalanceSheet">إعداد المركز المالي</button></div><div id="balanceSheetResult"></div></div></section>
+</main>
+<script>
+const KEY='hesabatak_double_entry_v1';
+const ledgerGuard=window.HesabatakLocalLedgerGuard.create(localStorage,KEY);
+function localISODate(date=new Date()){
+ const local=new Date(date.getTime()-date.getTimezoneOffset()*60000);
+ return local.toISOString().slice(0,10);
+}
+
+const seed=[['1110','الصندوق','asset'],['1120','البنك','asset'],['1130','العملاء','asset'],['1140','المخزون','asset'],['2110','الموردون','liability'],['3110','رأس المال','equity'],['4110','إيرادات المبيعات','revenue'],['4120','إيرادات الخدمات','revenue'],['5110','تكلفة المبيعات','expense'],['5210','مصروفات تشغيلية','expense'],['5220','الرواتب','expense'],['5290','فروق تكلفة مرتجعات المشتريات','expense']];
+let db=JSON.parse(localStorage.getItem(KEY)||'null')||{accounts:seed.map(([code,name,type])=>({code,name,type,active:true})),entries:[],next:1};
+function save(){const result=ledgerGuard.save(db);if(!result.saved){if(result.latest&&Array.isArray(result.latest.accounts)&&Array.isArray(result.latest.entries))db=result.latest;throw Error('تم إيقاف الحفظ لأن دفتر الحسابات تغير من تبويب آخر. تم الاحتفاظ بالنسخة الأحدث؛ حدّث الصفحة وراجع العملية قبل إعادة تنفيذها.')}}
+function rollbackLocal(snapshot){let previous;try{previous=JSON.parse(typeof snapshot==='string'?snapshot:JSON.stringify(snapshot))}catch{previous=db}try{const result=ledgerGuard.rollback(snapshot);if(result.latest&&Array.isArray(result.latest.accounts)&&Array.isArray(result.latest.entries))db=result.latest;else db=previous;return !result.conflict}catch{db=previous;return false}}
+const fmt=n=>(n/100).toLocaleString('ar-EG',{minimumFractionDigits:2,maximumFractionDigits:2}),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),normal=t=>['asset','expense'].includes(t)?1:-1;
+const typeName={asset:'أصول',liability:'خصوم',equity:'حقوق ملكية',revenue:'إيرادات',expense:'مصروفات'};
+const entriesBetween=(from='',to='')=>db.entries.filter(e=>e.status==='posted'&&(!from||e.date>=from)&&(!to||e.date<=to));
+async function syncCloudMutation(beforeSnapshot,afterSnapshot){
+ let token=null;
+ try{token=sessionStorage.getItem('hesabatak_cloud_token_v1')}catch{return ' تعذر قراءة جلسة السحابة؛ تم الاحتفاظ بالحفظ المحلي.'}
+ if(!token)return '';
+ const bridge=window.HesabatakLedgerCloud;
+ if(!bridge||typeof bridge.enqueueMutation!=='function')return ' تم الحفظ محليًا؛ مكوّن المزامنة غير متاح حاليًا.';
+ try{
+  const before=typeof beforeSnapshot==='string'?JSON.parse(beforeSnapshot):JSON.parse(JSON.stringify(beforeSnapshot));
+  const after=JSON.parse(JSON.stringify(afterSnapshot===undefined?db:afterSnapshot));
+  const result=await bridge.enqueueMutation(before,after);
+  if(result.synced)return ' وتمت المزامنة الآمنة لوحدة المحاسبة.';
+  if(result.reason==='tenant-mismatch')return ' تم الحفظ محليًا فقط؛ جلسة السحابة تخص شركة مختلفة عن ارتباط البيانات الموجودة على هذا الجهاز. أوقفنا الرفع لحماية عزل الشركات. حمّل بيانات الشركة الحالية أو نفّذ استيرادًا صريحًا بعد مراجعة النسخة الاحتياطية.';if(result.reason==='conflict')return ' تم الحفظ محليًا فقط؛ يوجد اختلاف في بيانات المحاسبة على السحابة ولم يتم استبدال أي بيانات.';
+  if(result.reason==='not-initialized')return ' تم الحفظ محليًا فقط؛ وحدة المحاسبة لم تُهيأ سحابيًا بعد.';
+  if(result.reason==='session-unavailable')return ' تم الحفظ محليًا؛ تعذر الوصول إلى جلسة السحابة.';
+  return '';
+ }catch(error){
+  if(error?.conflict||error?.status===409)return ' تم الحفظ محليًا فقط؛ توجد نسخة أحدث على جهاز آخر. لم تُرفع هذه العملية، وتم إلغاء معاملة السحابة كاملة دون حفظ جزئي. حدّث البيانات وراجع التعارض قبل إعادة المحاولة.';
+  if(error?.status===403)return ' تم الحفظ محليًا فقط؛ حسابك لا يملك صلاحية الكتابة إلى إحدى وحدات العملية. لم تُرفع أي وحدة.';
+  if(error?.status===401)return ' تم الحفظ محليًا فقط؛ انتهت جلسة السحابة. سجّل الدخول مجددًا قبل المزامنة.';
+  return ' تم الحفظ محليًا، وتعذرت المزامنة السحابية: '+(error?.message||'خطأ غير معروف')+'.';
+}
+}
+
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('primary',x===b));document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id===b.dataset.view));render();if(b.dataset.view==='statement')renderStatement();if(b.dataset.view==='ledger')renderGeneralLedger();if(b.dataset.view==='income')renderIncome();if(b.dataset.view==='position')renderBalanceSheet()});
+document.getElementById('jdate').value=localISODate();
+function addLine(){const d=document.createElement('div');d.className='line';d.innerHTML='<select class="acc">'+db.accounts.filter(a=>a.active!==false).map(a=>'<option value="'+esc(a.code)+'">'+esc(a.code+' - '+a.name)+'</option>').join('')+'</select><input class="debit" type="number" min="0" step=".01" placeholder="مدين بالجنيه"><input class="credit" type="number" min="0" step=".01" placeholder="دائن بالجنيه"><input class="memo" placeholder="ملاحظة (اختياري)">';d.querySelectorAll('input').forEach(x=>x.oninput=totals);document.getElementById('lines').append(d);totals()}
+function totals(){let d=0,c=0;document.querySelectorAll('.line').forEach(x=>{d+=Math.round(Number(x.querySelector('.debit').value||0)*100);c+=Math.round(Number(x.querySelector('.credit').value||0)*100)});document.getElementById('totals').textContent='المدين: '+fmt(d)+' ج.م | الدائن: '+fmt(c)+' ج.م | الفرق: '+fmt(d-c)+' ج.م';return [d,c]}
+document.getElementById('addline').onclick=addLine;
+function validISODate(value){if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;const parsed=new Date(value+'T00:00:00Z');return Number.isFinite(parsed.getTime())&&parsed.toISOString().slice(0,10)===value}
+document.getElementById('post').onclick=async()=>{
+ const beforeState=JSON.stringify(db);
+ try{
+  const date=document.getElementById('jdate').value,
+   description=document.getElementById('jdesc').value.trim(),
+   lines=[...document.querySelectorAll('.line')].map(x=>({
+    accountCode:x.querySelector('.acc').value,
+    debitMinor:Math.round(Number(x.querySelector('.debit').value||0)*100),
+    creditMinor:Math.round(Number(x.querySelector('.credit').value||0)*100),
+    memo:x.querySelector('.memo').value
+   }));
+  const [d,c]=totals();
+  if(!validISODate(date)||!description||lines.length<2||!Number.isSafeInteger(d)||!Number.isSafeInteger(c)||d<=0||d!==c||lines.some(x=>!Number.isSafeInteger(x.debitMinor)||x.debitMinor<0||!Number.isSafeInteger(x.creditMinor)||x.creditMinor<0||(x.debitMinor>0)===(x.creditMinor>0))||lines.some(x=>!db.accounts.some(a=>a.code===x.accountCode&&a.active!==false))){
+   alert('راجع التاريخ والبيان والأسطر. يجب أن يحتوي القيد على سطرين على الأقل وأن يتساوى المدين والدائن، وكل سطر مدين أو دائن فقط.');
+   return;
+  }
+  db.entries.push({id:'JE-'+String(db.next).padStart(6,'0'),date,description,lines,status:'posted'});
+  db.next++;
+  save();
+  document.getElementById('jdesc').value='';
+  document.getElementById('lines').innerHTML='';
+  addLine();addLine();render();
+  const cloudMessage=await syncCloudMutation(beforeState,db);
+  alert('تم ترحيل القيد بنجاح.'+cloudMessage);
+ }catch(error){
+  rollbackLocal(beforeState);
+  render();
+  alert('تعذر حفظ القيد: '+(error?.message||'خطأ غير معروف'));
+ }
+};
+window.addEventListener('hesabatak:cloud-snapshot-updated',()=>{if(window.HesabatakCloudReloadGuard?.deferReload())return;location.reload()});
+window.addEventListener('storage',event=>{
+ if(event.key!==KEY||!event.newValue)return;
+ try{
+  const accepted=ledgerGuard.external(event.newValue,incoming=>incoming&&Array.isArray(incoming.accounts)&&Array.isArray(incoming.entries)),incoming=accepted.value;if(!accepted.accepted)return;
+  if(!incoming||!Array.isArray(incoming.accounts)||!Array.isArray(incoming.entries))return;
+  db=incoming;render();renderGeneralLedger();renderStatement();renderIncome();renderBalanceSheet();
+ }catch(error){console.error('تعذر تحديث دفتر الحسابات من تبويب آخر',error)}
+});
+document.getElementById('addaccount').onclick=async()=>{const beforeState=JSON.stringify(db);try{const code=document.getElementById('acode').value.trim(),name=document.getElementById('aname').value.trim(),type=document.getElementById('atype').value;if(!code||!name||db.accounts.some(a=>a.code===code)){alert('أدخل كودًا واسمًا صحيحين غير مكررين');return}db.accounts.push({code,name,type,active:true});save();document.getElementById('acode').value='';document.getElementById('aname').value='';render();const cloudMessage=await syncCloudMutation(beforeState,db);alert('تم إضافة الحساب.'+cloudMessage)}catch(error){rollbackLocal(beforeState);render();alert('تعذر إضافة الحساب: '+(error?.message||'خطأ غير معروف'))}};
+function balances(from='',to=''){return db.accounts.map(a=>{let debit=0,credit=0;entriesBetween(from,to).forEach(e=>e.lines.forEach(l=>{if(l.accountCode===a.code){debit+=l.debitMinor;credit+=l.creditMinor}}));const signed=(debit-credit)*normal(a.type);return {...a,debit,credit,balance:signed,netDebit:Math.max(signed,0),netCredit:Math.max(-signed,0)}})}
+function render(){document.getElementById('accounttable').innerHTML='<table><tr><th>الكود</th><th>اسم الحساب</th><th>النوع</th><th>الحالة</th></tr>'+db.accounts.map(a=>'<tr><td>'+esc(a.code)+'</td><td>'+esc(a.name)+'</td><td>'+typeName[a.type]+'</td><td>'+(a.active===false?'موقوف':'نشط')+'</td></tr>').join('')+'</table>';
+document.getElementById('entries').innerHTML=db.entries.length?'<table><tr><th>رقم القيد</th><th>التاريخ</th><th>البيان</th><th>المدين</th><th>الدائن</th></tr>'+db.entries.slice().reverse().map(e=>{let d=e.lines.reduce((s,l)=>s+l.debitMinor,0),c=e.lines.reduce((s,l)=>s+l.creditMinor,0);return '<tr><td>'+esc(e.id)+'</td><td>'+esc(e.date)+'</td><td>'+esc(e.description)+'</td><td>'+fmt(d)+'</td><td>'+fmt(c)+'</td></tr>'}).join('')+'</table>':'<p class="empty">لا توجد قيود مرحلة بعد.</p>';
+renderTrial();fillStatementAccounts()}
+function renderTrial(){const rows=balances(document.getElementById('tbfrom')?.value||'',document.getElementById('tbto')?.value||'').filter(a=>a.balance!==0);const td=rows.reduce((s,a)=>s+a.netDebit,0),tc=rows.reduce((s,a)=>s+a.netCredit,0);document.getElementById('trial').innerHTML=rows.length?'<table><tr><th>كود الحساب</th><th>الحساب</th><th>مدين</th><th>دائن</th></tr>'+rows.map(a=>'<tr><td>'+esc(a.code)+'</td><td>'+esc(a.name)+'</td><td>'+fmt(a.netDebit)+'</td><td>'+fmt(a.netCredit)+'</td></tr>').join('')+'</table>':'<p class="empty">لا توجد أرصدة في الفترة المحددة.</p>';document.getElementById('trialtotal').textContent='إجمالي المدين: '+fmt(td)+' ج.م — إجمالي الدائن: '+fmt(tc)+' ج.م — '+(td===tc?'الميزان متوازن':'يوجد فرق')}
+function fillStatementAccounts(){const el=document.getElementById('statementAccount');if(!el)return;const selected=el.value;el.innerHTML=db.accounts.map(a=>'<option value="'+esc(a.code)+'">'+esc(a.code+' - '+a.name)+'</option>').join('');if(db.accounts.some(a=>a.code===selected))el.value=selected}
+function accountStatement(code,from='',to=''){const a=db.accounts.find(x=>x.code===code);if(!a)return null;const sign=normal(a.type);let opening=0;entriesBetween().filter(e=>from&&e.date<from).forEach(e=>e.lines.forEach(l=>{if(l.accountCode===code)opening+=(l.debitMinor-l.creditMinor)*sign}));let running=opening;const movements=entriesBetween(from,to).flatMap(e=>e.lines.filter(l=>l.accountCode===code).map(l=>({date:e.date,id:e.id,description:e.description,memo:l.memo||'',debit:l.debitMinor,credit:l.creditMinor}))).sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id)).map(m=>{running+=(m.debit-m.credit)*sign;return {...m,balance:running}});return {account:a,opening,movements,closing:running}}
+function renderStatement(){fillStatementAccounts();const s=accountStatement(document.getElementById('statementAccount').value,document.getElementById('stfrom').value,document.getElementById('stto').value);if(!s){document.getElementById('statementResult').innerHTML='<p class="empty">لا يوجد حساب محدد.</p>';return}document.getElementById('statementResult').innerHTML='<div class="cards"><div class="metric">الرصيد الافتتاحي<b>'+fmt(s.opening)+' ج.م</b></div><div class="metric">عدد الحركات<b>'+s.movements.length+'</b></div><div class="metric">الرصيد الختامي<b>'+fmt(s.closing)+' ج.م</b></div></div><div class="table-wrap"><table><tr><th>التاريخ</th><th>رقم القيد</th><th>البيان</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr>'+s.movements.map(m=>'<tr><td>'+m.date+'</td><td>'+esc(m.id)+'</td><td>'+esc(m.description+' '+m.memo)+'</td><td>'+fmt(m.debit)+'</td><td>'+fmt(m.credit)+'</td><td>'+fmt(m.balance)+'</td></tr>').join('')+'</table></div>'}
+function renderGeneralLedger(){const from=document.getElementById('glfrom').value,to=document.getElementById('glto').value;const rows=db.accounts.filter(a=>a.active!==false).map(a=>accountStatement(a.code,from,to)).filter(s=>s&&(s.opening!==0||s.movements.length));document.getElementById('generalLedger').innerHTML=rows.length?rows.map(s=>'<div class="panel"><b>'+esc(s.account.code+' - '+s.account.name)+'</b><div class="muted">رصيد أول المدة: '+fmt(s.opening)+' ج.م | رصيد آخر المدة: '+fmt(s.closing)+' ج.م</div><div class="table-wrap"><table><tr><th>التاريخ</th><th>رقم القيد</th><th>البيان</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr>'+s.movements.map(m=>'<tr><td>'+m.date+'</td><td>'+esc(m.id)+'</td><td>'+esc(m.description)+'</td><td>'+fmt(m.debit)+'</td><td>'+fmt(m.credit)+'</td><td>'+fmt(m.balance)+'</td></tr>').join('')+'</table></div></div>').join(''):'<p class="empty">لا توجد حركات أو أرصدة للفترة المحددة.</p>'}
+function renderIncome(){const rows=balances(document.getElementById('incfrom').value,document.getElementById('incto').value),rev=rows.filter(a=>a.type==='revenue'&&a.balance!==0),exp=rows.filter(a=>a.type==='expense'&&a.balance!==0),sum=x=>x.reduce((s,a)=>s+a.balance,0),r=sum(rev),e=sum(exp),profit=r-e;const table=(title,list)=>'<h4>'+title+'</h4><div class="table-wrap"><table><tr><th>الحساب</th><th>الرصيد</th></tr>'+list.map(a=>'<tr><td>'+esc(a.code+' - '+a.name)+'</td><td>'+fmt(a.balance)+'</td></tr>').join('')+'</table></div>';document.getElementById('incomeResult').innerHTML='<div class="cards"><div class="metric">إجمالي الإيرادات<b>'+fmt(r)+' ج.م</b></div><div class="metric">إجمالي المصروفات<b>'+fmt(e)+' ج.م</b></div><div class="metric">صافي الربح / الخسارة<b class="'+(profit>=0?'positive':'negative')+'">'+fmt(profit)+' ج.م</b></div></div>'+table('الإيرادات',rev)+table('المصروفات',exp)}
+function renderBalanceSheet(){const date=document.getElementById('bsdate').value,rows=balances('',date),assets=rows.filter(a=>a.type==='asset'&&a.balance!==0),liabs=rows.filter(a=>a.type==='liability'&&a.balance!==0),equity=rows.filter(a=>a.type==='equity'&&a.balance!==0),income=balances('',date),profit=income.filter(a=>a.type==='revenue').reduce((s,a)=>s+a.balance,0)-income.filter(a=>a.type==='expense').reduce((s,a)=>s+a.balance,0),sum=x=>x.reduce((s,a)=>s+a.balance,0),av=sum(assets),lv=sum(liabs),ev=sum(equity),total=lv+ev+profit,diff=av-total;const table=(title,list,totalValue)=>'<h4>'+title+'</h4><div class="table-wrap"><table><tr><th>الحساب</th><th>الرصيد</th></tr>'+list.map(a=>'<tr><td>'+esc(a.code+' - '+a.name)+'</td><td>'+fmt(a.balance)+'</td></tr>').join('')+'<tr><th>الإجمالي</th><th>'+fmt(totalValue)+'</th></tr></table></div>';document.getElementById('balanceSheetResult').innerHTML='<div class="cards"><div class="metric">إجمالي الأصول<b>'+fmt(av)+' ج.م</b></div><div class="metric">الخصوم<b>'+fmt(lv)+' ج.م</b></div><div class="metric">حقوق الملكية<b>'+fmt(ev+profit)+' ج.م</b></div><div class="metric">فرق الموازنة<b class="'+(diff===0?'positive':'negative')+'">'+fmt(diff)+' ج.م</b></div></div>'+table('الأصول',assets,av)+table('الخصوم',liabs,lv)+table('حقوق الملكية',equity,ev)+ '<p>صافي نتيجة النشاط المتراكمة: <b>'+fmt(profit)+' ج.م</b></p><p class="totals">إجمالي الخصوم وحقوق الملكية والنتيجة: '+fmt(total)+' ج.م — '+(diff===0?'القائمة متوازنة':'القائمة بها فرق؛ راجع القيود والحسابات')+'</p>'}
+document.getElementById('refreshTb').onclick=renderTrial;document.getElementById('refreshGl').onclick=renderGeneralLedger;document.getElementById('refreshStatement').onclick=renderStatement;document.getElementById('refreshIncome').onclick=renderIncome;document.getElementById('refreshBalanceSheet').onclick=renderBalanceSheet;
+['tbfrom','tbto'].forEach(id=>document.getElementById(id).addEventListener('change',renderTrial));
+addLine();addLine();render();
+</script><script src="module-cloud.js"></script><script src="cloud-reload-guard.js"></script><script src="cloud-sync.js"></script><script type="module" src="module-initialize.mjs"></script><script type="module" src="ledger-cloud.mjs"></script></div><script id="mizan-menu-navigation">
+(function(){
+ function openHashView(){
+  var id=decodeURIComponent(location.hash.slice(1));if(!id)return;
+  var target=document.getElementById(id);if(!target)return;
+  var view=target.closest('.view');
+  if(view){var vbtn=document.querySelector('[data-v="'+view.id+'"],[data-view="'+view.id+'"]');if(vbtn)vbtn.click();return;}
+  var section=target.closest('.section');
+  if(section){var tbtn=document.querySelector('[data-tab="'+section.id+'"]');if(tbtn)tbtn.click();return;}
+  var direct=document.querySelector('[data-v="'+id+'"],[data-view="'+id+'"],[data-tab="'+id+'"]');if(direct)direct.click();
+ }
+ window.addEventListener('hashchange',openHashView);
+ openHashView();
+})();
+</script><script id="mizan-menu-dismiss">
+(function(){
+ document.addEventListener('click',function(event){
+  var summary=event.target&&event.target.closest?event.target.closest('.mizan-menu summary'):null;
+  document.querySelectorAll('.mizan-menu details[open]').forEach(function(menu){
+   if(!summary||menu!==summary.parentElement)menu.open=false;
+  });
+ },true);
+})();
+</script>
+<script src="app-tabs.js"></script>
+</body></html>

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
+<title id="title">شعار الفتح سمارت</title><desc id="desc">منزل ذكي بخطوط اتصال ودوائر إلكترونية بلوني السماوي والكحلي</desc>
+<defs><linearGradient id="cyan" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#49c9e7"/><stop offset="1" stop-color="#159fc9"/></linearGradient></defs>
+<path d="M16 52 64 15l48 37v42" fill="none" stroke="url(#cyan)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M16 52v36m96-36v16" fill="none" stroke="url(#cyan)" stroke-width="8" stroke-linecap="round"/>
+<circle cx="16" cy="91" r="5" fill="#fff" stroke="#36b7d9" stroke-width="4"/>
+<circle cx="112" cy="74" r="5" fill="#fff" stroke="#36b7d9" stroke-width="4"/>
+<path d="M37 54a38 38 0 0 1 54 0M46 66a25 25 0 0 1 36 0M55 78a12 12 0 0 1 18 0" fill="none" stroke="#37b9dc" stroke-width="6" stroke-linecap="round"/>
+<path d="M17 104h17c8 0 12-5 12-12V84c0-7 5-12 12-12h8m-8 12v16h17c7 0 11-4 11-11V59c0-8 5-13 13-13h5c8 0 13 5 13 13v41" fill="none" stroke="#24215b" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="65" cy="100" r="13" fill="#fff" stroke="#24215b" stroke-width="7"/>
+<circle cx="65" cy="100" r="5" fill="#35b8db"/>
+<path d="M17 104h-1m95-4v5" stroke="#24215b" stroke-width="7" stroke-linecap="round"/>
+<circle cx="16" cy="104" r="4" fill="#24215b"/><circle cx="111" cy="105" r="4" fill="#24215b"/>
+</svg>

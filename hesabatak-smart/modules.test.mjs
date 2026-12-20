@@ -869,6 +869,16 @@ test('production orders validate positive material costs and post a traceable in
  assert.ok(source.includes('Number.isSafeInteger(totalMinor)'), 'production totals must stay inside safe integer accounting limits');
 });
 
+test('manual journal screens reject impossible calendar dates and unsafe lines',()=>{
+ const operations=read('operations.html'),accounting=read('accounting.html');
+ for(const source of [operations,accounting]){
+  assert.ok(source.includes('function validISODate(value)'), 'the screen must define strict calendar-date validation');
+  assert.ok(source.includes('!validISODate(date)'), 'posting must reject invalid dates before mutating the ledger');
+ }
+ assert.ok(operations.includes('Number.isSafeInteger(d)')&&operations.includes('a.active===false'), 'operations posting must reject unsafe totals and inactive accounts');
+ assert.ok(accounting.includes('Number.isSafeInteger(d)')&&accounting.includes('a.active!==false'), 'manual accounting posting must reject unsafe totals and inactive accounts');
+});
+
 test('module permissions are owner-managed, tenant-scoped, and reject edits to an owner account',async()=>{
  const tenantId="tenant-permission-owner",db=moduleCloudDb({tenantId,employeeId:"11111111-1111-4111-8111-111111111111",employeeTenant:tenantId});
  const token=await testCloudToken("owner-1",tenantId,"owner"),headers={Authorization:"Bearer "+token,"Content-Type":"application/json"};

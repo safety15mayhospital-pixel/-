@@ -92,6 +92,7 @@ document.getElementById('jdate').value=new Date().toISOString().slice(0,10);
 function addLine(){const d=document.createElement('div');d.className='line';d.innerHTML='<select class="acc">'+db.accounts.filter(a=>a.active!==false).map(a=>'<option value="'+esc(a.code)+'">'+esc(a.code+' - '+a.name)+'</option>').join('')+'</select><input class="debit" type="number" min="0" step=".01" placeholder="مدين بالجنيه"><input class="credit" type="number" min="0" step=".01" placeholder="دائن بالجنيه"><input class="memo" placeholder="ملاحظة (اختياري)">';d.querySelectorAll('input').forEach(x=>x.oninput=totals);document.getElementById('lines').append(d);totals()}
 function totals(){let d=0,c=0;document.querySelectorAll('.line').forEach(x=>{d+=Math.round(Number(x.querySelector('.debit').value||0)*100);c+=Math.round(Number(x.querySelector('.credit').value||0)*100)});document.getElementById('totals').textContent='المدين: '+fmt(d)+' ج.م | الدائن: '+fmt(c)+' ج.م | الفرق: '+fmt(d-c)+' ج.م';return [d,c]}
 document.getElementById('addline').onclick=addLine;
+function validISODate(value){if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;const parsed=new Date(value+'T00:00:00Z');return Number.isFinite(parsed.getTime())&&parsed.toISOString().slice(0,10)===value}
 document.getElementById('post').onclick=async()=>{
  const beforeState=JSON.stringify(db);
  try{
@@ -104,7 +105,7 @@ document.getElementById('post').onclick=async()=>{
     memo:x.querySelector('.memo').value
    }));
   const [d,c]=totals();
-  if(!date||!description||lines.length<2||d<=0||d!==c||lines.some(x=>(x.debitMinor>0)===(x.creditMinor>0))){
+  if(!validISODate(date)||!description||lines.length<2||!Number.isSafeInteger(d)||!Number.isSafeInteger(c)||d<=0||d!==c||lines.some(x=>!Number.isSafeInteger(x.debitMinor)||x.debitMinor<0||!Number.isSafeInteger(x.creditMinor)||x.creditMinor<0||(x.debitMinor>0)===(x.creditMinor>0))||lines.some(x=>!db.accounts.some(a=>a.code===x.accountCode&&a.active!==false))){
    alert('راجع التاريخ والبيان والأسطر. يجب أن يحتوي القيد على سطرين على الأقل وأن يتساوى المدين والدائن، وكل سطر مدين أو دائن فقط.');
    return;
   }

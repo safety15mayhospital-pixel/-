@@ -200,7 +200,7 @@ test('failed sales or purchase return processing restores the pre-return local l
 
 test('cloud auto-sync polling starts after login and stops on logout or expired session', () => {
   const cloud = read('cloud-sync.js');
-  assert.ok(cloud.includes('function startPolling(){if(token&&!pollTimer)pollTimer=setInterval(()=>sync(true),15000)}'), 'login should start one 15-second polling timer');
+  assert.ok(cloud.includes('function startPolling(){if(token&&!pollTimer)pollTimer=setInterval(()=>{if(!document.hidden)sync(true)},15000)}'), 'login should start one 15-second polling timer');
   assert.ok(cloud.includes('function stopPolling(){if(pollTimer){clearInterval(pollTimer);pollTimer=null}}'), 'polling timer should be safely stoppable');
   assert.ok(cloud.includes('sync(true);startPolling()}'), 'successful login or registration should start automatic sync');
   assert.ok(cloud.includes("sessionStorage.removeItem('hesabatak_cloud_token_v1');stopPolling();connected();state('انتهت الجلسة"), 'expired sessions should stop polling');

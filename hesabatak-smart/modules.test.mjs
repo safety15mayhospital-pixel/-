@@ -56,6 +56,7 @@ test('operations page exposes a guarded quotation-to-sales-order-to-invoice work
     assert.ok(html.includes(token), `missing quotation workflow behavior: ${token}`);
   }
   assert.ok(html.includes('operations.html#quotations'), 'main operations menu must link to quotations');
+  assert.ok(html.includes("document.getElementById('saveQuote').onclick=saveQuotation"), 'quotation form must be wired to its save action');
   assert.ok(html.includes('async function syncCloudMutation(beforeSnapshot,afterSnapshot)'), 'quotation writes must use the guarded cloud sync helper');
 });
 

@@ -1703,13 +1703,13 @@ test('legacy cloud sync validates the Worker URL before sending a bearer token',
   const cloud = read('cloud-sync.js');
   const start = cloud.indexOf('function apiBase()');
   const requestStart = cloud.indexOf('async function request(', start);
-  const requestEnd = cloud.indexOf('\\nfunction connected()', requestStart);
+  const requestEnd = cloud.indexOf('\nfunction connected()', requestStart);
   assert.ok(start >= 0 && requestStart > start && requestEnd > requestStart, 'cloud sync must expose a dedicated URL validator and request function');
   const apiSource = cloud.slice(start, requestStart);
   const requestSource = cloud.slice(requestStart, requestEnd);
   const createRequest = (api, token, fetchImpl) => new Function(
     'api', 'token', 'fetch', 'URL',
-    apiSource + '\\n' + requestSource + '\\nreturn request;'
+    apiSource + '\n' + requestSource + '\nreturn request;'
   )(api, token, fetchImpl, URL);
   const apiBase = new Function('api', 'URL', apiSource + '; return apiBase()');
   assert.equal(apiBase('https://cloud.example/worker/', URL), 'https://cloud.example/worker');
@@ -1741,6 +1741,7 @@ test('legacy cloud sync validates the Worker URL before sending a bearer token',
   assert.equal(captured.options.credentials, 'omit');
   assert.equal(captured.options.cache, 'no-store');
 });
+
 test('cloud restore message explains how to preserve an unsubmitted local draft', () => {
   const cloud = read('cloud-sync.js');
   assert.ok(cloud.includes('انسخ تفاصيله خارجها قبل التحديث'), 'cloud restore must explain that active drafts should be copied before refreshing');

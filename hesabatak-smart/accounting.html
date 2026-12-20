@@ -88,7 +88,7 @@ td,th{border-color:#eadcb7!important}
 <section id="branches" class="view">
  <div class="panel">
   <h3>مقارنة الفروع</h3>
-  <p class="muted">مقارنة محاسبية للمالك فقط من القيود المرحلة. الأرقام بالجنيه، وتُحسب من حسابات كل فرع معًا دون السماح بالتعديل من هذا العرض.</p>
+  <p class="muted">مقارنة محاسبية للمالك فقط من القيود المرحلة. الإيرادات والمصروفات وصافي الربح تخص الفترة المختارة؛ الأصول والخصوم وحقوق الملكية والربح المتراكم أرصدة حتى نهاية الفترة. الأرقام بالجنيه، والتقرير للقراءة فقط.</p>
   <div class="report-filters">
    <div class="field"><label>من تاريخ</label><input id="branchCompareFrom" type="date"></div>
    <div class="field"><label>إلى تاريخ</label><input id="branchCompareTo" type="date"></div>
@@ -347,15 +347,16 @@ function renderBranchComparison(){
  if(!all){result.innerHTML='<p class="empty">اختر «كل الفروع — عرض إجمالي» من قائمة الفرع النشط لعرض المقارنة.</p>';status.textContent='التقرير للقراءة فقط ولا يغيّر أي حركة.';return}
  const from=document.getElementById('branchCompareFrom')?.value||'',to=document.getElementById('branchCompareTo')?.value||'';
  if(from&&to&&from>to){result.innerHTML='<p class="empty">تاريخ البداية يجب أن يكون قبل تاريخ النهاية.</p>';status.textContent='';return}
- const report=window.HesabatakBranchContext.summarizeBranches(db,from,to),rows=report.branches;
- const total=report.totals;
- const cell=(value)=>'<td>'+fmt(value)+'</td>';
- const rowMarkup=row=>'<tr><td>'+esc(row.code)+'</td><td>'+esc(row.name)+'</td><td>'+row.entries.toLocaleString('ar-EG')+'</td>'+cell(row.revenueMinor)+cell(row.expenseMinor)+'<td class="'+(row.profitMinor>=0?'positive':'negative')+'">'+fmt(row.profitMinor)+'</td>'+cell(row.assetsMinor)+cell(row.liabilitiesMinor)+cell(row.equityMinor)+'<td class="'+(row.balanceDifferenceMinor===0?'positive':'negative')+'">'+fmt(row.balanceDifferenceMinor)+(row.balanceDifferenceMinor===0?' — متوازن':' — راجع')+'</td></tr>';
- const totalRow='<tr><th colspan="2">إجمالي الشركة</th><th>'+total.entries.toLocaleString('ar-EG')+'</th>'+cell(total.revenueMinor)+cell(total.expenseMinor)+'<th class="'+(total.profitMinor>=0?'positive':'negative')+'">'+fmt(total.profitMinor)+'</th>'+cell(total.assetsMinor)+cell(total.liabilitiesMinor)+cell(total.equityMinor)+'<th class="'+(total.balanceDifferenceMinor===0?'positive':'negative')+'">'+fmt(total.balanceDifferenceMinor)+(total.balanceDifferenceMinor===0?' — متوازن':' — راجع')+'</th></tr>';
- result.innerHTML=rows.length?'<table><thead><tr><th>كود الفرع</th><th>الفرع</th><th>عدد القيود</th><th>الإيرادات</th><th>المصروفات</th><th>صافي الربح / الخسارة</th><th>الأصول</th><th>الخصوم</th><th>حقوق الملكية</th><th>فرق الموازنة</th></tr></thead><tbody>'+rows.map(rowMarkup).join('')+totalRow+'</tbody></table>':'<p class="empty">لا توجد فروع نشطة لعرضها.</p>';
- const statusText='تم احتساب '+rows.length+' فرع من القيود المرحلة'+(from||to?' خلال الفترة المحددة':'')+'. هذا التقرير للقراءة فقط.';
+ const report=window.HesabatakBranchContext.summarizeBranches(db,from,to),rows=report.branches,total=report.totals;
+ const cell=value=>'<td>'+fmt(value)+'</td>';
+ const diffCell=row=>'<td class="'+(row.balanceDifferenceMinor===0?'positive':'negative')+'">'+fmt(row.balanceDifferenceMinor)+(row.balanceDifferenceMinor===0?' — متوازن':' — راجع')+'</td>';
+ const rowMarkup=row=>'<tr><td>'+esc(row.code)+'</td><td>'+esc(row.name)+'</td><td>'+row.entries.toLocaleString('ar-EG')+'</td>'+cell(row.revenueMinor)+cell(row.expenseMinor)+'<td class="'+(row.profitMinor>=0?'positive':'negative')+'">'+fmt(row.profitMinor)+'</td>'+cell(row.assetsMinor)+cell(row.liabilitiesMinor)+cell(row.equityMinor)+cell(row.accumulatedProfitMinor)+diffCell(row)+'</tr>';
+ const totalRow='<tr><th colspan="2">إجمالي الشركة</th><th>'+total.entries.toLocaleString('ar-EG')+'</th>'+cell(total.revenueMinor)+cell(total.expenseMinor)+'<th class="'+(total.profitMinor>=0?'positive':'negative')+'">'+fmt(total.profitMinor)+'</th>'+cell(total.assetsMinor)+cell(total.liabilitiesMinor)+cell(total.equityMinor)+cell(total.accumulatedProfitMinor)+diffCell(total)+'</tr>';
+ result.innerHTML=rows.length?'<table><thead><tr><th>كود الفرع</th><th>الفرع</th><th>عدد القيود</th><th>إيرادات الفترة</th><th>مصروفات الفترة</th><th>صافي نتيجة الفترة</th><th>الأصول حتى النهاية</th><th>الخصوم حتى النهاية</th><th>حقوق الملكية حتى النهاية</th><th>الربح المتراكم</th><th>فرق الموازنة</th></tr></thead><tbody>'+rows.map(rowMarkup).join('')+totalRow+'</tbody></table>':'<p class="empty">لا توجد فروع نشطة لعرضها.</p>';
+ const statusText='تم احتساب '+rows.length+' فرع من القيود المرحلة'+(from||to?' خلال الفترة المحددة':'')+'. الإيرادات والمصروفات حركة الفترة؛ الأصول والخصوم والربح المتراكم حتى تاريخ النهاية. التقرير للقراءة فقط.';
  document.getElementById('branchCompareStatus').textContent=statusText;
 }
+
 function renderTrial(){const rows=balances(document.getElementById('tbfrom')?.value||'',document.getElementById('tbto')?.value||'').filter(a=>a.balance!==0);const td=rows.reduce((s,a)=>s+a.netDebit,0),tc=rows.reduce((s,a)=>s+a.netCredit,0);document.getElementById('trial').innerHTML=rows.length?'<table><tr><th>كود الحساب</th><th>الحساب</th><th>مدين</th><th>دائن</th></tr>'+rows.map(a=>'<tr><td>'+esc(a.code)+'</td><td>'+esc(a.name)+'</td><td>'+fmt(a.netDebit)+'</td><td>'+fmt(a.netCredit)+'</td></tr>').join('')+'</table>':'<p class="empty">لا توجد أرصدة في الفترة المحددة.</p>';document.getElementById('trialtotal').textContent='إجمالي المدين: '+fmt(td)+' — إجمالي الدائن: '+fmt(tc)+' — '+(td===tc?'الميزان متوازن':'يوجد فرق')}
 function fillStatementAccounts(){const el=document.getElementById('statementAccount');if(!el)return;const selected=el.value;el.innerHTML=db.accounts.map(a=>'<option value="'+esc(a.code)+'">'+esc(a.code+' - '+a.name)+'</option>').join('');if(db.accounts.some(a=>a.code===selected))el.value=selected}
 function accountStatement(code,from='',to=''){const a=db.accounts.find(x=>x.code===code);if(!a)return null;const sign=normal(a.type);let opening=0;entriesBetween().filter(e=>from&&e.date<from).forEach(e=>e.lines.forEach(l=>{if(l.accountCode===code)opening+=(l.debitMinor-l.creditMinor)*sign}));let running=opening;const movements=entriesBetween(from,to).flatMap(e=>e.lines.filter(l=>l.accountCode===code).map(l=>({date:e.date,id:e.id,description:e.description,memo:l.memo||'',debit:l.debitMinor,credit:l.creditMinor}))).sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id)).map(m=>{running+=(m.debit-m.credit)*sign;return {...m,balance:running}});return {account:a,opening,movements,closing:running}}

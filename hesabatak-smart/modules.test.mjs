@@ -2324,3 +2324,42 @@ test('an empty local workspace binds to the signed-in tenant only when the remot
   const ready=cloud.indexOf("state('متصل — لا توجد بيانات بعد')",localDataBlock);
   assert.ok(remoteEmpty>=0&&localDataBlock>remoteEmpty&&binding>localDataBlock&&ready>binding,'tenant binding must happen after non-empty local data is blocked and only on an empty remote workspace');
 });
+
+test('module cloud client reads the owner-only legacy bundle without mutating local tenant binding', async () => {
+  let captured;
+  const client = createModuleCloudHarness(async (url, options) => {
+    captured = { url, options };
+    return { ok: true, json: async () => ({
+      revision: 7,
+      companyId: 'tenant-client-read',
+      payload: { simple: { entries: [] }, ledger: { accounts: [] } }
+    }) };
+  }, tenantTestToken('tenant-client-read'));
+  const result = await client.readLegacyCompany();
+  assert.equal(result.revision, 7);
+  assert.deepEqual(result.payload, { simple: { entries: [] }, ledger: { accounts: [] } });
+  assert.equal(captured.url, 'https://cloud.example/api/data');
+  assert.equal(captured.options.method, 'GET');
+  assert.equal(client.tenantStatus().unbound, true, 'a read alone must not bind the local device');
+});
+
+test('module cloud client validates the legacy company package shape', async () => {
+  const client = createModuleCloudHarness(async () => ({
+    ok: true, json: async () => ({ revision: -1, payload: [] })
+  }), tenantTestToken('tenant-client-invalid'));
+  await assert.rejects(client.readLegacyCompany(), /غير صالحة/);
+});
+
+test('new-device download requires all modules or none, backs up before replacing local storage, and records the company baseline', () => {
+  const source = read('module-history.mjs');
+  assert.ok(source.includes('cloud.readLegacyCompany()'));
+  assert.ok(source.includes('Promise.all(WRITABLE.map(module => cloud.read(module)))'));
+  assert.ok(source.includes('initializedCount !== 0 && initializedCount !== WRITABLE.length'));
+  assert.ok(source.includes('mergeLegacyLedger(remoteModules)'));
+  assert.ok(source.includes('legacy?.payload?.ledger'));
+  assert.ok(source.indexOf('localStorage.setItem(backupKey') < source.indexOf('localStorage.setItem(SIMPLE_KEY'));
+  assert.ok(source.includes('globalThis.localStorage.setItem(BASELINE_KEY, JSON.stringify(nextSnapshot))'));
+  assert.ok(source.includes('globalThis.sessionStorage.setItem(REVISION_KEY, String(legacy?.revision ?? 0))'));
+  assert.ok(source.includes('cloud.markLocalTenant()'));
+  assert.ok(source.includes('localTenant: globalThis.localStorage.getItem(LOCAL_TENANT_KEY)'));
+});

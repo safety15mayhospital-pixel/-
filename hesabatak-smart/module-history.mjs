@@ -8,6 +8,10 @@ const MODULES = Object.freeze([
 ]);
 const LEDGER_KEY = 'hesabatak_double_entry_v1';
 const SIMPLE_KEY = 'hesabatak_smart_v1';
+const LOCAL_TENANT_KEY = 'hesabatak_local_data_tenant_v1';
+const TENANT_KEY = 'hesabatak_cloud_tenant_v1';
+const BASELINE_KEY = 'hesabatak_cloud_baseline_v1';
+const REVISION_KEY = 'hesabatak_cloud_revision_v1';
 const WRITABLE = MODULES.map(([key]) => key);
 
 function canonical(value) {
@@ -53,7 +57,13 @@ if (doc?.body && !doc.getElementById('hsmModuleHistoryPanel')) {
   const status = element(doc, 'span', 'اختر الوحدة ثم اعرض إصداراتها.');
   status.id = 'hsmModuleHistoryStatus';
   status.setAttribute('role', 'status');
-  controls.append(select, loadButton, status);
+  const downloadButton = element(doc, 'button', 'تنزيل بيانات الشركة إلى هذا الجهاز');
+  downloadButton.type = 'button';
+  downloadButton.className = 'primary';
+  const downloadStatus = element(doc, 'span', 'للـمالك: تنزيل الوحدات الثماني وربط هذا الجهاز بعد حفظ نسخة محلية.');
+  downloadStatus.id = 'hsmCompanyDownloadStatus';
+  downloadStatus.setAttribute('role', 'status');
+  controls.append(downloadButton, select, loadButton, status, downloadStatus);
   const wrap = element(doc, 'div');
   wrap.style.cssText = 'overflow:auto;margin-top:10px';
   const table = element(doc, 'table');
@@ -196,6 +206,132 @@ if (doc?.body && !doc.getElementById('hsmModuleHistoryPanel')) {
       loadButton.disabled = false;
     }
   }
+
+  async function downloadCompanyToDevice() {
+    const cloud = globalThis.HesabatakModuleCloud;
+    const guard = globalThis.HesabatakCloudReloadGuard;
+    if (!cloud || typeof cloud.read !== 'function' || typeof cloud.readLegacyCompany !== 'function' ||
+        typeof cloud.markLocalTenant !== 'function' || typeof cloud.tenantStatus !== 'function') {
+      downloadStatus.textContent = 'مكوّن تنزيل بيانات الشركة غير متاح. حدّث الصفحة.';
+      return;
+    }
+    if (!guard || typeof guard.hasInteracted !== 'function' || guard.hasInteracted()) {
+      downloadStatus.textContent = 'افتح صفحة جديدة قبل التنزيل؛ توجد إدخالات أو تفاعلات على بيانات العمل الحالية.';
+      return;
+    }
+    const binding = cloud.tenantStatus();
+    if (!binding.sessionTenant) {
+      downloadStatus.textContent = 'سجّل الدخول إلى الشركة أولًا.';
+      return;
+    }
+    const localHasData = Boolean(globalThis.localStorage.getItem(LEDGER_KEY) ||
+      globalThis.localStorage.getItem(SIMPLE_KEY));
+    const confirmed = typeof globalThis.confirm === 'function' &&
+      globalThis.confirm(
+        'سيتم تنزيل بيانات الشركة الحالية إلى هذا المتصفح واستبدال دفتره المحلي بعد حفظ نسخة أمان. ' +
+        (binding.mismatch ? 'البيانات المحلية الحالية مرتبطة بشركة أخرى. ' : '') +
+        (localHasData ? 'توجد بيانات محفوظة على هذا الجهاز. ' : '') +
+        'لن يتم تعديل بيانات الشركة على الخادم. هل تريد المتابعة؟'
+      );
+    if (!confirmed) return;
+
+    downloadButton.disabled = true;
+    try {
+      downloadStatus.textContent = 'جارٍ قراءة بيانات الشركة والوحدات الثماني...';
+      let legacy = null;
+      try {
+        legacy = await cloud.readLegacyCompany();
+      } catch (error) {
+        if (error?.status !== 404) throw error;
+      }
+      const snapshots = await Promise.all(WRITABLE.map(module => cloud.read(module)));
+      const byModule = new Map(snapshots.map(snapshot => [snapshot.module, snapshot]));
+      if (snapshots.length !== WRITABLE.length || WRITABLE.some(module => !byModule.has(module))) {
+        throw new Error('استجابة الوحدات غير مكتملة؛ لم يتم تغيير بيانات هذا الجهاز.');
+      }
+      const revisions = snapshots.map(snapshot => snapshot.revision);
+      if (revisions.some(revision => !Number.isSafeInteger(revision) || revision < 0)) {
+        throw new Error('أحد إصدارات الوحدات غير صالح؛ لم يتم تغيير بيانات هذا الجهاز.');
+      }
+      const initializedCount = revisions.filter(revision => revision > 0).length;
+      if (initializedCount !== 0 && initializedCount !== WRITABLE.length) {
+        throw new Error('الوحدات السحابية مهيأة جزئيًا فقط. أوقفنا التنزيل حتى لا تحصل على دفتر ناقص؛ يلزم إكمال التهيئة أو ترحيل البيانات أولًا.');
+      }
+
+      let downloadedLedger = null;
+      if (initializedCount === WRITABLE.length) {
+        const remoteModules = Object.fromEntries(snapshots.map(snapshot => [snapshot.module, snapshot.payload]));
+        downloadedLedger = mergeLegacyLedger(remoteModules);
+      } else if (legacy?.payload?.ledger !== undefined) {
+        downloadedLedger = legacy.payload.ledger;
+      }
+      const downloadedSimple = legacy?.payload?.simple ?? null;
+      const nextSnapshot = { simple: downloadedSimple, ledger: downloadedLedger };
+
+      if (guard.hasInteracted()) {
+        throw new Error('تم رصد إدخال عمل أثناء تنزيل البيانات. لم نغيّر التخزين المحلي؛ افتح صفحة جديدة وحاول مجددًا.');
+      }
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-') + '-' + Date.now();
+      const backupKey = 'hesabatak_company_download_backup_' + stamp;
+      const previous = {
+        simple: globalThis.localStorage.getItem(SIMPLE_KEY),
+        ledger: globalThis.localStorage.getItem(LEDGER_KEY),
+        localTenant: globalThis.localStorage.getItem(LOCAL_TENANT_KEY),
+        tenant: globalThis.localStorage.getItem(TENANT_KEY),
+        baseline: globalThis.localStorage.getItem(BASELINE_KEY),
+        revision: globalThis.sessionStorage.getItem(REVISION_KEY)
+      };
+      const backup = {
+        version: 1,
+        createdAt: new Date().toISOString(),
+        destinationTenant: binding.sessionTenant,
+        source: initializedCount === WRITABLE.length ? 'module-data' : 'legacy-app-data',
+        moduleRevisions: Object.fromEntries(snapshots.map(snapshot => [snapshot.module, snapshot.revision])),
+        ...previous
+      };
+      globalThis.localStorage.setItem(backupKey, JSON.stringify(backup));
+
+      try {
+        if (nextSnapshot.simple === null) globalThis.localStorage.removeItem(SIMPLE_KEY);
+        else globalThis.localStorage.setItem(SIMPLE_KEY, JSON.stringify(nextSnapshot.simple));
+        if (nextSnapshot.ledger === null) globalThis.localStorage.removeItem(LEDGER_KEY);
+        else globalThis.localStorage.setItem(LEDGER_KEY, JSON.stringify(nextSnapshot.ledger));
+        cloud.markLocalTenant();
+        globalThis.localStorage.setItem(TENANT_KEY, binding.sessionTenant);
+        globalThis.localStorage.setItem(BASELINE_KEY, JSON.stringify(nextSnapshot));
+        globalThis.sessionStorage.setItem(REVISION_KEY, String(legacy?.revision ?? 0));
+      } catch (error) {
+        try {
+          if (previous.simple === null) globalThis.localStorage.removeItem(SIMPLE_KEY);
+          else globalThis.localStorage.setItem(SIMPLE_KEY, previous.simple);
+          if (previous.ledger === null) globalThis.localStorage.removeItem(LEDGER_KEY);
+          else globalThis.localStorage.setItem(LEDGER_KEY, previous.ledger);
+          if (previous.localTenant === null) globalThis.localStorage.removeItem(LOCAL_TENANT_KEY);
+          else globalThis.localStorage.setItem(LOCAL_TENANT_KEY, previous.localTenant);
+          if (previous.tenant === null) globalThis.localStorage.removeItem(TENANT_KEY);
+          else globalThis.localStorage.setItem(TENANT_KEY, previous.tenant);
+          if (previous.baseline === null) globalThis.localStorage.removeItem(BASELINE_KEY);
+          else globalThis.localStorage.setItem(BASELINE_KEY, previous.baseline);
+          if (previous.revision === null) globalThis.sessionStorage.removeItem(REVISION_KEY);
+          else globalThis.sessionStorage.setItem(REVISION_KEY, previous.revision);
+        } catch {
+          throw new Error('تعذر تحديث التخزين المحلي واسترجاع إحدى القيم السابقة. احتفظ بنسخة الأمان: ' + backupKey + ' ولا تحفظ عمليات جديدة.');
+        }
+        throw new Error('تعذر تنزيل البيانات محليًا؛ أعدنا التخزين السابق. احتفظ بنسخة الأمان: ' + backupKey + '. السبب: ' + (error?.message || 'مساحة التخزين غير كافية.'));
+      }
+
+      downloadStatus.textContent = 'تم تنزيل بيانات الشركة وربط الجهاز بها. حُفظت نسخة أمان محلية باسم ' + backupKey + '. سيتم تحديث الصفحة.';
+      globalThis.location?.reload?.();
+    } catch (error) {
+      downloadStatus.textContent = error?.status === 403
+        ? 'تنزيل الحزمة الكاملة متاح لمالك الشركة فقط. لم يتم تغيير البيانات المحلية.'
+        : (error?.message || 'تعذر تنزيل بيانات الشركة. لم يتم تغيير البيانات المحلية.');
+    } finally {
+      downloadButton.disabled = false;
+    }
+  }
+
+  downloadButton.addEventListener('click', downloadCompanyToDevice);
 
   loadButton.addEventListener('click', loadVersions);
 }

@@ -96,7 +96,7 @@ test('guide documents the purchase order, receipt and supplier invoice controls'
   assert.ok(guide.includes('operations.html#purchases'));
   assert.ok(guide.includes('عند وصول البضاعة'));
   assert.ok(guide.includes('بضاعة مستلمة غير مفوترة'));
-  assert.ok(guide.includes('لا تضيف المخزون مرة ثانية'));
+  assert.ok(guide.includes('ولا تُضاف الكمية للمخزون مرة ثانية'));
 });
 
 test('home page links to every existing major module without changing its data key', () => {

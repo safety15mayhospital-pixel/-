@@ -3107,6 +3107,30 @@ test('production orders and factory costs use branch-specific identifiers', () =
   assert.ok(production.includes("nextScopedRecordId('PRD',db.productionOrders,6)"));
   assert.ok(production.includes("nextScopedRecordId('FC',db.factoryCosts,5)"));
 });
+
+test('CRM, purchasing, HR and fixed-asset records use branch-specific IDs', () => {
+  const operations = read('operations.html');
+  for (const token of [
+    "nextScopedRecordId('LEAD',db.crmLeads,6)",
+    "nextScopedRecordId('TASK',db.crmTasks,6)",
+    "nextScopedRecordId('SRV',db.serviceTickets,6)",
+    "nextScopedRecordId('ACT',db.crmInteractions,6)",
+    "nextScopedRecordId('Q',db.quotations,6)",
+    "nextScopedRecordId('SO',db.salesOrders,6)",
+    "nextScopedRecordId('REQ',db.purchaseRequisitions,6)",
+    "nextScopedRecordId('SQ',db.supplierQuotes,6)",
+    "nextScopedRecordId('PO',db.purchaseOrders,6)",
+    "nextScopedRecordId('PRC',db.purchaseReceipts,6)",
+    "nextScopedRecordId('WH',db.warehouses,6)"
+  ]) assert.ok(operations.includes(token), 'operations must use ' + token);
+  const accounting = read('accounting.html');
+  for (const token of [
+    "nextScopedRecordId('HR',db.hrEmployees,6)",
+    "nextScopedRecordId('FA',db.fixedAssets,6)",
+    "nextScopedRecordId('FAD',db.fixedAssetDepreciations,6)",
+    "nextScopedRecordId('FADSP',db.fixedAssetDisposals,6)"
+  ]) assert.ok(accounting.includes(token), 'accounting must use ' + token);
+});
 test('date defaults use the local calendar date instead of UTC', () => {
   const operations = read('operations.html');
   const start = operations.indexOf('function localISODate(');

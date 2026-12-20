@@ -3625,6 +3625,18 @@ test('new-device download requires all modules or none, backs up before replacin
   assert.ok(source.includes('source: globalThis.localStorage.getItem(SOURCE_KEY)'));
 });
 
+test('branch cost migration documents the historical average-cost limitation and device download process', () => {
+  const readme = read('README.md');
+  const guide = read('guide.html');
+  const cloud = read('cloud/README.md');
+  assert.ok(readme.includes('لا تحتوي على تكلفة سابقة مستقلة لكل فرع'));
+  assert.ok(guide.includes('يبدأ كل فرع قديم من متوسط التكلفة العام القديم'));
+  assert.ok(cloud.includes('لا يمكن استنتاج تكلفة تاريخية مختلفة لكل فرع'));
+  assert.ok(readme.includes('زر «تنزيل بيانات الشركة إلى هذا الجهاز»'));
+  assert.ok(guide.includes('جهاز جديد أو جهاز يستخدمه أكثر من شخص'));
+  assert.ok(cloud.includes('إذا أعاد الخادم 403 للموظف'));
+});
+
 test('POS and production pages expose the server-filtered employee download flow', () => {
   for (const page of ['pos.html', 'production.html']) {
     assert.ok(read(page).includes('<script type="module" src="module-history.mjs"></script>'), page + ' must expose the safe data download action');

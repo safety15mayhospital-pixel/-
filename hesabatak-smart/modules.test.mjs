@@ -243,6 +243,140 @@ test('guide documents HR attendance and the basic payroll approval and payment s
   assert.ok(guide.includes('التأمينات الاجتماعية'));
 });
 
+test('shared branch context loads the signed-in tenant branch list and scopes new records by active branch', async () => {
+  const local = new Map([['afs_active_branch_v1:tenant-branch-context', 'NORTH']]);
+  const session = new Map([['hesabatak_cloud_token_v1', tenantTestToken('tenant-branch-context')]]);
+  const events = [];
+  const document = {
+    readyState: 'loading',
+    addEventListener() {},
+    getElementById() { return null; },
+    querySelector() { return null; },
+  };
+  const window = {
+    dispatchEvent(event) { events.push(event); },
+    addEventListener() {},
+  };
+  let captured;
+  const context = {
+    window,
+    document,
+    URL,
+    atob,
+    CustomEvent: class CustomEvent {
+      constructor(type, options = {}) { this.type = type; this.detail = options.detail; }
+    },
+    sessionStorage: {
+      getItem(key) { return session.has(key) ? session.get(key) : null; },
+      setItem(key, value) { session.set(key, String(value)); },
+      removeItem(key) { session.delete(key); },
+    },
+    localStorage: {
+      getItem(key) { return local.has(key) ? local.get(key) : null; },
+      setItem(key, value) { local.set(key, String(value)); },
+      removeItem(key) { local.delete(key); },
+    },
+    fetch: async (url, options) => {
+      captured = { url, options };
+      return {
+        ok: true,
+        json: async () => ({
+          branches: [
+            { id: 'branch-main', code: 'MAIN', name: 'الرئيسي', is_main: 1, is_active: 1 },
+            { id: 'branch-north', code: 'NORTH', name: 'الشمال', is_main: 0, is_active: 1 },
+            { id: 'branch-paused', code: 'PAUSED', name: 'موقوف', is_main: 0, is_active: 0 },
+          ],
+        }),
+      };
+    },
+  };
+  runInNewContext(read('branch-context.js'), context);
+  const branches = window.HesabatakBranchContext;
+  assert.ok(branches, 'branch context API must be exposed');
+  const refreshed = await branches.refresh();
+  assert.equal(refreshed.ok, true);
+  assert.equal(captured.url, 'https://hesabatak-smart-db.safety15mayhospital.workers.dev/api/branches');
+  assert.equal(captured.options.headers.Authorization, 'Bearer ' + session.get('hesabatak_cloud_token_v1'));
+  assert.equal(branches.getActiveCode(), 'NORTH', 'saved branch choice must be restored after tenant branch refresh');
+  assert.ok(events.some(event => event.type === 'afs-branch-change' && event.detail.code === 'NORTH'));
+  assert.equal(branches.setActive('PAUSED'), false, 'inactive branches cannot be selected');
+
+  const db = {
+    entries: [{ id: 'JE-OLD' }],
+    documents: [{ id: 'INV-OLD' }],
+    warehouses: [
+      { id: 'WH-MAIN', name: 'المخزن الرئيسي', active: true },
+      { id: 'WH-NORTH', name: 'مخزن الشمال', branchCode: 'NORTH', active: true },
+    ],
+  };
+  branches.bindDatabase(db);
+  db.entries.push({ id: 'JE-NORTH' });
+  db.documents.push({ id: 'INV-NORTH' });
+  db.warehouses.push({ id: 'WH-NORTH-2', name: 'مخزن شمال إضافي', active: true });
+  branches.prepareSave(db);
+
+  assert.equal(db.entries[0].branchCode, 'MAIN', 'legacy entries must remain in the main branch');
+  assert.equal(db.documents[0].branchCode, 'MAIN', 'legacy invoices must remain in the main branch');
+  assert.equal(db.entries[1].branchCode, 'NORTH', 'new entries inherit the active branch');
+  assert.equal(db.documents[1].branchCode, 'NORTH', 'new invoices inherit the active branch');
+  assert.equal(db.warehouses[2].branchCode, 'NORTH', 'new warehouses inherit the active branch');
+  assert.deepEqual(branches.filter(db.entries).map(entry => entry.id), ['JE-NORTH']);
+  assert.deepEqual(branches.visibleWarehouseList(db).map(warehouse => warehouse.id), ['WH-NORTH', 'WH-NORTH-2']);
+  assert.equal(branches.branchQty({ warehouseQty: { 'WH-MAIN': 50, 'WH-NORTH': 8, 'WH-NORTH-2': 4 } }, db), 12);
+
+  branches.recordSaved(db);
+  assert.equal(branches.setActive('MAIN'), true);
+  assert.deepEqual(branches.filter(db.entries).map(entry => entry.id), ['JE-OLD']);
+  assert.equal(local.get('afs_active_branch_v1:tenant-branch-context'), 'MAIN');
+});
+
+test('branch context remains usable offline and legacy records default to MAIN', async () => {
+  const local = new Map();
+  const session = new Map();
+  const document = { readyState: 'loading', addEventListener() {}, getElementById() { return null; }, querySelector() { return null; } };
+  const window = { dispatchEvent() {}, addEventListener() {} };
+  const context = {
+    window, document, URL, atob, CustomEvent: class CustomEvent { constructor(type, options = {}) { this.type = type; this.detail = options.detail; } },
+    sessionStorage: { getItem: key => session.get(key) || null, setItem: (key, value) => session.set(key, String(value)) },
+    localStorage: { getItem: key => local.has(key) ? local.get(key) : null, setItem: (key, value) => local.set(key, String(value)) },
+    fetch: async () => { throw new Error('offline'); },
+  };
+  runInNewContext(read('branch-context.js'), context);
+  const branches = window.HesabatakBranchContext;
+  const first = await branches.refresh();
+  assert.equal(first.reason, 'offline');
+  const second = await branches.refresh();
+  assert.equal(second.reason, 'offline', 'offline refresh must not leave a rejected or stale refresh promise');
+  const db = { entries: [{ id: 'JE-LEGACY' }] };
+  branches.bindDatabase(db);
+  db.entries.push({ id: 'JE-NEW' });
+  branches.prepareSave(db);
+  assert.deepEqual(db.entries.map(entry => entry.branchCode), ['MAIN', 'MAIN']);
+});
+
+test('branch selection is wired into accounting, operations, POS, production and team pages', () => {
+  const pages = ['accounting.html', 'operations.html', 'pos.html', 'production.html', 'team.html'];
+  for (const page of pages) {
+    const html = read(page);
+    assert.ok(html.includes('branch-context.js'), page + ' must load shared branch context');
+  }
+  const accounting = read('accounting.html');
+  const operations = read('operations.html');
+  const pos = read('pos.html');
+  const production = read('production.html');
+  assert.ok(accounting.includes('HesabatakBranchContext?.prepareSave(db)'));
+  assert.ok(accounting.includes('HesabatakBranchContext.isCurrent(e)'));
+  assert.ok(accounting.includes('branchPayrollRuns'));
+  assert.ok(operations.includes('HesabatakBranchContext.visibleWarehouseList(db)'));
+  assert.ok(operations.includes('const branchDocuments='));
+  assert.ok(operations.includes('HesabatakBranchContext.filter(db.returns)'));
+  assert.ok(operations.includes('const branchLeads='));
+  assert.ok(pos.includes('HesabatakBranchContext.filter(db.posSessions)'));
+  assert.ok(pos.includes('HesabatakBranchContext.isCurrent(d)'));
+  assert.ok(production.includes('const branchOrders='));
+  assert.ok(production.includes('HesabatakBranchContext.filter(db.factoryCosts)'));
+});
+
 test('branch registry migration seeds one main branch and creates one for new tenants', () => {
   const migration = read('cloud/migrations/0008_tenant_branches.sql');
   const pythonTests = read('cloud/tests/test_migrations.py');

@@ -690,7 +690,7 @@ test('cloud login query excludes deactivated employees', () => {
 test('cloud team page provides its own owner login and keeps cloud employee administration outside local PIN-only panels', () => {
   const page = read('team.html');
   assert.ok(page.includes('id="cloudStaffLogin"'));
-  assert.ok(page.includes("fetch(api()+path"));
+  assert.ok(page.includes("fetch(base+path"));
   assert.ok(page.includes("'/api/login'"));
   assert.ok(page.includes("'/api/users'"));
   assert.ok(page.includes("'/api/users/'+encodeURIComponent(user.id)"));

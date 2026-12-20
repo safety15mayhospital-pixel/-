@@ -1,0 +1,316 @@
+"""SQLite regression tests for the Cloudflare D1 schema and atomic writes.
+
+These tests apply the repository migration SQL to an in-memory database only.
+They never connect to Cloudflare or read/write production data.
+"""
+from pathlib import Path
+import sqlite3
+import unittest
+
+CLOUD_DIR = Path(__file__).resolve().parents[1]
+MIGRATIONS_DIR = CLOUD_DIR / "migrations"
+MIGRATION_FILES = (
+    "0001_initial.sql",
+    "0002_data_versions.sql",
+    "0003_user_status.sql",
+    "0004_module_isolation.sql",
+    "0005_atomic_module_transactions.sql",
+)
+
+UPSERT_MODULE_SQL = """
+INSERT INTO tenant_module_data(tenant_id,module_key,revision,payload,updated_at)
+SELECT ?, ?, 1, ?, ?
+WHERE (?=0 OR EXISTS(
+  SELECT 1 FROM tenant_module_data WHERE tenant_id=? AND module_key=?
+))
+AND EXISTS(
+  SELECT 1 FROM users WHERE id=? AND tenant_id=? AND is_active=1 AND role=?
+)
+AND (?='owner' OR EXISTS(
+  SELECT 1 FROM tenant_module_permissions
+  WHERE tenant_id=? AND user_id=? AND module_key=? AND can_write=1
+))
+ON CONFLICT(tenant_id,module_key) DO UPDATE
+SET payload=excluded.payload,
+    revision=tenant_module_data.revision+1,
+    updated_at=excluded.updated_at
+WHERE tenant_module_data.revision=?
+"""
+
+
+class D1MigrationTests(unittest.TestCase):
+    def setUp(self):
+        self.db = sqlite3.connect(":memory:")
+        self.db.execute("PRAGMA foreign_keys = ON")
+        self.db.row_factory = sqlite3.Row
+
+        # Apply the original migrations, then seed an existing company before
+        # the new schema is installed. This models an already-used D1 database.
+        self.apply_migration("0001_initial.sql")
+        self.apply_migration("0002_data_versions.sql")
+        self.db.executemany(
+            "INSERT INTO tenants(id,name,created_at) VALUES(?,?,?)",
+            [
+                ("tenant-a", "شركة اختبار أ", "2026-12-01"),
+                ("tenant-b", "شركة اختبار ب", "2026-12-01"),
+            ],
+        )
+        self.db.executemany(
+            """INSERT INTO users(id,tenant_id,email,password_salt,password_hash,role,created_at)
+               VALUES(?,?,?,?,?,?,?)""",
+            [
+                ("owner-a", "tenant-a", "owner-a@example.test", "salt", "hash", "owner", "2026-12-01"),
+                ("staff-a", "tenant-a", "staff-a@example.test", "salt", "hash", "accountant", "2026-12-01"),
+                ("owner-b", "tenant-b", "owner-b@example.test", "salt", "hash", "owner", "2026-12-01"),
+            ],
+        )
+        self.db.execute(
+            "INSERT INTO app_data(tenant_id,revision,payload,updated_at) VALUES(?,?,?,?)",
+            ("tenant-a", 7, '{"simple":{"kept":true},"ledger":{"kept":true}}', "2026-12-10"),
+        )
+        self.db.execute(
+            """INSERT INTO app_data_versions(tenant_id,revision,payload,updated_at,archived_at)
+               VALUES(?,?,?,?,?)""",
+            ("tenant-a", 6, '{"previous":"snapshot"}', "2026-12-09", "2026-12-10"),
+        )
+        self.db.commit()
+
+        for filename in MIGRATION_FILES[2:]:
+            self.apply_migration(filename)
+
+    def tearDown(self):
+        self.db.close()
+
+    def apply_migration(self, filename):
+        sql = (MIGRATIONS_DIR / filename).read_text(encoding="utf-8")
+        self.db.executescript(sql)
+
+    def module_row(self, tenant_id, module_key):
+        return self.db.execute(
+            "SELECT revision,payload FROM tenant_module_data WHERE tenant_id=? AND module_key=?",
+            (tenant_id, module_key),
+        ).fetchone()
+
+    def permission_row(self, tenant_id, user_id, module_key):
+        return self.db.execute(
+            """SELECT can_read,can_write FROM tenant_module_permissions
+               WHERE tenant_id=? AND user_id=? AND module_key=?""",
+            (tenant_id, user_id, module_key),
+        ).fetchone()
+
+    def write_batch(self, tenant_id, user_id, role, updates):
+        """Run the same compare-and-swap + guard statement sequence as Worker."""
+        with self.db:
+            for update in updates:
+                module = update["module"]
+                expected = update["expected_revision"]
+                payload = update["payload"]
+                now = "2026-12-20T00:00:00.000Z"
+                self.db.execute(
+                    UPSERT_MODULE_SQL,
+                    (
+                        tenant_id, module, payload, now,
+                        expected, tenant_id, module,
+                        user_id, tenant_id, role,
+                        role, tenant_id, user_id, module, expected,
+                    ),
+                )
+                self.db.execute(
+                    "INSERT INTO tenant_module_write_guard(id,success) VALUES(1,changes())"
+                )
+                self.db.execute("DELETE FROM tenant_module_write_guard WHERE id=1")
+
+    def test_existing_company_payload_and_versions_survive_all_new_migrations(self):
+        data = self.db.execute(
+            "SELECT revision,payload FROM app_data WHERE tenant_id='tenant-a'"
+        ).fetchone()
+        version = self.db.execute(
+            """SELECT revision,payload FROM app_data_versions
+               WHERE tenant_id='tenant-a' AND revision=6"""
+        ).fetchone()
+
+        self.assertEqual(data["revision"], 7)
+        self.assertEqual(data["payload"], '{"simple":{"kept":true},"ledger":{"kept":true}}')
+        self.assertEqual(version["revision"], 6)
+        self.assertEqual(version["payload"], '{"previous":"snapshot"}')
+        self.assertEqual(
+            self.db.execute("SELECT COUNT(*) FROM tenant_module_data").fetchone()[0],
+            0,
+            "schema migration must not silently backfill or overwrite company payloads",
+        )
+        active = self.db.execute(
+            "SELECT is_active FROM users WHERE id='staff-a'"
+        ).fetchone()[0]
+        self.assertEqual(active, 1)
+
+    def test_module_allowlist_revision_bounds_and_tenant_composite_key(self):
+        for tenant_id in ("tenant-a", "tenant-b"):
+            self.db.execute(
+                """INSERT INTO tenant_module_data(tenant_id,module_key,revision,payload,updated_at)
+                   VALUES(?,?,?,?,?)""",
+                (tenant_id, "inventory", 0, "{}", "now"),
+            )
+        self.assertEqual(
+            self.db.execute(
+                "SELECT COUNT(*) FROM tenant_module_data WHERE module_key='inventory'"
+            ).fetchone()[0],
+            2,
+        )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                """INSERT INTO tenant_module_data(tenant_id,module_key,revision,payload,updated_at)
+                   VALUES(?,?,?,?,?)""",
+                ("tenant-a", "inventory", 0, "{}", "now"),
+            )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                """INSERT INTO tenant_module_data(tenant_id,module_key,revision,payload,updated_at)
+                   VALUES(?,?,?,?,?)""",
+                ("tenant-a", "payroll", 0, "{}", "now"),
+            )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                """INSERT INTO tenant_module_data(tenant_id,module_key,revision,payload,updated_at)
+                   VALUES(?,?,?,?,?)""",
+                ("tenant-a", "sales", -1, "{}", "now"),
+            )
+
+    def test_permission_checks_reject_invalid_flags_cross_tenant_users_and_report_writes(self):
+        self.db.execute(
+            """INSERT INTO tenant_module_permissions
+               (tenant_id,user_id,module_key,can_read,can_write,updated_at)
+               VALUES(?,?,?,?,?,?)""",
+            ("tenant-a", "staff-a", "inventory", 1, 1, "now"),
+        )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                """INSERT INTO tenant_module_permissions
+                   (tenant_id,user_id,module_key,can_read,can_write,updated_at)
+                   VALUES(?,?,?,?,?,?)""",
+                ("tenant-a", "staff-a", "sales", 0, 1, "now"),
+            )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                """INSERT INTO tenant_module_permissions
+                   (tenant_id,user_id,module_key,can_read,can_write,updated_at)
+                   VALUES(?,?,?,?,?,?)""",
+                ("tenant-a", "staff-a", "sales", 2, 0, "now"),
+            )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                """INSERT INTO tenant_module_permissions
+                   (tenant_id,user_id,module_key,can_read,can_write,updated_at)
+                   VALUES(?,?,?,?,?,?)""",
+                ("tenant-a", "staff-a", "reports", 1, 1, "now"),
+            )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                """INSERT INTO tenant_module_permissions
+                   (tenant_id,user_id,module_key,can_read,can_write,updated_at)
+                   VALUES(?,?,?,?,?,?)""",
+                ("tenant-b", "staff-a", "sales", 1, 0, "now"),
+            )
+        self.db.execute(
+            """INSERT INTO tenant_module_permissions
+               (tenant_id,user_id,module_key,can_read,can_write,updated_at)
+               VALUES(?,?,?,?,?,?)""",
+            ("tenant-a", "staff-a", "reports", 1, 0, "now"),
+        )
+        reports = self.permission_row("tenant-a", "staff-a", "reports")
+        self.assertEqual((reports["can_read"], reports["can_write"]), (1, 0))
+
+    def test_tenant_deletion_cascades_module_payloads_and_permissions(self):
+        self.db.execute(
+            """INSERT INTO tenant_module_data(tenant_id,module_key,revision,payload,updated_at)
+               VALUES(?,?,?,?,?)""",
+            ("tenant-a", "inventory", 1, '{"items":[]}', "now"),
+        )
+        self.db.execute(
+            """INSERT INTO tenant_module_permissions
+               (tenant_id,user_id,module_key,can_read,can_write,updated_at)
+               VALUES(?,?,?,?,?,?)""",
+            ("tenant-a", "staff-a", "inventory", 1, 1, "now"),
+        )
+        self.db.execute("DELETE FROM tenants WHERE id='tenant-a'")
+        self.assertEqual(
+            self.db.execute(
+                "SELECT COUNT(*) FROM tenant_module_data WHERE tenant_id='tenant-a'"
+            ).fetchone()[0],
+            0,
+        )
+        self.assertEqual(
+            self.db.execute(
+                "SELECT COUNT(*) FROM tenant_module_permissions WHERE tenant_id='tenant-a'"
+            ).fetchone()[0],
+            0,
+        )
+        self.assertEqual(
+            self.db.execute(
+                "SELECT COUNT(*) FROM users WHERE tenant_id='tenant-a'"
+            ).fetchone()[0],
+            0,
+        )
+
+    def test_atomic_batch_rolls_back_earlier_module_when_later_revision_is_stale(self):
+        self.write_batch(
+            "tenant-a",
+            "owner-a",
+            "owner",
+            [
+                {"module": "sales", "expected_revision": 0, "payload": '{"version":"sales-v1"}'},
+                {"module": "inventory", "expected_revision": 0, "payload": '{"version":"inventory-v1"}'},
+            ],
+        )
+        self.assertEqual(self.module_row("tenant-a", "sales")["revision"], 1)
+        self.assertEqual(self.module_row("tenant-a", "inventory")["revision"], 1)
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.write_batch(
+                "tenant-a",
+                "owner-a",
+                "owner",
+                [
+                    {"module": "inventory", "expected_revision": 1, "payload": '{"version":"inventory-v2"}'},
+                    {"module": "sales", "expected_revision": 0, "payload": '{"version":"sales-stale"}'},
+                ],
+            )
+        self.assertEqual(
+            tuple(self.module_row("tenant-a", "inventory")),
+            (1, '{"version":"inventory-v1"}'),
+            "the first module update must roll back when the later module conflicts",
+        )
+        self.assertEqual(
+            tuple(self.module_row("tenant-a", "sales")),
+            (1, '{"version":"sales-v1"}'),
+        )
+        self.assertEqual(
+            self.db.execute("SELECT COUNT(*) FROM tenant_module_write_guard").fetchone()[0],
+            0,
+            "the transient check row must not survive the transaction",
+        )
+
+    def test_inactive_employee_cannot_create_module_data_even_with_a_saved_permission(self):
+        self.db.execute(
+            "UPDATE users SET is_active=0 WHERE id='staff-a'"
+        )
+        self.db.execute(
+            """INSERT INTO tenant_module_permissions
+               (tenant_id,user_id,module_key,can_read,can_write,updated_at)
+               VALUES(?,?,?,?,?,?)""",
+            ("tenant-a", "staff-a", "inventory", 1, 1, "now"),
+        )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.write_batch(
+                "tenant-a",
+                "staff-a",
+                "accountant",
+                [{"module": "inventory", "expected_revision": 0, "payload": '{"qty":3}'}],
+            )
+        self.assertIsNone(self.module_row("tenant-a", "inventory"))
+        self.assertEqual(
+            self.db.execute("SELECT COUNT(*) FROM tenant_module_write_guard").fetchone()[0],
+            0,
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

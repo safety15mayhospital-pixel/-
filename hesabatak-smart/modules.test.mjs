@@ -446,7 +446,7 @@ test('Cloud Worker deployment is manual, applies migrations before publishing, a
   assert.equal(JSON.parse(read('cloud/package.json')).type, 'module', 'Worker package must declare ES module mode');
 });
 
-test('cloud company data and backup history reads are owner-only until module-level data isolation exists', async () => {
+test('legacy whole-company data and backup-history reads remain owner-only after module isolation', async () => {
   for (const role of ['admin', 'accountant', 'inventory', 'sales', 'cashier', 'viewer', 'unknown']) {
     const tenantId = 'tenant-read-role-' + role;
     const db = fakeCloudDb(tenantId, [{ revision: 2 }], 1, role);
@@ -865,11 +865,12 @@ test('module writes enforce optimistic revisions, payload shape, module allowlis
  assert.equal(oversized.status,413);
 });
 
-test('module isolation migration creates tenant-scoped data and fail-closed permission tables',()=>{
+test('module isolation migration creates tenant-scoped data and database-enforced read-only reports',()=>{
  const migration=read('cloud/migrations/0004_module_isolation.sql');
  assert.match(migration,/PRIMARY KEY \(tenant_id, module_key\)/);
  assert.match(migration,/PRIMARY KEY \(tenant_id, user_id, module_key\)/);
  assert.match(migration,/CHECK \(can_write <= can_read\)/);
+ assert.match(migration,/CHECK \(module_key != 'reports' OR can_write = 0\)/);
  assert.match(migration,/FOREIGN KEY \(user_id, tenant_id\) REFERENCES users\(id, tenant_id\)/);
 });
 

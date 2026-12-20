@@ -2993,7 +2993,7 @@ test('POS journal helper rejects invalid dates, unsafe amounts, and inactive acc
   assert.ok(start >= 0 && end > start, 'POS date and journal validators must remain available');
   const branchSource = read('branch-context.js');
   const branchStart = branchSource.indexOf('function nextScopedRecordId(');
-  const branchEnd = branchSource.indexOf('\\nfunction emitChange(', branchStart);
+  const branchEnd = branchSource.indexOf('\nfunction emitChange(', branchStart);
   const nextScopedRecordId = runInNewContext('(' + branchSource.slice(branchStart, branchEnd) + ')', {
     activeCode: 'MAIN',
     activeBranch: () => ({ code: 'MAIN' })

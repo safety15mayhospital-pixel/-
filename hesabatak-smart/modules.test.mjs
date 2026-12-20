@@ -233,6 +233,38 @@ test('guide documents HR attendance and the basic payroll approval and payment s
   assert.ok(guide.includes('التأمينات الاجتماعية'));
 });
 
+test('branch registry migration seeds one main branch and creates one for new tenants', () => {
+  const migration = read('cloud/migrations/0008_tenant_branches.sql');
+  const pythonTests = read('cloud/tests/test_migrations.py');
+  assert.ok(migration.includes('CREATE TABLE IF NOT EXISTS tenant_branches'));
+  assert.ok(migration.includes('REFERENCES tenants(id) ON DELETE CASCADE'));
+  assert.ok(migration.includes('trg_tenants_create_main_branch'));
+  assert.ok(migration.includes('idx_tenant_branches_one_active_main'));
+  assert.ok(pythonTests.includes('"0008_tenant_branches.sql"'));
+  assert.ok(pythonTests.includes('test_default_main_branch_is_seeded_for_existing_and_new_tenants'));
+  assert.ok(pythonTests.includes('test_branch_reads_are_scoped_by_both_branch_id_and_tenant_id'));
+});
+
+test('team page provides owner cloud branch management and explains current limits', () => {
+  const page = read('team.html');
+  for (const id of ['cloudBranchesPanel','cloudBranchCode','cloudBranchName','cloudBranchAddress','cloudBranchPhone','cloudBranchCreate','cloudBranchStatus','cloudBranchRows']) {
+    assert.ok(page.includes(`id="${id}"`), `missing branch management UI element: ${id}`);
+  }
+  for (const token of ["'/api/branches'", "'/api/branches/'+encodeURIComponent(branch.id)", 'refreshBranches()', 'لا يمكن إيقاف الفرع الرئيسي']) {
+    assert.ok(page.includes(token), `missing branch UI behavior: ${token}`);
+  }
+  assert.ok(page.includes('فصل الفواتير والمخزون والحركات حسب كل فرع يحتاج خطوة ربط لاحقة.'));
+});
+
+test('module directory and guide label branch registry as partial rather than full branch accounting isolation', () => {
+  const modules = read('modules.html');
+  const guide = read('guide.html');
+  assert.ok(modules.includes('team.html#cloudBranches'));
+  assert.ok(modules.includes('فصل الحركات حسب الفرع ما زال قيد التطوير'));
+  assert.ok(guide.includes('team.html#cloudBranches'));
+  assert.ok(guide.includes('الفواتير والمخزون والقيود والموظفون لم تُربط بعد بفرع محدد'));
+});
+
 test('home page links to every existing major module without changing its data key', () => {
   const html = read('index.html');
   for (const page of ['accounting.html', 'operations.html', 'pos.html', 'production.html', 'team.html', 'modules.html']) {

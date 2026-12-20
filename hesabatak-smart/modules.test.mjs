@@ -875,7 +875,7 @@ test('manual journal screens reject impossible calendar dates and unsafe lines',
   assert.ok(source.includes('function validISODate(value)'), 'the screen must define strict calendar-date validation');
   assert.ok(source.includes('!validISODate(date)'), 'posting must reject invalid dates before mutating the ledger');
  }
- assert.ok(operations.includes('Number.isSafeInteger(d)')&&operations.includes('a.active===false'), 'operations posting must reject unsafe totals and inactive accounts');
+ assert.ok(operations.includes('Number.isSafeInteger(d)')&&operations.includes('account(l.accountCode).active===false'), 'operations posting must reject unsafe totals and inactive accounts');
  assert.ok(accounting.includes('Number.isSafeInteger(d)')&&accounting.includes('a.active!==false'), 'manual accounting posting must reject unsafe totals and inactive accounts');
 });
 

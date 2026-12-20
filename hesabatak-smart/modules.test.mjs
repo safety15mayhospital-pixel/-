@@ -3149,6 +3149,14 @@ test('returns and purchase receipts cannot modify inventory in another branch wa
   assert.ok(operations.includes("!branchWarehouses.some(warehouse=>warehouse.id===warehouseId)"));
   assert.ok(operations.includes("!window.HesabatakBranchContext.visibleWarehouseList(db).some(warehouse=>warehouse.id===order.warehouseId)"));
 });
+
+test('default quotation and purchasing references include the active branch code', () => {
+  const operations = read('operations.html');
+  assert.ok(operations.includes("'QT-'+date.replace(/-/g,'')+'-'+window.HesabatakBranchContext.getActiveCode()+'-'+String(db.nextQuote)"));
+  assert.ok(operations.includes("'REQ-'+date.replace(/-/g,'')+'-'+window.HesabatakBranchContext.getActiveCode()+'-'+String(db.nextPurchaseRequisition)"));
+  assert.ok(operations.includes("'PO-'+localISODate().replace(/-/g,'')+'-'+window.HesabatakBranchContext.getActiveCode()+'-'+String(db.nextPurchaseOrder)"));
+  assert.ok(operations.includes("'PO-'+date.replace(/-/g,'')+'-'+window.HesabatakBranchContext.getActiveCode()+'-'+String(db.nextPurchaseOrder)"));
+});
 test('date defaults use the local calendar date instead of UTC', () => {
   const operations = read('operations.html');
   const start = operations.indexOf('function localISODate(');

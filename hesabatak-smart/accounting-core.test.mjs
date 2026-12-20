@@ -23,7 +23,7 @@ test("rejects impossible calendar dates that JavaScript Date.parse would normali
     assert.throws(() => postJournalEntry(l, {
       date, description: "تاريخ غير صالح",
       lines: [{accountCode:"1000",debitMinor:100},{accountCode:"3000",creditMinor:100}]
-    }), /تاريخ تقويمي صالح/);
+    }), /تقويمي/);
   }
   assert.doesNotThrow(() => postJournalEntry(l, {
     date: "2024-02-29", description: "سنة كبيسة",

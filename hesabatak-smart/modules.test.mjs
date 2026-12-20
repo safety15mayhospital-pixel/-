@@ -60,6 +60,13 @@ test('operations page exposes a guarded quotation-to-sales-order-to-invoice work
   assert.ok(html.includes('async function syncCloudMutation(beforeSnapshot,afterSnapshot)'), 'quotation writes must use the guarded cloud sync helper');
 });
 
+test('guide documents the quotation to sales invoice process', () => {
+  const guide = read('guide.html');
+  assert.ok(guide.includes('operations.html#quotations'));
+  assert.ok(guide.includes('لا يخصم المخزون ولا ينشئ قيدًا محاسبيًا'));
+  assert.ok(guide.includes('تجهيز فاتورة البيع'));
+});
+
 test('home page links to every existing major module without changing its data key', () => {
   const html = read('index.html');
   for (const page of ['accounting.html', 'operations.html', 'pos.html', 'production.html', 'team.html', 'modules.html']) {

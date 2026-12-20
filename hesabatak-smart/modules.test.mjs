@@ -1944,6 +1944,28 @@ test('branch inventory merge preserves hidden branch costs and recalculates weig
   'employees cannot change another branch average even when they send the full map manually');
 });
 
+test('new branch-created products do not seed costs into unassigned branches', () => {
+  const existing = {
+    warehouses: [
+      { id: 'WH-MAIN', branchCode: 'MAIN' },
+      { id: 'WH-NORTH', branchCode: 'NORTH' },
+      { id: 'WH-SOUTH', branchCode: 'SOUTH' },
+    ],
+    products: [],
+  };
+  const merged = mergeBranchScopedPayload('inventory', existing, {
+    warehouses: [{ id: 'WH-NORTH', branchCode: 'NORTH' }],
+    products: [{
+      sku: 'NEW-NORTH', name: 'صنف جديد', costMinor: 1750,
+      branchCostMinor: { NORTH: 1750 },
+      warehouseQty: { 'WH-NORTH': 0 },
+    }],
+  }, { codes: new Set(['NORTH']), isOwner: false });
+  assert.deepEqual(merged.products[0].branchCostMinor, { NORTH: 1750 });
+  assert.equal(Object.hasOwn(merged.products[0].branchCostMinor, 'MAIN'), false);
+  assert.equal(Object.hasOwn(merged.products[0].branchCostMinor, 'SOUTH'), false);
+});
+
 test('branch inventory merge rejects invalid negative or unsafe branch unit costs', () => {
   const existing = {
     warehouses: [{ id: 'WH-NORTH', branchCode: 'NORTH' }],

@@ -21,4 +21,3 @@ CREATE TABLE IF NOT EXISTS tenant_module_permissions (
   CHECK (module_key != 'reports' OR can_write = 0),
   FOREIGN KEY (user_id, tenant_id) REFERENCES users(id, tenant_id) ON DELETE CASCADE
 );
-CREATE INDEX IF NOT EXISTS idx_tenant_module_permissions_user ON tenant_module_permissions(tenant_id, user_id, module_key);

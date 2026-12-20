@@ -2109,3 +2109,10 @@ test('module history migration has an atomic archive trigger and bounded retenti
   assert.match(migration, /OLD\.revision <> NEW\.revision/);
   assert.match(migration, /ORDER BY revision DESC LIMIT 20/);
 });
+
+test('module history table distinguishes original update time from archive time', () => {
+  const source = read('module-history.mjs');
+  assert.ok(source.includes("['الإصدار', 'آخر تعديل على البيانات', 'تاريخ الأرشفة', 'إجراء']"));
+  assert.ok(source.includes('dateLabel(version.updatedAt)'));
+  assert.ok(source.includes('dateLabel(version.archivedAt)'));
+});

@@ -60,7 +60,7 @@ if (doc?.body && !doc.getElementById('hsmModuleHistoryPanel')) {
   table.style.cssText = 'width:100%;border-collapse:collapse';
   const head = element(doc, 'thead');
   const header = element(doc, 'tr');
-  for (const label of ['الإصدار', 'تاريخ النسخة', 'إجراء']) {
+  for (const label of ['الإصدار', 'آخر تعديل على البيانات', 'تاريخ الأرشفة', 'إجراء']) {
     const cell = element(doc, 'th', label);
     cell.style.cssText = 'padding:9px;text-align:right;border-bottom:1px solid #e6edf3';
     header.appendChild(cell);
@@ -97,9 +97,10 @@ if (doc?.body && !doc.getElementById('hsmModuleHistoryPanel')) {
       for (const version of result.versions) {
         const row = element(doc, 'tr');
         const revision = element(doc, 'td', String(version.revision));
+        const updated = element(doc, 'td', dateLabel(version.updatedAt));
         const archived = element(doc, 'td', dateLabel(version.archivedAt));
         const action = element(doc, 'td');
-        for (const cell of [revision, archived, action]) {
+        for (const cell of [revision, updated, archived, action]) {
           cell.style.cssText = 'padding:9px;border-bottom:1px solid #edf1f5';
           row.appendChild(cell);
         }

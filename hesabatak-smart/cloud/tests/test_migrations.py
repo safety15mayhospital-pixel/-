@@ -17,6 +17,7 @@ MIGRATION_FILES = (
     "0005_atomic_module_transactions.sql",
     "0006_module_data_versions.sql",
     "0007_auth_rate_limits.sql",
+    "0008_tenant_branches.sql",
 )
 
 UPSERT_MODULE_SQL = """
@@ -575,6 +576,98 @@ class D1MigrationTests(unittest.TestCase):
             (reset_at - 86_400_000,),
         )
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM auth_rate_limits").fetchone()[0], 1)
+
+
+    def test_default_main_branch_is_seeded_for_existing_and_new_tenants(self):
+        for tenant_id, expected_name in (
+            ("tenant-a", "شركة اختبار أ"),
+            ("tenant-b", "شركة اختبار ب"),
+        ):
+            rows = self.db.execute(
+                """SELECT code,name,is_main,is_active
+                   FROM tenant_branches WHERE tenant_id=?""",
+                (tenant_id,),
+            ).fetchall()
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["code"], "MAIN")
+            self.assertEqual(rows[0]["name"], expected_name)
+            self.assertEqual(rows[0]["is_main"], 1)
+            self.assertEqual(rows[0]["is_active"], 1)
+
+        self.db.execute(
+            "INSERT INTO tenants(id,name,created_at) VALUES(?,?,?)",
+            ("tenant-c", "شركة اختبار ج", "2026-12-20"),
+        )
+        created = self.db.execute(
+            """SELECT code,name,is_main,is_active
+               FROM tenant_branches WHERE tenant_id=?""",
+            ("tenant-c",),
+        ).fetchone()
+        self.assertEqual(
+            tuple(created),
+            ("MAIN", "شركة اختبار ج", 1, 1),
+            "new companies must receive a main branch through the tenant insert trigger",
+        )
+
+    def test_branch_codes_and_names_are_unique_per_tenant_not_globally(self):
+        self.db.executemany(
+            """INSERT INTO tenant_branches
+               (id,tenant_id,code,name,is_main,is_active,created_at,updated_at)
+               VALUES(?,?,?,?,0,1,?,?)""",
+            [
+                ("branch-a-north", "tenant-a", "NORTH", "فرع الشمال", "2026-12-20", "2026-12-20"),
+                ("branch-b-north", "tenant-b", "NORTH", "فرع الشمال", "2026-12-20", "2026-12-20"),
+            ],
+        )
+        self.assertEqual(
+            self.db.execute(
+                "SELECT COUNT(*) FROM tenant_branches WHERE code='NORTH'"
+            ).fetchone()[0],
+            2,
+            "different companies may reuse their own branch code and name",
+        )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                """INSERT INTO tenant_branches
+                   (id,tenant_id,code,name,is_main,is_active,created_at,updated_at)
+                   VALUES(?,?,?,?,0,1,?,?)""",
+                ("branch-a-north-duplicate", "tenant-a", "NORTH", "فرع جديد", "now", "now"),
+            )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                """INSERT INTO tenant_branches
+                   (id,tenant_id,code,name,is_main,is_active,created_at,updated_at)
+                   VALUES(?,?,?,?,0,1,?,?)""",
+                ("branch-a-name-duplicate", "tenant-a", "SOUTH", "فرع الشمال", "now", "now"),
+            )
+
+    def test_branch_main_and_status_constraints_prevent_multiple_or_inactive_main_branches(self):
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                """INSERT INTO tenant_branches
+                   (id,tenant_id,code,name,is_main,is_active,created_at,updated_at)
+                   VALUES(?,?,?,?,1,1,?,?)""",
+                ("second-main", "tenant-a", "SECOND", "فرع رئيسي ثانٍ", "now", "now"),
+            )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                "UPDATE tenant_branches SET is_active=0 WHERE tenant_id=? AND is_main=1",
+                ("tenant-a",),
+            )
+
+    def test_branch_reads_are_scoped_by_both_branch_id_and_tenant_id(self):
+        branch = self.db.execute(
+            "SELECT id FROM tenant_branches WHERE tenant_id=? AND is_main=1",
+            ("tenant-a",),
+        ).fetchone()
+        self.assertIsNotNone(branch)
+        self.assertIsNone(
+            self.db.execute(
+                "SELECT id FROM tenant_branches WHERE id=? AND tenant_id=?",
+                (branch["id"], "tenant-b"),
+            ).fetchone(),
+            "a company must not resolve another tenant's branch id",
+        )
 
 if __name__ == "__main__":
     unittest.main()

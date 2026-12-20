@@ -95,7 +95,7 @@ test("CLI leaves the selected backup file byte-for-byte unchanged", t => {
   const result = run(directory => {
     const path = backupFile(directory, { simple: { entries: [] }, ledger: { documents: [] } });
     writeFileSync(join(directory, "original.txt"), readFileSync(path));
-    return [path, join(directory, "original.txt")];
+    return [path];
   }, t);
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(

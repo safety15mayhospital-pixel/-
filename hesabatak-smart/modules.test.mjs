@@ -168,7 +168,7 @@ test('cloud restore refreshes ledger pages in the current tab after replacing lo
   assert.ok(cloud.includes("window.dispatchEvent(new Event('hesabatak:cloud-snapshot-updated'))"), 'cloud pull must announce the completed same-tab snapshot replacement');
   for (const page of ['operations.html', 'pos.html', 'accounting.html', 'production.html']) {
     const html = read(page);
-    assert.ok(html.includes("window.addEventListener('hesabatak:cloud-snapshot-updated',()=>location.reload())"), page + ' must reload from the restored local snapshot');
+    assert.ok(html.includes("window.addEventListener('hesabatak:cloud-snapshot-updated',()=>{if(window.HesabatakCloudReloadGuard?.deferReload())return;location.reload()})"), page + ' must refresh safely after the restored local snapshot');
   }
   const home = read('index.html');
   assert.ok(home.includes("window.addEventListener('hesabatak:cloud-snapshot-updated'"), 'the simple ledger page must rebase and refresh after the same cloud restore');

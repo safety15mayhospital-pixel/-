@@ -1333,19 +1333,24 @@ test('all main app pages load the module cloud adapter before the legacy sync pa
 });
 
 
-function createModuleCloudHarness(fetchImpl, token = 'test-session-token', apiUrl = 'https://cloud.example') {
+function createModuleCloudHarness(fetchImpl, token = 'test-session-token', apiUrl = 'https://cloud.example', localTenant = null) {
  const local = new Map([['hesabatak_cloud_api_v1', apiUrl]]);
+ if(localTenant)local.set('hesabatak_local_data_tenant_v1',localTenant);
  const session = new Map(token ? [['hesabatak_cloud_token_v1', token]] : []);
  const context = {
-  TextEncoder,
+  TextEncoder,TextDecoder,Uint8Array,atob,
   URL,
   fetch: fetchImpl,
-  localStorage: { getItem: key => local.has(key) ? local.get(key) : null },
-  sessionStorage: { getItem: key => session.has(key) ? session.get(key) : null }
+  localStorage: { getItem: key => local.has(key) ? local.get(key) : null, setItem:(key,value)=>local.set(key,String(value)), removeItem:key=>local.delete(key) },
+  sessionStorage: { getItem: key => session.has(key) ? session.get(key) : null, setItem:(key,value)=>session.set(key,String(value)), removeItem:key=>session.delete(key) }
  };
  context.globalThis = context;
  runInNewContext(read('module-cloud.js'), context);
  return context.HesabatakModuleCloud;
+}
+function tenantTestToken(tenant){
+ const payload=Buffer.from(JSON.stringify({tenant}),'utf8').toString('base64url');
+ return 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.'+payload+'.test-signature';
 }
 
 test('module cloud adapter sends authenticated, no-cache reads to the selected module endpoint', async () => {
@@ -2221,4 +2226,70 @@ test('login endpoint checks IP and normalized-email buckets before user lookup a
  assert.ok(throttle>=0&&lookup>throttle&&hash>throttle,'rate limiting must happen before database lookup and expensive PBKDF2 work');
  assert.ok(handler.includes('scope:"login-ip"')&&handler.includes('scope:"login-email"'));
  assert.ok(handler.includes('await clearAuthRateLimit(env,"login-email",email)'), 'a successful password login should reset the email bucket');
+});
+
+
+test('module cloud adapter blocks all local writes when the current cloud tenant differs from the local data binding', async () => {
+ let calls=0;
+ const client=createModuleCloudHarness(async()=>{calls++;return {ok:true,json:async()=>({ok:true})}},tenantTestToken('tenant-b'),'https://cloud.example','tenant-a');
+ assert.deepEqual(client.tenantStatus(),{sessionTenant:'tenant-b',localTenant:'tenant-a',mismatch:true,unbound:false});
+ await assert.rejects(client.write('sales',1,{documents:[]}),/مرتبطة بشركة أخرى/);
+ await assert.rejects(client.transaction([{module:'sales',expectedRevision:1,payload:{documents:[]}}]),/مرتبطة بشركة أخرى/);
+ await assert.rejects(client.restore('sales',2,1),/مرتبطة بشركة أخرى/);
+ await assert.rejects(client.syncParties([{name:'عميل قديم',kind:'customer'}]),/مرتبطة بشركة أخرى/);
+ assert.equal(calls,0,'a tenant mismatch must be rejected before any local data is sent');
+});
+
+test('module initialization requires a separate explicit import confirmation when local tenant is different or unknown', async () => {
+ let captured;
+ const client=createModuleCloudHarness(async(url,options)=>{
+  captured={url,options};
+  return {ok:true,json:async()=>({ok:true,revisions:{accounting:1,parties:1,sales:1,purchases:1,inventory:1,treasury:1,production:1,pos:1}})};
+ },tenantTestToken('tenant-b'),'https://cloud.example','tenant-a');
+ const modules=['accounting','parties','sales','purchases','inventory','treasury','production','pos'];
+ const updates=modules.map(module=>({module,expectedRevision:0,payload:{rows:[]}}));
+ await assert.rejects(client.initialize(updates),/استيراد منفصل/);
+ assert.equal(captured,undefined);
+ const result=await client.initialize(updates,{allowCrossTenantImport:true});
+ assert.equal(result.ok,true);
+ assert.equal(captured.url,'https://cloud.example/api/modules/initialize');
+ assert.equal(client.tenantStatus().mismatch,false);
+ assert.equal(client.tenantStatus().localTenant,'tenant-b');
+});
+
+test('first-use unbound local data is blocked from direct writes until an explicit import is confirmed', async () => {
+ let calls=0;
+ const client=createModuleCloudHarness(async()=>{calls++;return {ok:true,json:async()=>({ok:true})}},tenantTestToken('tenant-new'));
+ assert.deepEqual(client.tenantStatus(),{sessionTenant:'tenant-new',localTenant:null,mismatch:false,unbound:true});
+ await assert.rejects(client.write('inventory',1,{items:[{sku:'A'}]}),/لم يتم ربط البيانات المحلية/);
+ assert.equal(calls,0);
+ client.markLocalTenant();
+ assert.equal(client.tenantStatus().unbound,false);
+ await client.write('inventory',1,{items:[{sku:'A'}]});
+ assert.equal(calls,1);
+});
+
+test('ledger cloud mutation refuses tenant mismatch and binds unbound data only after exact pre-mutation matches', async () => {
+ const source=read('ledger-cloud.mjs');
+ assert.ok(source.includes("if(binding?.mismatch)return {synced:false,reason:'tenant-mismatch'}"));
+ assert.ok(source.includes("if(binding?.unbound&&typeof cloud.markLocalTenant==='function')cloud.markLocalTenant()"));
+ assert.ok(source.indexOf("if(binding?.unbound&&typeof cloud.markLocalTenant")>source.indexOf("if (!samePayload(snapshot.payload, before[module]))"), 'unbound local data must only be bound after remote pre-mutation data matches');
+});
+
+test('cloud sync reconciles the tenant marker on startup and blocks automatic or unconfirmed cross-company legacy uploads', () => {
+ const cloud=read('cloud-sync.js');
+ assert.ok(cloud.includes("const BASE='hesabatak_cloud_baseline_v1',REV='hesabatak_cloud_revision_v1',API='hesabatak_cloud_api_v1',TENANT='hesabatak_cloud_tenant_v1',LOCAL_TENANT='hesabatak_local_data_tenant_v1'"));
+ assert.ok(cloud.includes('function reconcileSessionTenant()'));
+ assert.ok(cloud.includes("localStorage.setItem(LOCAL_TENANT,previousTenant)"));
+ assert.ok(cloud.includes('if(binding?.mismatch||binding?.unbound){conflict=true;'));
+ assert.ok(cloud.includes('async function push(data,force=false){const binding=window.HesabatakModuleCloud?.tenantStatus?.();if(binding?.mismatch||binding?.unbound)'));
+ assert.ok(cloud.includes('localStorage.setItem(LOCAL_TENANT,binding.sessionTenant)'));
+});
+
+test('owner module initializer asks separately before importing data bound to another company', () => {
+ const init=read('module-initialize.mjs');
+ assert.ok(init.includes('const tenantStatus=typeof cloud.tenantStatus'));
+ assert.ok(init.includes('const requiresTenantImport=Boolean(tenantStatus&&(tenantStatus.mismatch||(tenantStatus.unbound&&hasLocalBusinessData)))'));
+ assert.ok(init.includes('تنبيه فصل الشركات'));
+ assert.ok(init.includes('cloud.initialize(updates,{allowCrossTenantImport:requiresTenantImport})'));
 });

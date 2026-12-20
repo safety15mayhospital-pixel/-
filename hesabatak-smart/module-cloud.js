@@ -1,6 +1,7 @@
 (()=>{'use strict';
 const TOKEN_KEY='hesabatak_cloud_token_v1';
 const API_KEY='hesabatak_cloud_api_v1';
+const LOCAL_TENANT_KEY='hesabatak_local_data_tenant_v1';
 const DEFAULT_API='https://hesabatak-smart-db.safety15mayhospital.workers.dev';
 const MODULES=Object.freeze(['accounting','parties','sales','purchases','inventory','treasury','production','pos','reports']);
 const INITIALIZABLE_MODULES=Object.freeze(['accounting','parties','sales','purchases','inventory','treasury','production','pos']);
@@ -16,6 +17,34 @@ function apiBase(){
  return parsed.origin+parsed.pathname.replace(/\/+$/,'');
 }
 function sessionToken(){const value=sessionStorage.getItem(TOKEN_KEY);if(!value)throw new Error('سجّل الدخول إلى حساب الشركة أولًا.');return value}
+
+function tenantStatus(){
+ const token=sessionToken();
+ let sessionTenant=null;
+ try{
+  const parts=token.split('.');
+  if(parts.length===3){
+   let encoded=parts[1].replace(/-/g,'+').replace(/_/g,'/');
+   encoded+='='.repeat((4-encoded.length%4)%4);
+   const bytes=Uint8Array.from(atob(encoded),character=>character.charCodeAt(0));
+   const claims=JSON.parse(new TextDecoder().decode(bytes));
+   if(typeof claims.tenant==='string'&&claims.tenant)sessionTenant=claims.tenant;
+  }
+ }catch{}
+ const localTenant=localStorage.getItem(LOCAL_TENANT_KEY)||null;
+ return {sessionTenant,localTenant,mismatch:Boolean(sessionTenant&&localTenant&&sessionTenant!==localTenant),unbound:Boolean(sessionTenant&&!localTenant)};
+}
+function assertTenantBinding(options={}){
+ const status=tenantStatus();
+ if(status.mismatch&&!options.allowMismatch)throw new Error('البيانات المحلية مرتبطة بشركة أخرى. أوقفنا المزامنة حتى لا تنتقل بياناتها إلى الشركة الحالية. حمّل بيانات الشركة الحالية أو نفّذ استيرادًا صريحًا بعد المراجعة.');
+ if(status.unbound&&!options.allowUnbound)throw new Error('لم يتم ربط البيانات المحلية بهذه الشركة بعد. راجع بيانات السحابة ثم استخدم تهيئة/استيرادًا صريحًا قبل رفع أي بيانات.');
+ return status;
+}
+function markLocalTenant(){
+ const status=tenantStatus();
+ if(status.sessionTenant)localStorage.setItem(LOCAL_TENANT_KEY,status.sessionTenant);
+ return status.sessionTenant;
+}
 async function request(path,method='GET',body){
  const headers={Authorization:'Bearer '+sessionToken()};
  const options={method,headers,credentials:'omit',cache:'no-store'};
@@ -36,15 +65,29 @@ async function listVersions(module){
 async function restore(module,expectedRevision,targetRevision){
  assertModule(module);
  if(!INITIALIZABLE_MODULES.includes(module))throw new TypeError('لا يمكن استعادة وحدة التقارير لأنها للقراءة فقط.');
+ assertTenantBinding();
  if(!Number.isSafeInteger(expectedRevision)||expectedRevision<0||!Number.isSafeInteger(targetRevision)||targetRevision<1||targetRevision===expectedRevision)throw new TypeError('إصدارات استعادة الوحدة غير صالحة.');
- return request('/api/modules/'+module+'/restore','POST',{expectedRevision,targetRevision});
+ const result=await request('/api/modules/'+module+'/restore','POST',{expectedRevision,targetRevision});
+ markLocalTenant();
+ return result;
 }
 async function read(module){assertModule(module);const result=await request('/api/modules/'+module+'/data');if(result.module!==module||!Number.isSafeInteger(result.revision)||result.revision<0)throw new Error('استجابة الوحدة غير صالحة.');assertPayload(result.payload);return result}
-async function write(module,expectedRevision,payload){assertModule(module);assertPayload(payload);if(!Number.isSafeInteger(expectedRevision)||expectedRevision<0)throw new TypeError('رقم إصدار الوحدة غير صالح.');if(encoder.encode(JSON.stringify(payload)).length>1500000)throw new RangeError('حجم بيانات الوحدة أكبر من الحد المسموح.');return request('/api/modules/'+module+'/data','PUT',{expectedRevision,payload})}
+async function write(module,expectedRevision,payload){
+ assertModule(module);assertPayload(payload);const binding=assertTenantBinding();
+ if(!Number.isSafeInteger(expectedRevision)||expectedRevision<0)throw new TypeError('رقم إصدار الوحدة غير صالح.');
+ if(encoder.encode(JSON.stringify(payload)).length>1500000)throw new RangeError('حجم بيانات الوحدة أكبر من الحد المسموح.');
+ const result=await request('/api/modules/'+module+'/data','PUT',{expectedRevision,payload});
+ if(binding.sessionTenant)markLocalTenant();
+ return result;
+}
 async function transaction(updates){
  if(!Array.isArray(updates)||updates.length<1||updates.length>8)throw new TypeError('يجب تحديد وحدة إلى ثماني وحدات.');const seen=new Set();
  const normalized=updates.map(item=>{const module=assertModule(item?.module);if(seen.has(module))throw new TypeError('لا تكرر الوحدة داخل المعاملة.');seen.add(module);if(!Number.isSafeInteger(item.expectedRevision)||item.expectedRevision<0)throw new TypeError('رقم إصدار إحدى الوحدات غير صالح.');const payload=assertPayload(item.payload);if(encoder.encode(JSON.stringify(payload)).length>1500000)throw new RangeError('حجم بيانات إحدى الوحدات أكبر من الحد المسموح.');return {module,expectedRevision:item.expectedRevision,payload}});
- if(encoder.encode(JSON.stringify({updates:normalized})).length>4500000)throw new RangeError('حجم المعاملة أكبر من الحد المسموح.');return request('/api/modules/transaction','POST',{updates:normalized})
+ if(encoder.encode(JSON.stringify({updates:normalized})).length>4500000)throw new RangeError('حجم المعاملة أكبر من الحد المسموح.');
+ const binding=assertTenantBinding();
+ const result=await request('/api/modules/transaction','POST',{updates:normalized});
+ if(binding.sessionTenant)markLocalTenant();
+ return result;
 }
 function canonical(value){
  if(Array.isArray(value))return value.map(canonical);
@@ -74,7 +117,7 @@ function mergeAppendOnlyParties(localParties,remoteParties){
  const cloudAdded=[...localByKey.keys()].filter(key=>!remoteByKey.has(key)).length;
  return {parties:merged,localAdded,cloudAdded};
 }
-async function initialize(updates){
+async function initialize(updates,options={}){
  if(!Array.isArray(updates)||updates.length!==INITIALIZABLE_MODULES.length)throw new TypeError('يجب إرسال الوحدات الثماني القابلة للكتابة كاملة.');
  const seen=new Set(),normalized=updates.map(item=>{
   const module=assertModule(item?.module);
@@ -87,9 +130,14 @@ async function initialize(updates){
  });
  if(INITIALIZABLE_MODULES.some(module=>!seen.has(module)))throw new TypeError('قائمة التهيئة لا تشمل كل وحدات الشركة القابلة للكتابة.');
  if(encoder.encode(JSON.stringify({updates:normalized})).length>4_500_000)throw new RangeError('حجم التهيئة أكبر من الحد المسموح.');
- return request('/api/modules/initialize','POST',{updates:normalized});
+ const binding=tenantStatus();
+ if((binding.mismatch||binding.unbound)&&options.allowCrossTenantImport!==true)throw new Error('يلزم تأكيد استيراد منفصل لأن البيانات المحلية غير مرتبطة بالشركة الحالية أو مرتبطة بشركة أخرى.');
+ const result=await request('/api/modules/initialize','POST',{updates:normalized});
+ if(binding.sessionTenant)markLocalTenant();
+ return result;
 }
 async function syncParties(localParties){
+ assertTenantBinding();
  const remote=await read('parties'),remoteParties=remote.payload.parties===undefined?[]:remote.payload.parties;
  const merged=mergeAppendOnlyParties(localParties,remoteParties);
  let revision=remote.revision,uploaded=0;
@@ -99,5 +147,5 @@ async function syncParties(localParties){
  }
  return {parties:merged.parties,revision,uploaded,downloaded:merged.localAdded};
 }
-globalThis.HesabatakModuleCloud=Object.freeze({modules:MODULES,read,write,transaction,initialize,listVersions,restore,mergeAppendOnlyParties,syncParties});
+globalThis.HesabatakModuleCloud=Object.freeze({modules:MODULES,read,write,transaction,initialize,listVersions,restore,mergeAppendOnlyParties,syncParties,tenantStatus,markLocalTenant});
 })();

@@ -37,6 +37,8 @@ export async function syncLedgerMutation(beforeLedger, afterLedger) {
     throw new Error('عميل الوحدات السحابي غير متاح في هذه الصفحة.');
   }
 
+  const binding=typeof cloud.tenantStatus==='function'?cloud.tenantStatus():null;
+  if(binding?.mismatch)return {synced:false,reason:'tenant-mismatch'};
   const before = splitLegacyLedger(beforeLedger) || {};
   const after = splitLegacyLedger(afterLedger) || {};
   const changedModules = MODULE_ORDER.filter((module) =>
@@ -56,6 +58,7 @@ export async function syncLedgerMutation(beforeLedger, afterLedger) {
     }
   }
 
+  if(binding?.unbound&&typeof cloud.markLocalTenant==='function')cloud.markLocalTenant();
   const updates = changedModules.map((module, index) => ({
     module,
     expectedRevision: snapshots[index].revision,

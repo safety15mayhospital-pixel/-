@@ -38,6 +38,7 @@ if (button && status && isOperationsPage) {
       if (!cloud || typeof cloud.read !== 'function' || typeof cloud.initialize !== 'function') {
         throw new Error('مكوّن تهيئة الوحدات غير متاح. حدّث الصفحة وحاول مجددًا.');
       }
+      const tenantStatus=typeof cloud.tenantStatus==='function'?cloud.tenantStatus():null;
 
       const rawLedger = globalThis.localStorage?.getItem?.(LEDGER_KEY) ?? null;
       const parsedLedger = rawLedger === null ? {} : JSON.parse(rawLedger);
@@ -73,7 +74,14 @@ if (button && status && isOperationsPage) {
       }
 
       const missing = updates.filter(update => update.expectedRevision === 0);
+      const hasLocalBusinessData=MODULES.some(module=>Object.values(localPayloads[module]||{}).some(value=>Array.isArray(value)?value.length>0:(value&&typeof value==='object'?Object.keys(value).length>0:value!==null&&value!==undefined)));
+      const requiresTenantImport=Boolean(tenantStatus&&(tenantStatus.mismatch||(tenantStatus.unbound&&hasLocalBusinessData)));
+      if(requiresTenantImport){
+        const tenantConfirmed=confirm('تنبيه فصل الشركات: بيانات هذا الجهاز '+(tenantStatus.mismatch?'مرتبطة بمعرّف شركة مختلف.':'لم يتم ربطها بشركة محددة.')+' سيتم استيرادها إلى الشركة الحالية فقط إذا كانت وحداتها غير مهيأة. أي وحدة سحابية موجودة ومختلفة ستظل محمية ولن يتم استبدالها. هل راجعت نسخة البيانات وتتأكد أنها تخص هذه الشركة؟');
+        if(!tenantConfirmed){status.textContent='تم إلغاء الاستيراد. لم يتم رفع أو تغيير أي بيانات.';return}
+      }
       if (!missing.length) {
+        if(requiresTenantImport&&typeof cloud.markLocalTenant==='function')cloud.markLocalTenant();
         status.textContent = 'الوحدات الثماني مهيأة بالفعل، وبياناتها السحابية تطابق بيانات هذا الجهاز. لم يتم إجراء أي كتابة.';
         return;
       }
@@ -99,7 +107,7 @@ if (button && status && isOperationsPage) {
       };
       globalThis.localStorage.setItem(backupKey, JSON.stringify(backup));
 
-      const result = await cloud.initialize(updates);
+      const result = await cloud.initialize(updates,{allowCrossTenantImport:requiresTenantImport});
       const revisions = result?.revisions || {};
       status.textContent = 'تمت تهيئة الوحدات السحابية بنجاح. الوحدات الجديدة: ' +
         missing.map(item => item.module).join('، ') +

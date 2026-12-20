@@ -13,7 +13,7 @@ const COLLECTIONS=[
  'crmTasks','serviceTickets','crmInteractions','vouchers','returns',
  'treasuryTransfers','productionOrders','factoryCosts','posSessions'
 ];
-let tenantId='offline',userId='offline',branches=[{id:'LOCAL-MAIN',code:'MAIN',name:'الفرع الرئيسي',is_main:true,is_active:true}],activeCode='MAIN',baseline=null,refreshPromise=null;
+let tenantId='offline',userId='offline',isOwner=false,branches=[{id:'LOCAL-MAIN',code:'MAIN',name:'الفرع الرئيسي',is_main:true,is_active:true}],activeCode='MAIN',baseline=null,refreshPromise=null;
 const clone=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value));
 function decodeTokenIdentity(){
  try{
@@ -34,12 +34,22 @@ function storageTenant(){
 }
 function cacheKey(){return CACHE_PREFIX+tenantId+':'+userId}
 function activeKey(){return ACTIVE_PREFIX+tenantId+':'+userId}
-function activeBranch(){return branches.find(x=>x.code===activeCode&&x.is_active!==false)||branches.find(x=>x.code==='MAIN'&&x.is_active!==false)||branches.find(x=>x.is_active!==false)||null}
+function ownerKey(){return 'afs_branch_owner_v1:'+tenantId+':'+userId}
+function activeBranch(){if(activeCode==='ALL')return null;return branches.find(x=>x.code===activeCode&&x.is_active!==false)||branches.find(x=>x.code==='MAIN'&&x.is_active!==false)||branches.find(x=>x.is_active!==false)||null}
 function emitChange(){
- const branch=activeBranch();
- window.dispatchEvent(new CustomEvent('afs-branch-change',{detail:{code:branch?.code||'MAIN',name:branch?.name||'الفرع الرئيسي'}}));
+ const branch=activeBranch(),all=activeCode==='ALL';
+ const detail={code:all?'ALL':(branch?.code||'MAIN'),name:all?'كل الفروع — عرض إجمالي للقراءة فقط':(branch?.name||'الفرع الرئيسي')};
+ window.dispatchEvent(new CustomEvent('afs-branch-change',{detail}));
+ const status=document.getElementById('afsBranchStatus');
+ if(status&&all)status.textContent='عرض إجمالي لكل الفروع — القراءة فقط. اختر فرعًا محددًا لإضافة أو تعديل حركة.';
 }
 function setActive(code){
+ if(String(code)==='ALL'){
+  if(!isOwner)return false;
+  activeCode='ALL';
+  try{localStorage.setItem(activeKey(),activeCode)}catch{}
+  paintSelector();emitChange();return true;
+ }
  const target=branches.find(x=>x.code===String(code)&&x.is_active!==false);
  if(!target)return false;
  activeCode=target.code;
@@ -49,11 +59,15 @@ function setActive(code){
 function paintSelector(){
  const select=document.getElementById('afsBranchSelect');if(!select)return;
  const old=activeCode;select.replaceChildren();
+ if(isOwner){
+  const option=document.createElement('option');option.value='ALL';option.textContent='كل الفروع — عرض إجمالي (للقراءة فقط)';select.appendChild(option);
+ }
  branches.filter(x=>x.is_active!==false).forEach(branch=>{
   const option=document.createElement('option');option.value=branch.code;option.textContent=branch.name+' ('+branch.code+')';select.appendChild(option);
  });
- if(branches.some(x=>x.code===old&&x.is_active!==false))select.value=old;
- else{activeCode=branches.find(x=>x.code==='MAIN'&&x.is_active!==false)?.code||branches[0]?.code||'MAIN';select.value=activeCode;try{localStorage.setItem(activeKey(),activeCode)}catch{}}
+ if(isOwner&&old==='ALL'){activeCode='ALL';select.value='ALL';}
+ else if(branches.some(x=>x.code===old&&x.is_active!==false))select.value=old;
+ else{activeCode=branches.find(x=>x.is_active!==false)?.code||'';select.value=activeCode;try{localStorage.setItem(activeKey(),activeCode)}catch{}}
 }
 function mountSelector(){
  if(document.getElementById('afsBranchSwitcher'))return;
@@ -71,8 +85,10 @@ function loadCache(){
  if(Array.isArray(cached))branches=cached.filter(x=>x&&typeof x.code==='string'&&typeof x.name==='string');
  else if(userId==='offline')branches=[{id:'LOCAL-MAIN',code:'MAIN',name:'الفرع الرئيسي',is_main:true,is_active:true}];
  else branches=[];
+ try{isOwner=localStorage.getItem(ownerKey())==='1'}catch{isOwner=false}
  try{activeCode=localStorage.getItem(activeKey())||branches.find(x=>x.is_active!==false)?.code||''}catch{activeCode=branches.find(x=>x.is_active!==false)?.code||''}
- if(!branches.some(x=>x.code===activeCode&&x.is_active!==false))activeCode=branches.find(x=>x.is_active!==false)?.code||'';
+ if(activeCode==='ALL'&&!isOwner)activeCode=branches.find(x=>x.is_active!==false)?.code||'';
+ if(activeCode!=='ALL'&&!branches.some(x=>x.code===activeCode&&x.is_active!==false))activeCode=branches.find(x=>x.is_active!==false)?.code||'';
 }
 function normalizeApi(){
  let value=DEFAULT_API;
@@ -98,10 +114,12 @@ async function refresh(){
    const data=await response.json().catch(()=>({}));
    if(!response.ok)throw Object.assign(new Error(data.error||'تعذر تحميل الفروع.'),{status:response.status});
    if(!Array.isArray(data.branches)||!data.branches.length)throw new Error('لم يتم تعيين أي فرع نشط لهذا الحساب.');
+   isOwner=data.isOwner===true;
    branches=data.branches.map(x=>({...x,is_main:x.is_main===true||Number(x.is_main)===1,is_active:x.is_active!==false&&Number(x.is_active)!==0}));
-   try{localStorage.setItem(cacheKey(),JSON.stringify(branches))}catch{}
+   try{localStorage.setItem(cacheKey(),JSON.stringify(branches));localStorage.setItem(ownerKey(),isOwner?'1':'0')}catch{}
    try{activeCode=localStorage.getItem(activeKey())||branches.find(x=>x.is_active)?.code||''}catch{activeCode=branches.find(x=>x.is_active)?.code||''}
-   if(!branches.some(x=>x.code===activeCode&&x.is_active))activeCode=branches.find(x=>x.is_active)?.code||'';
+   if(activeCode==='ALL'&&!isOwner)activeCode=branches.find(x=>x.is_active)?.code||'';
+   if(activeCode!=='ALL'&&!branches.some(x=>x.code===activeCode&&x.is_active))activeCode=branches.find(x=>x.is_active)?.code||'';
    paintSelector();emitChange();
    const status=document.getElementById('afsBranchStatus');
    if(status)status.textContent='تم تحميل '+branches.filter(x=>x.is_active).length+' فرع. الحركات الجديدة تُربط بالفرع المختار.';
@@ -123,8 +141,15 @@ function recordKey(item,index){
 function bindDatabase(db){baseline=clone(db||{});}
 function prepareSave(db){
  if(!db||typeof db!=='object')return;
- if(userId!=='offline'&&!activeBranch())throw new Error('لا يمكن الحفظ قبل تحميل فرع مصرح به لهذا الحساب. تواصل مع مالك الشركة لتعيين فرع.');
  if(!baseline)baseline=clone(db);
+ if(userId!=='offline'&&!activeBranch()&&activeCode!=='ALL')throw new Error('لا يمكن الحفظ قبل تحميل فرع مصرح به لهذا الحساب. تواصل مع مالك الشركة لتعيين فرع.');
+ if(activeCode==='ALL'){
+  const branchCollectionsChanged=COLLECTIONS.some(name=>JSON.stringify(Array.isArray(db[name])?db[name]:[])!==JSON.stringify(Array.isArray(baseline?.[name])?baseline[name]:[]));
+  const stockShape=rows=>(Array.isArray(rows)?rows:[]).map(row=>({key:String(row?.sku??row?.id??''),qty:row?.qty,warehouseQty:row?.warehouseQty}));
+  const stockChanged=JSON.stringify(stockShape(db.products))!==JSON.stringify(stockShape(baseline?.products));
+  if(branchCollectionsChanged||stockChanged)throw new Error('عرض كل الفروع مخصص للقراءة فقط. اختر فرعًا محددًا قبل إضافة أو تعديل حركة أو رصيد مخزون.');
+  return;
+ }
  for(const name of COLLECTIONS){
   if(!Array.isArray(db[name]))continue;
   const oldRows=Array.isArray(baseline?.[name])?baseline[name]:[];
@@ -140,6 +165,7 @@ function prepareSave(db){
 function recordSaved(db){baseline=clone(db||{});}
 function rollbackDatabase(db){baseline=clone(db||{});}
 function isCurrent(record){
+ if(activeCode==='ALL'&&isOwner)return true;
  const code=record&&typeof record.branchCode==='string'&&record.branchCode?record.branchCode:'MAIN';
  return code===activeCode;
 }
@@ -166,7 +192,7 @@ function init(){
  refresh();
 }
 window.HesabatakBranchContext={
- refresh,getActiveCode:()=>activeBranch()?.code||'',getActive:activeBranch,setActive,
+ refresh,getActiveCode:()=>activeCode==='ALL'?'ALL':(activeBranch()?.code||''),getActive:activeBranch,setActive,
  bindDatabase,prepareSave,recordSaved,rollbackDatabase,
  isCurrent,filter,codeForWarehouse,isWarehouseCurrent,visibleWarehouseList,branchQty
 };

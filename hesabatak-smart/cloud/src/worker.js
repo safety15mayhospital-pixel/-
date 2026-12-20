@@ -223,9 +223,11 @@ async function route(req,env){
   const body=parsed.value;
   if(!Number.isSafeInteger(body.expectedRevision)||body.expectedRevision<0||!Number.isSafeInteger(body.targetRevision)||body.targetRevision<1||body.targetRevision===body.expectedRevision)return reply({error:"حدد الإصدار الحالي والإصدار السابق المطلوب استعادته بصورة صحيحة."},400);
   const now=new Date().toISOString();
-  const restored=await env.DB.prepare("UPDATE tenant_module_data SET payload=(SELECT payload FROM tenant_module_data_versions WHERE tenant_id=? AND module_key=? AND revision=?),revision=revision+1,updated_at=? WHERE tenant_id=? AND module_key=? AND revision=? AND EXISTS(SELECT 1 FROM tenant_module_data_versions WHERE tenant_id=? AND module_key=? AND revision=?) AND EXISTS(SELECT 1 FROM users WHERE id=? AND tenant_id=? AND is_active=1 AND role='owner')").bind(session.tenant,moduleKey,body.targetRevision,now,session.tenant,moduleKey,body.expectedRevision,session.tenant,moduleKey,body.targetRevision,session.sub,session.tenant).run();
-  if(!restored.meta?.changes)return reply({error:"تعذرت الاستعادة: الإصدار المطلوب غير موجود أو تغير الإصدار الحالي. حدّث السجل وحاول مجددًا.",conflict:true},409);
-  return reply({ok:true,module:moduleKey,revision:body.expectedRevision+1,restoredFrom:body.targetRevision,updatedAt:now});
+  const restored=await env.DB.prepare("UPDATE tenant_module_data SET payload=(SELECT payload FROM tenant_module_data_versions WHERE tenant_id=? AND module_key=? AND revision=?),revision=revision+1,updated_at=? WHERE tenant_id=? AND module_key=? AND revision=? AND EXISTS(SELECT 1 FROM tenant_module_data_versions WHERE tenant_id=? AND module_key=? AND revision=?) AND EXISTS(SELECT 1 FROM users WHERE id=? AND tenant_id=? AND is_active=1 AND role='owner') RETURNING revision,payload,updated_at").bind(session.tenant,moduleKey,body.targetRevision,now,session.tenant,moduleKey,body.expectedRevision,session.tenant,moduleKey,body.targetRevision,session.sub,session.tenant).first();
+  if(!restored)return reply({error:"تعذرت الاستعادة: الإصدار المطلوب غير موجود أو تغير الإصدار الحالي. حدّث السجل وحاول مجددًا.",conflict:true},409);
+  let restoredPayload;try{restoredPayload=JSON.parse(restored.payload)}catch{return reply({error:"تعذر التحقق من بيانات الإصدار المستعاد."},500)}
+  if(!isRecord(restoredPayload))return reply({error:"بنية بيانات الإصدار المستعاد غير صالحة."},500);
+  return reply({ok:true,module:moduleKey,revision:restored.revision,restoredFrom:body.targetRevision,updatedAt:restored.updated_at,payload:restoredPayload});
  }
 
  const moduleDataMatch=path.match(/^\/api\/modules\/([a-z-]+)\/data$/i);

@@ -172,13 +172,16 @@ if (doc?.body && !doc.getElementById('hsmModuleHistoryPanel')) {
 
       const current = snapshots.find(snapshot => snapshot.module === module);
       const result = await cloud.restore(module, current.revision, targetRevision);
-      const restored = await cloud.read(module);
-      if (!Number.isSafeInteger(restored.revision) || restored.revision !== result.revision ||
-          result.restoredFrom !== targetRevision) {
-        throw new Error('استُعيد الإصدار على السحابة، لكن تعذر التحقق من نسخته الحالية. احتفظ بالنسخة المحلية: ' + backupKey);
+      if (!Number.isSafeInteger(result.revision) || result.revision !== current.revision + 1 ||
+          result.restoredFrom !== targetRevision || !result.payload || typeof result.payload !== 'object' || Array.isArray(result.payload)) {
+        throw new Error('استُعيد الإصدار على السحابة، لكن تعذر التحقق من لقطة البيانات المرتجعة. احتفظ بالنسخة المحلية: ' + backupKey);
       }
-      const nextLedger = mergeLegacyLedger({ ...localModules, [module]: restored.payload });
-      globalThis.localStorage.setItem(LEDGER_KEY, JSON.stringify(nextLedger));
+      const nextLedger = mergeLegacyLedger({ ...localModules, [module]: result.payload });
+      try {
+        globalThis.localStorage.setItem(LEDGER_KEY, JSON.stringify(nextLedger));
+      } catch {
+        throw new Error('تمت الاستعادة على السحابة، لكن مساحة التخزين المحلي لم تكفِ لتحديث الدفتر. لا تحفظ عمليات جديدة؛ احتفظ بالنسخة المحلية: ' + backupKey + ' وحرر مساحة ثم حدّث الصفحة.');
+      }
       setStatus('تمت استعادة الإصدار ' + targetRevision + ' من الوحدة ' + label +
         '. حُفظت نسخة أمان محلية وسيتم تحديث الشاشة الآن.');
       globalThis.window?.dispatchEvent?.(new Event('hesabatak:cloud-snapshot-updated'));

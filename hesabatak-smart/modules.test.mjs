@@ -1697,3 +1697,29 @@ test('cloud sync pauses background polling while the page is hidden and checks i
   assert.ok(cloud.includes("setInterval(()=>{if(!document.hidden)sync(true)},15000)"), 'hidden tabs must not poll the Worker');
   assert.ok(cloud.includes("document.addEventListener('visibilitychange',()=>{if(!document.hidden&&token)sync(true)})"), 'visible tabs must check for remote changes on return');
 });
+
+
+test('legacy cloud sync validates the Worker URL before sending a bearer token', () => {
+  const cloud = read('cloud-sync.js');
+  const start = cloud.indexOf('function apiBase()');
+  const end = cloud.indexOf('async function request(', start);
+  assert.ok(start >= 0 && end > start, 'cloud sync must expose a dedicated URL validator');
+  const apiBase = new Function('api', cloud.slice(start, end) + '; return apiBase()');
+  assert.equal(apiBase('https://cloud.example/worker/'), 'https://cloud.example/worker');
+  assert.equal(apiBase('http://localhost:8787/'), 'http://localhost:8787');
+  assert.equal(apiBase('http://127.0.0.1:8787/'), 'http://127.0.0.1:8787');
+  assert.throws(() => apiBase('http://public.example'), /HTTPS/);
+  assert.throws(() => apiBase('ftp://localhost:8787'), /HTTPS/);
+  assert.throws(() => apiBase('https://user:pass@cloud.example'), /رابط خدمة السحابة/);
+  assert.throws(() => apiBase('https://cloud.example/?token=secret'), /رابط خدمة السحابة/);
+  const requestStart = cloud.indexOf('async function request(');
+  const requestEnd = cloud.indexOf('\nfunction connected()', requestStart);
+  const requestSource = cloud.slice(requestStart, requestEnd);
+  assert.ok(requestSource.indexOf('const base=apiBase()') < requestSource.indexOf('fetch('), 'URL validation must happen before fetch can receive the bearer token');
+  assert.ok(requestSource.includes("credentials:'omit'") && requestSource.includes("cache:'no-store'"), 'cloud requests must omit cookies and bypass cache');
+});
+
+test('cloud restore message explains how to preserve an unsubmitted local draft', () => {
+  const cloud = read('cloud-sync.js');
+  assert.ok(cloud.includes('انسخ تفاصيله خارجها قبل التحديث'), 'cloud restore must explain that active drafts should be copied before refreshing');
+});

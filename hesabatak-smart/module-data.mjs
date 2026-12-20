@@ -5,7 +5,7 @@ const FIELD_OWNER={
  accounts:"accounting",entries:"accounting",next:"accounting",
  parties:"parties",
  quotations:"sales",salesOrders:"sales",
- purchaseOrders:"purchases",purchaseReceipts:"purchases",
+ purchaseRequisitions:"purchases",supplierQuotes:"purchases",purchaseOrders:"purchases",purchaseReceipts:"purchases",
  products:"inventory",warehouses:"inventory",transfers:"inventory",stockCounts:"inventory",
  vouchers:"treasury",treasuryAccounts:"treasury",treasuryTransfers:"treasury",
  recipes:"production",productionOrders:"production",factoryCosts:"production",

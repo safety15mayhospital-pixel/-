@@ -4,7 +4,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
-import worker, { validPayload, verifyLoginPassword } from './cloud/src/worker.js';
+import worker, { validPayload, verifyLoginPassword, consumeAuthRateLimit } from './cloud/src/worker.js';
 import { splitLegacyLedger, mergeLegacyLedger, splitLegacyCompanyPayload, mergeLegacyCompanyPayload } from './module-data.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -2138,4 +2138,87 @@ test('module history table distinguishes original update time from archive time'
   assert.ok(source.includes("['الإصدار', 'آخر تعديل على البيانات', 'تاريخ الأرشفة', 'إجراء']"));
   assert.ok(source.includes('dateLabel(version.updatedAt)'));
   assert.ok(source.includes('dateLabel(version.archivedAt)'));
+});
+
+
+function authRateLimitDb(options={}) {
+ const buckets=new Map(),statements=[];
+ return {
+  buckets,statements,
+  prepare(sql){
+   const statement={sql,args:[],bind(...args){this.args=args;return this;},
+    async first(){
+     if(sql.includes("INSERT INTO auth_rate_limits")){
+      const [key,nowMs,resetBefore]=this.args;
+      const previous=buckets.get(key);
+      const row=!previous||previous.window_started_at<=resetBefore
+       ?{window_started_at:nowMs,attempts:1}
+       :{window_started_at:previous.window_started_at,attempts:previous.attempts+1};
+      buckets.set(key,row);
+      return {...row};
+     }
+     if(sql.includes("SELECT id FROM users WHERE email=?"))return options.existingEmail?{id:"existing-user"}:null;
+     if(sql.includes("SELECT u.id,u.tenant_id,u.password_salt"))return null;
+     return null;
+    },
+    async run(){return {meta:{changes:1}};}
+   };
+   statements.push(statement);return statement;
+  }
+ };
+}
+
+test('HMAC authentication rate limits count attempts, reset expired windows, and keep raw identifiers out of D1', async () => {
+ const db=authRateLimitDb(),env={DB:db,SESSION_SECRET:'test-secret'};
+ const identity='owner@example.test|203.0.113.8';
+ for(let attempt=1;attempt<=3;attempt++){
+  const result=await consumeAuthRateLimit(env,'login-email',identity,3,1000,5000+(attempt-1)*100);
+  assert.equal(result.allowed,true);
+  assert.equal(result.attempts,attempt);
+ }
+ const blocked=await consumeAuthRateLimit(env,'login-email',identity,3,1000,5400);
+ assert.equal(blocked.allowed,false);
+ assert.equal(blocked.attempts,4);
+ assert.equal(blocked.retryAfterMs,600);
+ const reset=await consumeAuthRateLimit(env,'login-email',identity,3,1000,6000);
+ assert.equal(reset.allowed,true);
+ assert.equal(reset.attempts,1);
+ const separate=await consumeAuthRateLimit(env,'register-ip','203.0.113.8',10,3600000,6000);
+ assert.equal(separate.attempts,1);
+ assert.equal(db.buckets.size,2);
+ for(const key of db.buckets.keys()){
+  assert.match(key,/^[A-Za-z0-9_-]{43}$/,'D1 must store a fixed-size HMAC digest, not the raw IP or email');
+  assert.ok(!key.includes('owner')&&!key.includes('203.0.113.8'));
+ }
+});
+
+test('registration endpoint throttles repeated account creation by Cloudflare client IP', async () => {
+ const db=authRateLimitDb({existingEmail:true}),env={DB:db,SESSION_SECRET:'test-secret'};
+ const makeRequest=()=>new Request('https://cloud.example/api/register',{
+  method:'POST',
+  headers:{'Content-Type':'application/json','CF-Connecting-IP':'198.51.100.20'},
+  body:JSON.stringify({companyName:'شركة اختبار',email:'owner@example.test',password:'A-long-safe-password-2026'})
+ });
+ for(let i=0;i<10;i++){
+  const response=await worker.fetch(makeRequest(),env);
+  assert.equal(response.status,409,'the existing email should be checked during the allowed attempts');
+ }
+ const blocked=await worker.fetch(makeRequest(),env);
+ assert.equal(blocked.status,429);
+ assert.ok(Number(blocked.headers.get('Retry-After'))>0);
+ assert.equal(db.statements.filter(s=>s.sql.includes('SELECT id FROM users WHERE email=?')).length,10,'the blocked request must stop before the duplicate-email query');
+});
+
+test('login endpoint checks IP and normalized-email buckets before user lookup and PBKDF2', () => {
+ const source=read('cloud/src/worker.js');
+ const start=source.indexOf('if(req.method==="POST"&&path==="/api/login")');
+ const end=source.indexOf('const session=await auth',start);
+ assert.ok(start>=0&&end>start);
+ const handler=source.slice(start,end);
+ const throttle=handler.indexOf('checkAuthRateLimits');
+ const lookup=handler.indexOf('SELECT u.id,u.tenant_id,u.password_salt');
+ const hash=handler.indexOf('verifyLoginPassword(password,row)');
+ assert.ok(throttle>=0&&lookup>throttle&&hash>throttle,'rate limiting must happen before database lookup and expensive PBKDF2 work');
+ assert.ok(handler.includes('scope:"login-ip"')&&handler.includes('scope:"login-email"'));
+ assert.ok(handler.includes('await clearAuthRateLimit(env,"login-email",email)'), 'a successful password login should reset the email bucket');
 });

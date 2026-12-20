@@ -16,6 +16,7 @@ MIGRATION_FILES = (
     "0004_module_isolation.sql",
     "0005_atomic_module_transactions.sql",
     "0006_module_data_versions.sql",
+    "0007_auth_rate_limits.sql",
 )
 
 UPSERT_MODULE_SQL = """
@@ -531,3 +532,51 @@ class D1MigrationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_auth_rate_limit_table_stores_hmac_buckets_and_resets_windows_atomically(self):
+        upsert = """INSERT INTO auth_rate_limits(bucket_key,window_started_at,attempts)
+                    VALUES(?,?,1)
+                    ON CONFLICT(bucket_key) DO UPDATE SET
+                      attempts=CASE WHEN auth_rate_limits.window_started_at<=? THEN 1
+                                    ELSE auth_rate_limits.attempts+1 END,
+                      window_started_at=CASE WHEN auth_rate_limits.window_started_at<=? THEN ?
+                                              ELSE auth_rate_limits.window_started_at END
+                    RETURNING attempts,window_started_at"""
+        key = "a" * 43
+        now = 1_000_000
+
+        first = self.db.execute(upsert, (key, now, now - 900_000, now - 900_000, now)).fetchone()
+        second = self.db.execute(upsert, (key, now + 100, now - 899_900, now - 899_900, now + 100)).fetchone()
+        self.assertEqual((first["attempts"], first["window_started_at"]), (1, now))
+        self.assertEqual((second["attempts"], second["window_started_at"]), (2, now))
+
+        reset_at = now + 900_000
+        reset = self.db.execute(
+            upsert,
+            (key, reset_at, reset_at - 900_000, reset_at - 900_000, reset_at),
+        ).fetchone()
+        self.assertEqual((reset["attempts"], reset["window_started_at"]), (1, reset_at))
+
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                "INSERT INTO auth_rate_limits(bucket_key,window_started_at,attempts) VALUES(?,?,?)",
+                ("raw-email@example.test", now, 1),
+            )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                "INSERT INTO auth_rate_limits(bucket_key,window_started_at,attempts) VALUES(?,?,?)",
+                ("b" * 43, -1, 1),
+            )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                "INSERT INTO auth_rate_limits(bucket_key,window_started_at,attempts) VALUES(?,?,?)",
+                ("b" * 43, now, 0),
+            )
+
+        self.db.execute(
+            "DELETE FROM auth_rate_limits WHERE window_started_at < ?",
+            (reset_at - 86_400_000,),
+        )
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM auth_rate_limits").fetchone()[0], 1)
+

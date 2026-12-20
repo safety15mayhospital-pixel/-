@@ -19,6 +19,33 @@ export async function verifyLoginPassword(password,user,passwordHasher=passwordH
  return Boolean(user)&&constantTimeTextEqual(digest,user.password_hash);
 }
 
+async function authRateLimitKey(secret,scope,identifier){
+ const key=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+ const signature=await crypto.subtle.sign("HMAC",key,enc.encode(scope+String.fromCharCode(0)+identifier));
+ return b64u(signature);
+}
+export async function consumeAuthRateLimit(env,scope,identifier,limit,windowMs,nowMs=Date.now()){
+ if(!env?.DB||typeof env.SESSION_SECRET!=="string"||!env.SESSION_SECRET)throw new Error("Authentication rate limiting is not configured.");
+ if(typeof scope!=="string"||!scope||scope.length>64||typeof identifier!=="string"||!identifier||identifier.length>512||!Number.isSafeInteger(limit)||limit<1||!Number.isSafeInteger(windowMs)||windowMs<1||!Number.isSafeInteger(nowMs)||nowMs<0)throw new TypeError("Invalid authentication rate-limit input.");
+ const bucketKey=await authRateLimitKey(env.SESSION_SECRET,scope,identifier),resetBefore=nowMs-windowMs;
+ const row=await env.DB.prepare("INSERT INTO auth_rate_limits(bucket_key,window_started_at,attempts) VALUES(?,?,1) ON CONFLICT(bucket_key) DO UPDATE SET attempts=CASE WHEN auth_rate_limits.window_started_at<=? THEN 1 ELSE auth_rate_limits.attempts+1 END,window_started_at=CASE WHEN auth_rate_limits.window_started_at<=? THEN ? ELSE auth_rate_limits.window_started_at END RETURNING attempts,window_started_at").bind(bucketKey,nowMs,resetBefore,resetBefore,nowMs).first();
+ if(!row||!Number.isSafeInteger(Number(row.attempts))||!Number.isSafeInteger(Number(row.window_started_at)))throw new Error("Authentication rate-limit storage is unavailable.");
+ const attempts=Number(row.attempts),windowStartedAt=Number(row.window_started_at);
+ return {allowed:attempts<=limit,attempts,retryAfterMs:Math.max(0,windowStartedAt+windowMs-nowMs)};
+}
+async function clearAuthRateLimit(env,scope,identifier){
+ const bucketKey=await authRateLimitKey(env.SESSION_SECRET,scope,identifier);
+ await env.DB.prepare("DELETE FROM auth_rate_limits WHERE bucket_key=?").bind(bucketKey).run();
+}
+async function checkAuthRateLimits(env,checks,nowMs=Date.now()){
+ await env.DB.prepare("DELETE FROM auth_rate_limits WHERE window_started_at<?").bind(nowMs-86_400_000).run();
+ for(const check of checks){
+  const result=await consumeAuthRateLimit(env,check.scope,check.identifier,check.limit,check.windowMs,nowMs);
+  if(!result.allowed)return result;
+ }
+ return {allowed:true,attempts:0,retryAfterMs:0};
+}
+
 async function sign(payload,secret){const header=b64u(enc.encode(JSON.stringify({alg:"HS256",typ:"JWT"}))),body=b64u(enc.encode(JSON.stringify(payload))),data=header+"."+body,key=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]),sig=await crypto.subtle.sign("HMAC",key,enc.encode(data));return data+"."+b64u(sig)}
 async function verify(token,secret){
  try{
@@ -78,6 +105,10 @@ export function validPayload(payload){if(!payload||typeof payload!=="object"||Ar
 async function route(req,env){
  const origin=req.headers.get("Origin");if(origin&&!allowedOrigin(origin))return new Response("Origin not allowed",{status:403});
  const reply=(data,status=200)=>json(data,status,req);
+ const rateLimited=(message,result)=>{
+  const seconds=Math.max(1,Math.ceil(result.retryAfterMs/1000));
+  return new Response(JSON.stringify({error:message,retryAfterSeconds:seconds}),{status:429,headers:{...corsHeaders(req),"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","Retry-After":String(seconds)}});
+ };
  const url=new URL(req.url),path=url.pathname;
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:corsHeaders(req)});
  if(!env.DB||!env.SESSION_SECRET)return reply({error:"Cloudflare D1 or SESSION_SECRET is not configured."},503);
@@ -86,6 +117,9 @@ async function route(req,env){
   const parsed=await readJsonRecord(req,16_384);if(parsed.error)return reply({error:jsonInputError(parsed)},parsed.status);const body=parsed.value;
   const name=String(body.companyName||"").trim(),email=String(body.email||"").trim().toLowerCase(),password=String(body.password||"");
   if(name.length<2||name.length>120||!validEmail(email)||password.length<10||password.length>200)return reply({error:"أدخل اسم شركة وبريدًا صحيحًا وكلمة مرور من 10 أحرف على الأقل."},400);
+  const clientIp=req.headers.get("CF-Connecting-IP")||"unknown";
+  const registrationLimit=await checkAuthRateLimits(env,[{scope:"register-ip",identifier:clientIp,limit:10,windowMs:3_600_000}]);
+  if(!registrationLimit.allowed)return rateLimited("طلبات إنشاء الحساب كثيرة من هذا الاتصال. حاول مرة أخرى لاحقًا.",registrationLimit);
   const existing=await env.DB.prepare("SELECT id FROM users WHERE email=?").bind(email).first();if(existing)return reply({error:"هذا البريد مسجل بالفعل. استخدم تسجيل الدخول."},409);
   const tenantId=crypto.randomUUID(),userId=crypto.randomUUID(),salt=crypto.getRandomValues(new Uint8Array(16)),hash=await passwordHash(password,salt);
   try{await env.DB.batch([
@@ -100,8 +134,15 @@ async function route(req,env){
   const parsed=await readJsonRecord(req,16_384);if(parsed.error)return reply({error:jsonInputError(parsed)},parsed.status);const body=parsed.value;
   const email=String(body.email||"").trim().toLowerCase(),password=String(body.password||"");
   if(email.length>254||!validEmail(email)||password.length<1||password.length>200)return reply({error:"بيانات الدخول غير صالحة."},400);
+  const clientIp=req.headers.get("CF-Connecting-IP")||"unknown";
+  const loginLimit=await checkAuthRateLimits(env,[
+   {scope:"login-ip",identifier:clientIp,limit:60,windowMs:900_000},
+   {scope:"login-email",identifier:email,limit:10,windowMs:900_000}
+  ]);
+  if(!loginLimit.allowed)return rateLimited("محاولات الدخول كثيرة. حاول مرة أخرى بعد انتهاء فترة الحماية.",loginLimit);
   const row=await env.DB.prepare("SELECT u.id,u.tenant_id,u.password_salt,u.password_hash,u.role,t.name AS company_name FROM users u JOIN tenants t ON t.id=u.tenant_id WHERE u.email=? AND u.is_active=1").bind(email).first();
   if(!await verifyLoginPassword(password,row))return reply({error:"بيانات الدخول غير صحيحة."},401);
+  await clearAuthRateLimit(env,"login-email",email);
   const token=await sign({sub:row.id,tenant:row.tenant_id,role:row.role,exp:Math.floor(Date.now()/1000)+28800},env.SESSION_SECRET);
   return reply({token,company:{id:row.tenant_id,name:row.company_name,email},expiresIn:28800});
  }

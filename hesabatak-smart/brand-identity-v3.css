@@ -1,0 +1,18 @@
+/* Al-Fateh Smart typography refinement */
+:root{--afs-night:#14213e;--afs-cyan:#20b8d2}
+html,body{font-family:"IBM Plex Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif!important}
+h1,h2,h3,h4,h5,h6,.afs-title,.afs-guide-heading h1,.afs-brand-name,.brand{
+ font-family:"Alexandria","IBM Plex Sans Arabic",Tahoma,Arial,sans-serif!important;
+ font-weight:700!important;letter-spacing:-.25px;line-height:1.55
+}
+.mizan-sticky-nav .afs-title{
+ font-family:"Alexandria","IBM Plex Sans Arabic",Tahoma,Arial,sans-serif!important;
+ font-size:clamp(21px,2vw,28px);font-weight:800!important;letter-spacing:-.55px
+}
+.mizan-sticky-nav .afs-guide-heading h1{font-weight:800!important;letter-spacing:-.45px}
+.panel h3,.group h2{font-family:"Alexandria","IBM Plex Sans Arabic",Tahoma,Arial,sans-serif!important;font-weight:700!important}
+button,.btn,input,select,textarea,table,label,.muted,.sub,.afs-company{font-family:"IBM Plex Sans Arabic",Tahoma,Arial,sans-serif!important}
+.mizan-menu summary,.mizan-drop a,.mizan-toolbar a,.afs-tab{font-family:"IBM Plex Sans Arabic",Tahoma,Arial,sans-serif!important;font-weight:600}
+.afs-logo{width:66px!important;height:66px!important;flex:0 0 66px;object-fit:contain;background:#fff!important;padding:5px!important;border-radius:16px!important;border:1px solid rgba(255,255,255,.82)!important;box-shadow:0 8px 18px rgba(4,15,35,.2)!important}
+@media(max-width:900px){.afs-logo{width:57px!important;height:57px!important;flex-basis:57px}}
+@media(max-width:620px){.afs-logo{width:49px!important;height:49px!important;flex-basis:49px;padding:4px!important}.mizan-sticky-nav .afs-title{font-size:19px}}

@@ -669,10 +669,6 @@ class D1MigrationTests(unittest.TestCase):
             "a company must not resolve another tenant's branch id",
         )
 
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_auth_rate_limit_table_stores_hmac_buckets_and_resets_windows_atomically(self):
         upsert = """INSERT INTO auth_rate_limits(bucket_key,window_started_at,attempts)
                     VALUES(?,?,1)
@@ -719,3 +715,5 @@ if __name__ == "__main__":
         )
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM auth_rate_limits").fetchone()[0], 1)
 
+if __name__ == "__main__":
+    unittest.main()

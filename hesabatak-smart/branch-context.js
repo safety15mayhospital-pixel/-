@@ -82,10 +82,15 @@ function normalizeApi(){
 }
 async function refresh(){
  if(refreshPromise)return refreshPromise;
- refreshPromise=(async()=>{
+ refreshPromise=Promise.resolve().then(async()=>{
   storageTenant();loadCache();mountSelector();
   const token=sessionStorage.getItem(TOKEN_KEY)||'';
-  if(!token){const status=document.getElementById('afsBranchStatus');if(status)status.textContent='وضع محلي؛ الفرع النشط محفوظ على هذا الجهاز.';paintSelector();refreshPromise=null;return {ok:false,reason:'offline'};}
+  if(!token){
+   const status=document.getElementById('afsBranchStatus');
+   if(status)status.textContent='وضع محلي؛ الفرع النشط محفوظ على هذا الجهاز.';
+   paintSelector();
+   return {ok:false,reason:'offline'};
+  }
   try{
    const response=await fetch(normalizeApi()+'/api/branches',{method:'GET',credentials:'omit',cache:'no-store',headers:{Authorization:'Bearer '+token}});
    const data=await response.json().catch(()=>({}));
@@ -97,7 +102,8 @@ async function refresh(){
    try{activeCode=localStorage.getItem(activeKey())||'MAIN'}catch{activeCode='MAIN'}
    if(!branches.some(x=>x.code===activeCode&&x.is_active))activeCode='MAIN';
    paintSelector();emitChange();
-   const status=document.getElementById('afsBranchStatus');if(status)status.textContent='تم تحميل '+branches.filter(x=>x.is_active).length+' فرع. الحركات الجديدة تُربط بالفرع المختار.';
+   const status=document.getElementById('afsBranchStatus');
+   if(status)status.textContent='تم تحميل '+branches.filter(x=>x.is_active).length+' فرع. الحركات الجديدة تُربط بالفرع المختار.';
    return {ok:true,branches:clone(branches),activeCode};
   }catch(error){
    paintSelector();
@@ -105,7 +111,7 @@ async function refresh(){
    if(status)status.textContent=error.status===404?'إدارة الفروع غير مفعّلة على الخادم بعد؛ استخدم الفروع المحفوظة على هذا الجهاز.':'تعذر تحديث الفروع؛ تم استخدام آخر قائمة محفوظة.';
    return {ok:false,reason:'unavailable',error};
   }finally{refreshPromise=null;}
- })();
+ });
  return refreshPromise;
 }
 function recordKey(item,index){

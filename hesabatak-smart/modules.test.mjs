@@ -3084,6 +3084,13 @@ test('scoped record IDs remain unique when different branches create their first
   assert.throws(() => allBranches('SHIFT', [], 5), /اختر فرعًا محددًا/);
 });
 
+test('journal entry IDs are branch-specific in every financial workflow', () => {
+  const pages = ['accounting.html', 'operations.html', 'pos.html', 'production.html'];
+  for (const page of pages) {
+    const html = read(page);
+    assert.ok(html.includes("nextScopedRecordId('JE',db.entries,6)"), page + ' must generate branch-specific journal IDs');
+  }
+});
 test('production orders and factory costs use branch-specific identifiers', () => {
   const production = read('production.html');
   assert.ok(production.includes("nextScopedRecordId('PRD',db.productionOrders,6)"));

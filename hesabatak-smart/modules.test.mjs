@@ -787,7 +787,7 @@ test('cloud employee creation rejects overlong email before checking duplicates 
 
 
 function moduleCloudDb(options={}) {
- const tenantId=options.tenantId||"tenant-module-test",role=options.role||"owner",employeeId=options.employeeId||"employee-module-test",employeeRole=options.employeeRole||"accountant",employeeTenant=options.employeeTenant||tenantId,revokePermissionBeforeWrite=options.revokePermissionBeforeWrite||null;
+ const tenantId=options.tenantId||"tenant-module-test",role=options.role||"owner",employeeId=options.employeeId||"employee-module-test",employeeRole=options.employeeRole||"accountant",employeeTenant=options.employeeTenant||tenantId,revokePermissionBeforeWrite=options.revokePermissionBeforeWrite||null,revokePermissionBeforeRead=options.revokePermissionBeforeRead||null;
  const permissions=(options.permissions||[]).map(row=>({...row})),moduleRows={...(options.moduleRows||{})},statements=[];
  const db={statements,prepare(sql){
   const statement={sql,args:[],bind(...args){this.args=args;return this;},
@@ -795,6 +795,13 @@ function moduleCloudDb(options={}) {
     if(sql.includes("SELECT tenant_id,role,is_active FROM users WHERE id=?"))return {tenant_id:tenantId,role,is_active:1};
     if(sql.includes("SELECT id,role FROM users WHERE id=? AND tenant_id=?"))return this.args[0]===employeeId&&this.args[1]===employeeTenant?{id:employeeId,role:employeeRole}:null;
     if(sql.includes("SELECT can_read,can_write FROM tenant_module_permissions"))return permissions.find(row=>row.tenant_id===this.args[0]&&row.user_id===this.args[1]&&row.module_key===this.args[2])||null;
+    if(sql.includes("AS authorized")&&sql.includes("LEFT JOIN tenant_module_data")){
+     const [userId,userTenant,moduleKey,dataTenant,dataModule]=this.args;
+     if(revokePermissionBeforeRead===moduleKey){for(let i=permissions.length-1;i>=0;i--)if(permissions[i].tenant_id===userTenant&&permissions[i].user_id===userId&&permissions[i].module_key===moduleKey)permissions.splice(i,1);}
+     const row=moduleRows[moduleKey]||null,active=options.isActive===undefined?1:options.isActive;
+     const authorized=userTenant===tenantId&&dataTenant===tenantId&&dataModule===moduleKey&&active===1&&(role==="owner"||permissions.some(p=>p.tenant_id===userTenant&&p.user_id===userId&&p.module_key===moduleKey&&p.can_read===1));
+     return {revision:row?.revision??null,payload:row?.payload??null,updated_at:row?.updated_at??null,authorized:authorized?1:0};
+    }
     if(sql.includes("SELECT revision,payload,updated_at FROM tenant_module_data"))return moduleRows[this.args[1]]||null;
     if(sql.includes("SELECT revision FROM tenant_module_data"))return moduleRows[this.args[1]]?{revision:moduleRows[this.args[1]].revision}:null;
     return null;
@@ -828,7 +835,7 @@ test('module data reads use only the requested tenant module store and never fal
  const token=await testCloudToken("user-module-owner",tenantId);
  const response=await worker.fetch(new Request("https://cloud.example/api/modules/inventory/data",{headers:{Authorization:"Bearer "+token}}),{DB:db,SESSION_SECRET:"test-secret"});
  assert.equal(response.status,200);const data=await response.json();assert.equal(data.revision,3);assert.equal(data.payload.items[0].qty,5);
- assert.deepEqual(db.statements.find(s=>s.sql.includes("FROM tenant_module_data")).args,[tenantId,"inventory"]);
+ assert.deepEqual(db.statements.find(s=>s.sql.includes("FROM tenant_module_data")).args,["user-module-owner",tenantId,"inventory",tenantId,"inventory"]);
  assert.equal(db.statements.some(s=>s.sql.includes("FROM app_data WHERE")),false);
 });
 
@@ -837,6 +844,21 @@ test('module data is denied by default to employees and denial happens before re
  const token=await testCloudToken("user-module-deny",tenantId);
  const response=await worker.fetch(new Request("https://cloud.example/api/modules/accounting/data",{headers:{Authorization:"Bearer "+token}}),{DB:db,SESSION_SECRET:"test-secret"});
  assert.equal(response.status,403);assert.equal(db.statements.some(s=>s.sql.includes("FROM tenant_module_data")),false);
+});
+
+test('module reads recheck current read permission in the same D1 query that loads the payload',async()=>{
+ const tenantId="tenant-module-read-race",employeeId="employee-read-race",db=moduleCloudDb({tenantId,role:"accountant",employeeId,revokePermissionBeforeRead:"inventory",
+  permissions:[{tenant_id:tenantId,user_id:employeeId,module_key:"inventory",can_read:1,can_write:0}],
+  moduleRows:{inventory:{revision:4,payload:JSON.stringify({items:[{sku:"private",qty:8}]}),updated_at:"now"}}
+ });
+ const token=await testCloudToken(employeeId,tenantId),headers={Authorization:"Bearer "+token};
+ const response=await worker.fetch(new Request("https://cloud.example/api/modules/inventory/data",{headers}),{DB:db,SESSION_SECRET:"test-secret"});
+ assert.equal(response.status,403,"a permission revoked after the initial check must fail closed at the data query");
+ const result=await response.json();assert.equal(result.payload,undefined,"the module payload must not be returned to the revoked employee");
+ const read=db.statements.find(s=>s.sql.includes("AS authorized")&&s.sql.includes("LEFT JOIN tenant_module_data"));
+ assert.ok(read.sql.includes("u.is_active=1"),"the data query must check current account status");
+ assert.ok(read.sql.includes("p.can_read=1"),"the data query must check current read permission");
+ assert.deepEqual(read.args,[employeeId,tenantId,"inventory",tenantId,"inventory"]);
 });
 
 test('module permissions are owner-managed, tenant-scoped, and reject edits to an owner account',async()=>{

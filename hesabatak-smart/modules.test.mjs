@@ -80,6 +80,40 @@ test('purchase orders and receipts are isolated in the purchases cloud module an
   assert.deepEqual(mergeLegacyLedger(split), ledger);
 });
 
+test('internal purchase requisitions and supplier quotations stay in the purchases cloud module', () => {
+  const ledger = {
+    accounts: [],
+    entries: [],
+    purchaseRequisitions: [{ id: 'REQ-000001', ref: 'REQ-1', requester: 'مدير المخزن', status: 'معتمد', items: [{ sku: 'A', qty: 4 }] }],
+    supplierQuotes: [{ id: 'SQ-000001', requisitionId: 'REQ-000001', supplier: 'مورد أ', totalMinor: 12000, status: 'مستلم' }],
+    purchaseOrders: [{ id: 'PO-000001', supplierQuoteId: 'SQ-000001', sourceRequisitionId: 'REQ-000001' }]
+  };
+  const split = splitLegacyLedger(ledger);
+  assert.deepEqual(split.purchases.purchaseRequisitions, ledger.purchaseRequisitions);
+  assert.deepEqual(split.purchases.supplierQuotes, ledger.supplierQuotes);
+  assert.deepEqual(split.purchases.purchaseOrders, ledger.purchaseOrders);
+  assert.deepEqual(mergeLegacyLedger(split), ledger);
+});
+
+test('operations page provides internal purchase requests, supplier quotes, comparison and quote-to-order conversion', () => {
+  const html = read('operations.html');
+  for (const id of ['purchaseReqRequester','purchaseReqDepartment','purchaseReqDate','purchaseReqNeededBy','purchaseReqPriority','purchaseReqWarehouse','purchaseReqItems','savePurchaseReq','purchaseRequisitionsList','purchaseQuoteRequisition','purchaseQuoteSupplier','purchaseQuoteRef','purchaseQuoteDate','purchaseQuoteExpiry','purchaseQuoteLeadDays','purchaseQuotePaymentTerms','purchaseQuoteItems','saveSupplierQuote','supplierQuotesList','purchaseQuoteComparison']) {
+    assert.ok(html.includes(`id="${id}"`), `missing sourcing workflow element: ${id}`);
+  }
+  for (const token of ['async function savePurchaseRequisition()', 'async function approvePurchaseRequisition(', 'async function savePurchaseSupplierQuotation()', 'async function createPurchaseOrderFromSupplierQuote(', 'req.status!==\'معتمد\'', 'quote.validUntil<localISODate()', 'quote.status=\'مختار\'', 'req.purchaseOrderId=orderId', 'syncCloudMutation(before,db)']) {
+    assert.ok(html.includes(token), `missing sourcing workflow behavior: ${token}`);
+  }
+  assert.ok(html.includes('المقارنة على أساس إجمالي الأصناف المطلوبة بنفس الكميات'), 'supplier comparison basis must be explicit');
+});
+
+test('guide explains the internal requisition and supplier quotation comparison limits', () => {
+  const guide = read('guide.html');
+  assert.ok(guide.includes('طلب شراء داخلي'));
+  assert.ok(guide.includes('مقارنة عروض الموردين'));
+  assert.ok(guide.includes('تسجيل العروض التي استلمتها'));
+  assert.ok(guide.includes('لا يرسل طلبات الأسعار إلكترونيًا'));
+});
+
 test('operations page provides guarded purchase orders, partial receipts and matched supplier invoices', () => {
   const html = read('operations.html');
   for (const id of ['purchases','purchaseOrderSupplier','purchaseOrderDate','purchaseOrderExpected','purchaseOrderWarehouse','purchaseOrderRef','purchaseOrderItems','savePurchaseOrder','purchaseOrdersList','purchaseReceiptEditor','purchaseReceiptsList']) {

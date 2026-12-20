@@ -5,7 +5,10 @@ on:
     branches:
       - feat/hesabatak-smart-mvp
     paths:
-      - "hesabatak-smart/cloud/**"
+      - "hesabatak-smart/cloud/src/**"
+      - "hesabatak-smart/cloud/migrations/**"
+      - "hesabatak-smart/cloud/wrangler.toml"
+      - "hesabatak-smart/cloud/package.json"
       - "hesabatak-smart/module-data.mjs"
   workflow_dispatch:
     inputs:

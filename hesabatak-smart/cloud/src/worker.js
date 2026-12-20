@@ -167,7 +167,7 @@ function mergeInventoryProducts(existingProducts,incomingProducts,allowedWarehou
     if(!Number.isFinite(Number(quantity))||Number(quantity)<0)throw new TypeError("رصيد المخزن غير صالح.");
     warehouseQty[warehouseId]=Number(quantity);
    }
-   const branchCostMinor=seededBranchCosts(incoming,warehouses,allowedCodes);
+   const branchCostMinor=seededBranchCosts(incoming,warehouses.filter(row=>allowedCodes.has(branchCodeOf(row))),allowedCodes);
    for(const [code,value] of Object.entries(isRecord(incoming.branchCostMinor)?incoming.branchCostMinor:{})){
     if(!isOwner&&!allowedCodes.has(code))throw denyBranchWrite("لا يمكن إنشاء أو تعديل تكلفة صنف في فرع غير مخصص لك.");
     if(!validInventoryCost(value))throw new TypeError("متوسط تكلفة الفرع غير صالح.");

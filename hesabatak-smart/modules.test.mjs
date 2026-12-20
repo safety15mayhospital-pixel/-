@@ -87,6 +87,17 @@ test('all application inline scripts parse before deployment', () => {
   }
 });
 
+test('open navigation menus close on any click except a menu title, on every page', () => {
+  const pages = ['index.html', 'accounting.html', 'operations.html', 'pos.html', 'production.html', 'team.html', 'modules.html', 'guide.html'];
+  for (const page of pages) {
+    const html = read(page);
+    assert.ok(html.includes('id="mizan-menu-dismiss"'), `missing outside-click menu handler in ${page}`);
+    assert.ok(html.includes("event.target.closest('.mizan-menu summary')"), `menu title clicks must remain interactive in ${page}`);
+    assert.ok(html.includes("menu.open=false"), `open menus must close after other clicks in ${page}`);
+    assert.ok(html.includes("},true);"), `menu dismissal must run during click capture in ${page}`);
+  }
+});
+
 test('all local page links and their section anchors resolve', () => {
   const pages = ['index.html', 'accounting.html', 'operations.html', 'pos.html', 'production.html', 'team.html', 'modules.html', 'guide.html'];
   const htmlByPage = Object.fromEntries(pages.map(page => [page, read(page)]));

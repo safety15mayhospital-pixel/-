@@ -18,6 +18,7 @@ MIGRATION_FILES = (
     "0006_module_data_versions.sql",
     "0007_auth_rate_limits.sql",
     "0008_tenant_branches.sql",
+    "0009_user_branch_assignments.sql",
 )
 
 UPSERT_MODULE_SQL = """
@@ -653,6 +654,73 @@ class D1MigrationTests(unittest.TestCase):
             self.db.execute(
                 "UPDATE tenant_branches SET is_active=0 WHERE tenant_id=? AND is_main=1",
                 ("tenant-a",),
+            )
+
+    def test_existing_and_new_users_receive_a_main_branch_assignment(self):
+        for user_id in ("owner-a", "staff-a"):
+            row = self.db.execute(
+                """SELECT b.code FROM tenant_user_branches a
+                   JOIN tenant_branches b ON b.id=a.branch_id AND b.tenant_id=a.tenant_id
+                   WHERE a.tenant_id=? AND a.user_id=?""",
+                ("tenant-a", user_id),
+            ).fetchone()
+            self.assertEqual(row["code"], "MAIN")
+
+        self.db.execute(
+            """INSERT INTO users(id,tenant_id,email,password_salt,password_hash,role,created_at,is_active)
+               VALUES(?,?,?,?,?,?,?,1)""",
+            ("staff-a-new", "tenant-a", "new-staff-a@example.test", "salt", "hash", "accountant", "2026-12-20"),
+        )
+        created = self.db.execute(
+            """SELECT b.code FROM tenant_user_branches a
+               JOIN tenant_branches b ON b.id=a.branch_id AND b.tenant_id=a.tenant_id
+               WHERE a.tenant_id=? AND a.user_id=?""",
+            ("tenant-a", "staff-a-new"),
+        ).fetchone()
+        self.assertEqual(created["code"], "MAIN")
+
+    def test_employee_branch_assignments_are_unique_and_tenant_scoped(self):
+        self.db.execute(
+            """INSERT INTO tenant_branches
+               (id,tenant_id,code,name,is_main,is_active,created_at,updated_at)
+               VALUES(?,?,?,?,0,1,?,?)""",
+            ("branch-a-east", "tenant-a", "EAST", "فرع الشرق", "2026-12-20", "2026-12-20"),
+        )
+        self.db.execute(
+            """INSERT INTO tenant_user_branches(tenant_id,user_id,branch_id,created_at)
+               VALUES(?,?,?,?)""",
+            ("tenant-a", "staff-a", "branch-a-east", "2026-12-20"),
+        )
+        self.assertEqual(
+            self.db.execute(
+                "SELECT COUNT(*) FROM tenant_user_branches WHERE tenant_id=? AND user_id=?",
+                ("tenant-a", "staff-a"),
+            ).fetchone()[0],
+            2,
+        )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                """INSERT INTO tenant_user_branches(tenant_id,user_id,branch_id,created_at)
+                   VALUES(?,?,?,?)""",
+                ("tenant-a", "staff-a", "branch-a-east", "2026-12-20"),
+            )
+
+    def test_branch_assignment_trigger_rejects_cross_tenant_user_or_branch(self):
+        branch_b = self.db.execute(
+            "SELECT id FROM tenant_branches WHERE tenant_id=? AND is_main=1",
+            ("tenant-b",),
+        ).fetchone()["id"]
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                """INSERT INTO tenant_user_branches(tenant_id,user_id,branch_id,created_at)
+                   VALUES(?,?,?,?)""",
+                ("tenant-a", "staff-a", branch_b, "2026-12-20"),
+            )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                """INSERT INTO tenant_user_branches(tenant_id,user_id,branch_id,created_at)
+                   VALUES(?,?,?,?)""",
+                ("tenant-b", "staff-a", branch_b, "2026-12-20"),
             )
 
     def test_branch_reads_are_scoped_by_both_branch_id_and_tenant_id(self):

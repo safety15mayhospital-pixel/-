@@ -330,28 +330,38 @@ test('shared branch context loads the signed-in tenant branch list and scopes ne
   assert.equal(local.get('afs_active_branch_v1:tenant-branch-context'), 'MAIN');
 });
 
-test('branch context remains usable offline and legacy records default to MAIN', async () => {
-  const local = new Map();
+test('branch context reconnects after offline startup and keeps legacy data in MAIN', async () => {
+  const local = new Map([['afs_active_branch_v1:tenant-offline-reconnect', 'NORTH']]);
   const session = new Map();
   const document = { readyState: 'loading', addEventListener() {}, getElementById() { return null; }, querySelector() { return null; } };
   const window = { dispatchEvent() {}, addEventListener() {} };
+  let online = false;
   const context = {
     window, document, URL, atob, CustomEvent: class CustomEvent { constructor(type, options = {}) { this.type = type; this.detail = options.detail; } },
     sessionStorage: { getItem: key => session.get(key) || null, setItem: (key, value) => session.set(key, String(value)) },
     localStorage: { getItem: key => local.has(key) ? local.get(key) : null, setItem: (key, value) => local.set(key, String(value)) },
-    fetch: async () => { throw new Error('offline'); },
+    fetch: async () => {
+      if (!online) throw new Error('offline');
+      return { ok: true, json: async () => ({ branches: [
+        { id: 'branch-main', code: 'MAIN', name: 'الرئيسي', is_main: 1, is_active: 1 },
+        { id: 'branch-north', code: 'NORTH', name: 'الشمال', is_main: 0, is_active: 1 },
+      ] }) };
+    },
   };
   runInNewContext(read('branch-context.js'), context);
   const branches = window.HesabatakBranchContext;
   const first = await branches.refresh();
   assert.equal(first.reason, 'offline');
-  const second = await branches.refresh();
-  assert.equal(second.reason, 'offline', 'offline refresh must not leave a rejected or stale refresh promise');
+  session.set('hesabatak_cloud_token_v1', tenantTestToken('tenant-offline-reconnect'));
+  online = true;
+  const reconnected = await branches.refresh();
+  assert.equal(reconnected.ok, true, 'a later login must trigger a fresh branch fetch after offline startup');
+  assert.equal(branches.getActiveCode(), 'NORTH');
   const db = { entries: [{ id: 'JE-LEGACY' }] };
   branches.bindDatabase(db);
   db.entries.push({ id: 'JE-NEW' });
   branches.prepareSave(db);
-  assert.deepEqual(db.entries.map(entry => entry.branchCode), ['MAIN', 'MAIN']);
+  assert.deepEqual(db.entries.map(entry => entry.branchCode), ['MAIN', 'NORTH']);
 });
 
 test('branch selection is wired into accounting, operations, POS, production and team pages', () => {

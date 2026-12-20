@@ -125,7 +125,7 @@ test('all local page links and their section anchors resolve', () => {
     for (const [, href] of html.matchAll(/href=["']([^"']+)["']/g)) {
       if (/^(?:https?:|mailto:|tel:|javascript:)/i.test(href)) continue;
       const [file, fragment] = href.split('#');
-      if (/\\.(?:svg|css|webmanifest)$/i.test(file)) continue;
+      if (/\.(?:svg|css|webmanifest)$/i.test(file)) continue;
       const targetPage = file || page;
       assert.ok(htmlByPage[targetPage], `missing local page ${targetPage} linked from ${page}`);
       if (fragment) {

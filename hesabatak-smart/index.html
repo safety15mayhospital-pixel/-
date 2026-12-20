@@ -8,7 +8,7 @@
 <style id="afs-modern-font">html,body,button,input,select,textarea,table{font-family:"IBM Plex Sans Arabic",Tahoma,Arial,sans-serif!important}button,input,select,textarea{font-weight:500}h1,h2,h3,h4,strong,th{font-weight:600}</style>
 
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#14213e"><title>الفتح سمارت | نظام الإدارة والحسابات</title><meta name="description" content="الفتح سمارت من شركة الفتح للأنظمة الذكية: نظام إدارة الحسابات والمبيعات والمشتريات والمخازن والكاشير والتصنيع."><script src="local-ledger-guard.js"></script>
+<meta name="theme-color" content="#14213e"><title>الفتح سمارت | نظام الإدارة والحسابات</title><meta name="description" content="الفتح سمارت من شركة الفتح للأنظمة الذكية: نظام إدارة الحسابات والمبيعات والمشتريات والمخازن والكاشير والتصنيع."><script src="local-ledger-guard.js"></script><script src="branch-context.js"></script>
 <style>
 :root{font-family:Tahoma,Arial,sans-serif;color:#172536;background:#f4f7fb}*{box-sizing:border-box}body{margin:0}.top{background:#102b46;color:#fff;padding:22px 5vw;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.brand{font-size:24px;font-weight:800}.sub{opacity:.8;font-size:13px;margin-top:5px}.wrap{max-width:1180px;margin:24px auto;padding:0 16px}.nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}.nav button,.btn{border:0;border-radius:10px;padding:11px 15px;background:#e4ebf3;color:#18324b;cursor:pointer;font-weight:700}.nav button.active,.primary{background:#1769aa;color:#fff}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.card,.panel{background:#fff;border:1px solid #e3eaf1;border-radius:15px;padding:17px;box-shadow:0 3px 12px #16324b0a}.metric{font-size:25px;font-weight:800;margin-top:10px}.muted{color:#68798a;font-size:13px}.cols{display:grid;grid-template-columns:1.2fr .8fr;gap:14px;margin-top:14px}.panel h2{font-size:17px;margin:0 0 15px}.form{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.field{display:flex;flex-direction:column;gap:6px}.field.full{grid-column:1/-1}input,select{width:100%;padding:11px;border:1px solid #ccd7e2;border-radius:9px;background:#fff;font:inherit}label{font-size:13px;color:#536779}table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:right;padding:11px 7px;border-bottom:1px solid #edf1f5}th{color:#617487;font-weight:700}.positive{color:#13804b}.negative{color:#bd4b3d}.hidden{display:none}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.notice{background:#fff7e5;border:1px solid #f2d99d;color:#765719;padding:12px;border-radius:10px;font-size:13px;margin-bottom:15px}.empty{text-align:center;padding:24px;color:#718196}.section{display:none}.section.active{display:block}.pill{padding:4px 8px;border-radius:20px;background:#edf4fa;font-size:11px}@media(max-width:800px){.grid{grid-template-columns:repeat(2,1fr)}.cols{grid-template-columns:1fr}}@media(max-width:460px){.grid{grid-template-columns:1fr 1fr}.form{grid-template-columns:1fr}.field.full{grid-column:auto}.metric{font-size:20px}}
 </style><style id="hesabatak-mizan-theme">
@@ -76,14 +76,14 @@ td,th{border-color:#eadcb7!important}
 </nav>
 <section id="home" class="section active">
 <div class="grid">
-<div class="card"><div class="muted">إجمالي الإيرادات</div><div class="metric positive" id="incomeTotal">0.00</div></div>
-<div class="card"><div class="muted">إجمالي المصروفات</div><div class="metric negative" id="expenseTotal">0.00</div></div>
-<div class="card"><div class="muted">صافي الحركة</div><div class="metric" id="netTotal">0.00</div></div>
-<div class="card"><div class="muted">عدد الحركات</div><div class="metric" id="entryCount">0</div></div>
+<div class="card"><div class="muted">إيرادات الشهر — من القيود المرحلة</div><div class="metric positive" id="incomeTotal">0.00</div></div>
+<div class="card"><div class="muted">مصروفات الشهر — من القيود المرحلة</div><div class="metric negative" id="expenseTotal">0.00</div></div>
+<div class="card"><div class="muted">صافي نتيجة الشهر</div><div class="metric" id="netTotal">0.00</div></div>
+<div class="card"><div class="muted">عدد القيود المرحلة هذا الشهر</div><div class="metric" id="entryCount">0</div></div>
 </div>
-<div class="cols"><div class="panel"><h2>آخر الحركات</h2><div id="recent"></div></div><div class="panel"><h2>ملخص الحركات السريعة</h2><p class="muted">هذا الملخص يخص الحركات السريعة المسجلة في الرئيسية فقط، ولا يمثل إجمالي دفتر القيود والفواتير.</p><div id="summary"></div></div></div>
+<div class="cols"><div class="panel"><h2>آخر قيود الدفتر المحاسبي</h2><div id="accountingRecent"></div></div><div class="panel"><h2>ملخص الدفتر المحاسبي</h2><p class="muted">يعرض القيود المرحلة من الدفتر المشترك، مع مراعاة الفرع النشط.</p><div id="accountingSummary"></div><a href="accounting.html#income">فتح قائمة الدخل</a></div></div>
 </section>
-<section id="entries" class="section">
+<section id="entries" class="section"><div class="panel"><h2>ملخص الحركات السريعة</h2><p class="muted">هذه الحركات منفصلة عن دفتر القيود المحاسبية ولا تدخل ضمن تقارير القوائم المالية.</p><div id="quickSummary"></div><div id="quickRecent"></div></div>
 <div class="panel"><h2>تسجيل إيراد أو مصروف سريع</h2><form id="entryForm" class="form">
 <div class="field"><label>نوع الحركة</label><select id="type"><option value="income">إيراد / قبض</option><option value="expense">مصروف / دفع</option></select></div>
 <div class="field"><label>التاريخ</label><input id="date" type="date" required></div>
@@ -125,14 +125,53 @@ document.getElementById('date').value=localISODate();
 document.getElementById('entryForm').onsubmit=e=>{e.preventDefault();const amount=Number(document.getElementById('amount').value);if(!(amount>0))return;state.entries.unshift({id:crypto.randomUUID(),type:document.getElementById('type').value,date:document.getElementById('date').value,description:document.getElementById('description').value.trim(),amount,category:document.getElementById('category').value,party:document.getElementById('party').value.trim()});if(!save())return;e.target.reset();document.getElementById('date').value=localISODate();};
 document.getElementById('partyForm').onsubmit=e=>{e.preventDefault();state.parties.push({name:document.getElementById('partyName').value.trim(),type:document.getElementById('partyType').value,phone:document.getElementById('partyPhone').value.trim(),note:document.getElementById('partyNote').value.trim()});if(!save())return;e.target.reset();};
 function table(rows,heads){if(!rows.length)return '<div class="empty">لا توجد بيانات مسجلة حتى الآن</div>';return '<table><thead><tr>'+heads.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table>'}
-function render(){const inc=state.entries.filter(x=>x.type==='income').reduce((s,x)=>s+x.amount,0),out=state.entries.filter(x=>x.type==='expense').reduce((s,x)=>s+x.amount,0);document.getElementById('incomeTotal').textContent=money(inc);document.getElementById('expenseTotal').textContent=money(out);document.getElementById('netTotal').textContent=money(inc-out);document.getElementById('entryCount').textContent=state.entries.length;
-const rows=state.entries.slice(0,8).map(x=>'<tr><td>'+esc(x.date)+'</td><td>'+esc(x.description)+'</td><td class="'+(x.type==='income'?'positive':'negative')+'">'+(x.type==='income'?'إيراد':'مصروف')+'</td><td>'+money(x.amount)+'</td></tr>');
-document.getElementById('recent').innerHTML=table(rows,['التاريخ','البيان','النوع','المبلغ']);
-document.getElementById('entriesTable').innerHTML=table(state.entries.map(x=>'<tr><td>'+esc(x.date)+'</td><td>'+esc(x.description)+'</td><td>'+esc(x.category)+'</td><td>'+esc(x.party)+'</td><td class="'+(x.type==='income'?'positive':'negative')+'">'+money(x.amount)+'</td><td><button class="btn" data-del="'+x.id+'">حذف</button></td></tr>'),['التاريخ','البيان','التصنيف','العميل / المورد','المبلغ','إجراء']);
-document.getElementById('summary').innerHTML='<p>الإيرادات: <b class="positive">'+money(inc)+'</b></p><p>المصروفات: <b class="negative">'+money(out)+'</b></p><hr><p>الصافي: <b>'+money(inc-out)+'</b></p>';
-document.getElementById('partyTable').innerHTML=table(state.parties.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.type)+'</td><td>'+esc(x.phone)+'</td><td>'+esc(x.note)+'</td></tr>'),['الاسم','النوع','الهاتف','ملاحظات']);
-document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('حذف الحركة المحددة؟')){state.entries=state.entries.filter(x=>x.id!==b.dataset.del);save()}});
+function render(){
+ const inc=state.entries.filter(x=>x.type==='income').reduce((s,x)=>s+x.amount,0);
+ const out=state.entries.filter(x=>x.type==='expense').reduce((s,x)=>s+x.amount,0);
+ const rows=state.entries.slice(0,8).map(x=>'<tr><td>'+esc(x.date)+'</td><td>'+esc(x.description)+'</td><td class="'+(x.type==='income'?'positive':'negative')+'">'+(x.type==='income'?'إيراد':'مصروف')+'</td><td>'+money(x.amount)+'</td></tr>');
+ document.getElementById('quickRecent').innerHTML=table(rows,['التاريخ','البيان','النوع','المبلغ']);
+ document.getElementById('quickSummary').innerHTML='<p>الإيرادات السريعة: <b class="positive">'+money(inc)+'</b></p><p>المصروفات السريعة: <b class="negative">'+money(out)+'</b></p><p>عدد الحركات: <b>'+state.entries.length+'</b></p><hr><p>الصافي: <b>'+money(inc-out)+'</b></p>';
+ document.getElementById('entriesTable').innerHTML=table(state.entries.map(x=>'<tr><td>'+esc(x.date)+'</td><td>'+esc(x.description)+'</td><td>'+esc(x.category)+'</td><td>'+esc(x.party)+'</td><td class="'+(x.type==='income'?'positive':'negative')+'">'+money(x.amount)+'</td><td><button class="btn" data-del="'+x.id+'">حذف</button></td></tr>'),['التاريخ','البيان','التصنيف','العميل / المورد','المبلغ','إجراء']);
+ document.getElementById('partyTable').innerHTML=table(state.parties.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.type)+'</td><td>'+esc(x.phone)+'</td><td>'+esc(x.note)+'</td></tr>'),['الاسم','النوع','الهاتف','ملاحظات']);
+ document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('حذف الحركة المحددة؟')){state.entries=state.entries.filter(x=>x.id!==b.dataset.del);save()}});
 }
+const ACCOUNTING_KEY='hesabatak_double_entry_v1';
+function renderAccountingDashboard(){
+ let ledger=null;
+ try{ledger=JSON.parse(localStorage.getItem(ACCOUNTING_KEY)||'null')}catch{}
+ const recentHost=document.getElementById('accountingRecent'),summaryHost=document.getElementById('accountingSummary');
+ const valid=ledger&&Array.isArray(ledger.accounts)&&Array.isArray(ledger.entries);
+ if(!valid){
+  ['incomeTotal','expenseTotal','netTotal','entryCount'].forEach(id=>document.getElementById(id).textContent=id==='entryCount'?'0':'0.00');
+  recentHost.innerHTML='<div class="empty">لا توجد بيانات دفتر محاسبي صالحة على هذا الجهاز حتى الآن.</div>';
+  summaryHost.innerHTML='<p>ابدأ بإضافة قيد يومية أو فاتورة من أقسام البرنامج.</p>';
+  return;
+ }
+ const today=localISODate(),from=today.slice(0,7)+'-01';
+ const isCurrent=window.HesabatakBranchContext?.isCurrent;
+ const entries=ledger.entries.filter(entry=>entry&&entry.status==='posted'&&String(entry.date||'')>=from&&String(entry.date||'')<=today&&(typeof isCurrent==='function'?isCurrent(entry):(entry.branchCode||'MAIN')==='MAIN'));
+ const accounts=new Map(ledger.accounts.map(account=>[String(account.code),account]));
+ let revenue=0,expense=0;
+ for(const entry of entries){
+  for(const line of Array.isArray(entry.lines)?entry.lines:[]){
+   const account=accounts.get(String(line.accountCode));if(!account)continue;
+   const debit=Number(line.debitMinor)||0,credit=Number(line.creditMinor)||0;
+   if(account.type==='revenue')revenue+=credit-debit;
+   else if(account.type==='expense')expense+=debit-credit;
+  }
+ }
+ const net=revenue-expense;
+ document.getElementById('incomeTotal').textContent=money(revenue/100);
+ document.getElementById('expenseTotal').textContent=money(expense/100);
+ document.getElementById('netTotal').textContent=money(net/100);
+ document.getElementById('entryCount').textContent=entries.length;
+ const rows=entries.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(b.id||'').localeCompare(String(a.id||''))).slice(0,8).map(entry=>'<tr><td>'+esc(entry.date||'')+'</td><td>'+esc(entry.id||'')+'</td><td>'+esc(entry.description||'')+'</td></tr>');
+ recentHost.innerHTML=table(rows,['التاريخ','رقم القيد','البيان']);
+ const branch=window.HesabatakBranchContext?.getActive?.();
+ const branchName=branch?.name||(window.HesabatakBranchContext?.getActiveCode?.()==='ALL'?'كل الفروع':'الفرع الرئيسي');
+ summaryHost.innerHTML='<p>الفترة: <b>'+from+'</b> إلى <b>'+today+'</b></p><p>الفرع: <b>'+esc(branchName)+'</b></p><p>إجمالي الإيرادات: <b class="positive">'+money(revenue/100)+'</b></p><p>إجمالي المصروفات: <b class="negative">'+money(expense/100)+'</b></p><p>صافي النتيجة: <b>'+money(net/100)+'</b></p>';
+}
+
 document.getElementById('runReport').onclick=()=>{const a=document.getElementById('from').value,b=document.getElementById('to').value;const list=state.entries.filter(x=>(!a||x.date>=a)&&(!b||x.date<=b));const inc=list.filter(x=>x.type==='income').reduce((s,x)=>s+x.amount,0),out=list.filter(x=>x.type==='expense').reduce((s,x)=>s+x.amount,0);document.getElementById('reportResult').innerHTML='<h3>نتيجة الفترة</h3><p>عدد الحركات: '+list.length+'</p><p>الإيرادات: '+money(inc)+'</p><p>المصروفات: '+money(out)+'</p><p><b>الصافي: '+money(inc-out)+'</b></p>';};
 document.getElementById('export').onclick=()=>{const lines=[['التاريخ','النوع','البيان','التصنيف','العميل / المورد','المبلغ'],...state.entries.map(x=>[x.date,x.type,x.description,x.category,x.party,x.amount])];const csv='\ufeff'+lines.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='hesabatak-smart.csv';a.click();URL.revokeObjectURL(url);};
 window.addEventListener('storage',event=>{
@@ -149,6 +188,10 @@ window.addEventListener('hesabatak:cloud-snapshot-updated',()=>{
  render();
 });
 render();
+renderAccountingDashboard();
+window.addEventListener('storage',event=>{if(event.key===ACCOUNTING_KEY)renderAccountingDashboard()});
+window.addEventListener('hesabatak:cloud-snapshot-updated',renderAccountingDashboard);
+window.addEventListener('afs-branch-change',renderAccountingDashboard);
 </script><script src="module-cloud.js"></script><script src="cloud-sync.js"></script><script type="module" src="module-initialize.mjs"></script></div><script id="mizan-menu-navigation">
 (function(){
  function openHashView(){

@@ -45,13 +45,27 @@ test('home dashboard clearly labels the simple ledger as separate from the accou
   const html = read('index.html');
   assert.match(html, /الحركات السريعة في الرئيسية محفوظة محليًا/);
   assert.match(html, /ملخص الحركات السريعة/);
-  assert.match(html, /لا يمثل إجمالي دفتر القيود والفواتير/);
+  assert.match(html, /هذه الحركات منفصلة عن دفتر القيود المحاسبية/);
 });
 
 test('legacy Jekyll workflow is disabled to prevent an unintended Pages deployment', () => {
   const workflow = readFileSync(resolve(root, '../.github/workflows/jekyll-gh-pages.yml'), 'utf8');
   assert.doesNotMatch(workflow, /push:/);
   assert.doesNotMatch(workflow, /deploy-pages@/);
+});
+
+
+test('home dashboard reads the posted accounting ledger and respects the active branch', () => {
+  const html = read('index.html');
+  assert.ok(html.includes("ACCOUNTING_KEY='hesabatak_double_entry_v1'"));
+  assert.ok(html.includes('function renderAccountingDashboard()'));
+  assert.ok(html.includes('HesabatakBranchContext?.isCurrent'));
+  assert.ok(html.includes("event.key===ACCOUNTING_KEY"));
+  assert.ok(html.includes("window.addEventListener('afs-branch-change',renderAccountingDashboard)"));
+  for (const id of ['accountingRecent', 'accountingSummary', 'incomeTotal', 'expenseTotal', 'netTotal', 'entryCount']) {
+    assert.ok(html.includes('id="' + id + '"'), 'missing accounting dashboard element: ' + id);
+  }
+  assert.ok(html.includes('src="branch-context.js"'), 'home page must load the branch context');
 });
 
 test('module directory links resolve to existing pages and section IDs', () => {

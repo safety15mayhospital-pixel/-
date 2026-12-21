@@ -22,7 +22,7 @@ test('sales ledger keeps original ten-row boundaries for 0, 1, 9, 10, 11, 20 and
   const groups=api.buildGroups(rows,10,'MAIN');
   assert.deepEqual(Array.from(groups,group=>group.count),
    count===0?[]:Array.from({length:Math.ceil(count/10)},(_,index)=>Math.min(10,count-index*10)));
-  assert.deepEqual(groups.flatMap(group=>group.rows.map(row=>row.ref)),rows.map(row=>row.ref),
+  assert.deepEqual(Array.from(groups.flatMap(group=>group.rows.map(row=>row.ref))),rows.map(row=>row.ref),
    'grouping must retain insertion order, not displayed date order');
   const groupSum=groups.reduce((sum,group)=>sum+(group.totalMinor||0),0);
   const expected=rows.reduce((sum,row)=>sum+row.totalMinor,0);
@@ -42,7 +42,7 @@ test('sales filtering preserves original group totals and calculates matching su
  const filtered=api.filterGroups(groups,{query:'كاميرا'});
  assert.deepEqual(Array.from(filtered,group=>group.number),[1,2,3]);
  assert.deepEqual(Array.from(filtered,group=>group.matchedCount),[0,1,0]);
- assert.deepEqual(Array.from(filtered,group=>group.totalMinor),groups.map(group=>group.totalMinor),
+ assert.deepEqual(Array.from(filtered,group=>group.totalMinor),Array.from(groups,group=>group.totalMinor),
   'search must not change any original group subtotal');
  assert.equal(filtered[1].matchedTotalMinor,1100);
  assert.equal(filtered.reduce((sum,group)=>sum+group.matchedTotalMinor,0),1100);

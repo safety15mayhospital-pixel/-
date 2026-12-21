@@ -111,7 +111,7 @@ $('loginBtn').onclick=async()=>{const u=state.users.find(x=>x.id===$('managerSel
 $('logoutBtn').onclick=()=>{if(signed)audit('تسجيل خروج '+roles[signed.role].label,signed.name);signed=null;render()};$('staffLogout').onclick=()=>{if(signed)audit('تسجيل خروج '+roles[signed.role].label,signed.name);signed=null;render()};
 $('addEmployee').onclick=async()=>{const name=$('employeeName').value.trim(),role=$('employeeRole').value,pin=$('employeePin').value;if(!signed||signed.role!=='manager')return alert('سجل دخول المدير أولًا.');if(!name||!/^\d{6,12}$/.test(pin)){alert('أدخل الاسم ورقمًا سريًا من 6 إلى 12 رقمًا.');return}if(state.users.some(u=>u.name.trim().toLowerCase()===name.toLowerCase())){alert('يوجد موظف بهذا الاسم بالفعل.');return}const u=await makeUser(name,role,pin);state.users.push(u);audit('إضافة موظف '+name+' بدور '+roles[role].label,signed.name);$('employeeName').value=$('employeePin').value='';render()};
 render();
-</script><script src="cloud-api-base.js"></script><script src="cloud-device.js"></script><script id="cloud-team-admin">
+</script><script src="cloud-api-base.js"></script><script src="cloud-device.js?v=20261221-devices-1"></script><script id="cloud-team-admin">
 (function(){
  const $=id=>document.getElementById(id),API_KEY='hesabatak_cloud_api_v1',TOKEN_KEY='hesabatak_cloud_token_v1',DEFAULT_API=globalThis.HesabatakCloudApiBase?.defaultApi('https://hesabatak-smart-db.safety15mayhospital.workers.dev')||'https://hesabatak-smart-db.safety15mayhospital.workers.dev';
  const labels={owner:'مالك الشركة',admin:'مدير',accountant:'محاسب',inventory:'مخازن',sales:'مبيعات',cashier:'كاشير',viewer:'مشاهدة فقط'};

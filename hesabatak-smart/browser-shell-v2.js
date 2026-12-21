@@ -171,7 +171,7 @@ toggle.addEventListener('click',function(){document.body.classList.toggle('afs-m
 sidebar.addEventListener('click',function(event){
  var item=event.target.closest('[data-href]');if(!item)return;
  api.open(new URL(item.dataset.href,location.href).href);
- document.body.classList.remove('afs-mobile-menu-open');
+
 });
 function markActive(tab,expandBranch){
   if(!tab)return;

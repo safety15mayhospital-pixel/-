@@ -903,7 +903,7 @@ test('in-app tabs open linked screens independently and can be selected or close
   const pages = ['index.html', 'accounting.html', 'operations.html', 'pos.html', 'production.html', 'team.html', 'modules.html', 'guide.html'];
   for (const page of pages) {
     const html = read(page);
-    assert.ok(html.includes('<script src="app-tabs.js"></script>') || html.includes('<script src="app-tabs.js?v=20261221-sidebar-persist-2"></script>'), `missing internal tab manager in ${page}`);
+    assert.ok(html.includes('<script src="app-tabs.js"></script>') || html.includes('<script src="app-tabs.js?v=20261221-sidebar-persist-3"></script>'), `missing internal tab manager in ${page}`);
   }
   const source = read('app-tabs.js');
   assert.doesNotThrow(() => new Function(source), 'tab manager script must parse');
@@ -939,9 +939,9 @@ test('open navigation menus close on any click except a menu title, on every pag
 
 test('sidebar shell assets are cache-busted when sidebar behavior changes', () => {
   const html = read('index.html');
-  assert.ok(html.includes('browser-shell-v2.js?v=20261221-sidebar-persist-2'), 'new sidebar behavior must bypass a previously cached shell script');
-  assert.ok(html.includes('app-tabs.js?v=20261221-sidebar-persist-2'), 'tab navigation should load the current version with the updated shell');
-  assert.ok(html.includes('browser-workspace.js?v=20261221-sidebar-persist-2'), 'workspace navigation should load the current version');
+  assert.ok(html.includes('browser-shell-v2.js?v=20261221-sidebar-persist-3'), 'new sidebar behavior must bypass a previously cached shell script');
+  assert.ok(html.includes('app-tabs.js?v=20261221-sidebar-persist-3'), 'tab navigation should load the current version with the updated shell');
+  assert.ok(html.includes('browser-workspace.js?v=20261221-sidebar-persist-3'), 'workspace navigation should load the current version');
 });
 
 test('sidebar branches stay open until another branch is opened', () => {

@@ -25,7 +25,7 @@ function apiBase(){
  let parsed;try{parsed=new URL(configured)}catch{throw new TypeError('رابط خدمة السحابة غير صالح.')}
  const page=pageLocation(),localHost=['localhost','127.0.0.1','[::1]'].includes(parsed.hostname);
  const sameLanServer=parsed.protocol==='http:'&&page.protocol==='http:'&&parsed.hostname===page.hostname&&isPrivateIPv4(parsed.hostname)&&parsed.port==='8787'&&page.port==='8080';
- if(parsed.protocol!=='https:'&&!(parsed.protocol==='http:'&&(localHost||sameLanServer)))throw new Error('اتصال السيرفر المحلي مسموح فقط من رابط البرنامج على نفس الجهاز أو الشبكة الداخلية.');
+ if(parsed.protocol!=='https:'&&!(parsed.protocol==='http:'&&(localHost||sameLanServer)))throw new Error('اتصال السحابة يتطلب HTTPS أو رابط السيرفر المحلي على الشبكة الداخلية.');
  if(parsed.username||parsed.password||parsed.search||parsed.hash)throw new Error('رابط خدمة السحابة لا يجب أن يحتوي بيانات دخول أو معاملات URL.');
  return parsed.origin+parsed.pathname.replace(/\/+$/,'');
 }

@@ -946,6 +946,8 @@ test('sidebar shell assets are cache-busted when sidebar behavior changes', () =
 
 test('sidebar branches stay open until another branch is opened', () => {
   const shell = read('browser-shell-v2.js');
+  const tabs = read('app-tabs.js');
+  assert.ok(!tabs.includes("type:'afs-close-sidebar-branches'"), 'embedded-page clicks must not signal the sidebar to collapse');
   assert.ok(shell.includes('function closeSidebarBranches()'), 'sidebar needs a shared close-all helper');
   assert.ok(shell.includes("if(section.classList.contains('is-open'))return;"), 'clicking the open branch must leave it open');
   assert.ok(shell.includes('closeSidebarBranches();'), 'opening another branch must close the previous branch');
@@ -955,6 +957,7 @@ test('sidebar branches stay open until another branch is opened', () => {
   const sidebarSelection = shell.slice(sidebarClick, sidebarClickEnd);
   assert.ok(sidebarClick >= 0 && sidebarSelection.includes('api.open(new URL(item.dataset.href'), 'nested links must still navigate');
   assert.ok(!sidebarSelection.includes('closeSidebarBranches();'), 'selecting a nested link must keep its branch open');
+  assert.ok(!sidebarSelection.includes("classList.remove('afs-mobile-menu-open')"), 'selecting a nested link must not hide the sidebar on mobile');
   assert.ok(!shell.includes("event.data.type!=='afs-close-sidebar-branches'"), 'embedded-page clicks must not collapse the open branch');
   assert.ok(shell.includes('markActive(tab,false)'), 'tab changes must not force-close or reopen branches');
 });

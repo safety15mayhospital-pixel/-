@@ -166,3 +166,37 @@ pre,code{max-width:100%;overflow:auto}
  .actions button,.actions .btn{flex:0 0 auto}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
+
+/* Compact browser shell: move working area upward and reclaim vertical space */
+:root{--afs-header-height:150px}
+.mizan-sticky-nav>.afs-app-header{min-height:65px!important;padding:6px 14px!important}
+.mizan-sticky-nav>.afs-app-header .afs-logo{width:45px!important;height:45px!important;flex-basis:45px!important}
+.mizan-sticky-nav>.afs-app-header .afs-title{font-size:22px!important;line-height:1.2!important}
+.mizan-sticky-nav>.afs-app-header .sub{font-size:12px!important;line-height:1.2!important}
+.mizan-sticky-nav>.afs-app-header .afs-company{font-size:9px!important}
+.mizan-sticky-nav>.afs-app-header .afs-hero-extra{gap:2px!important;margin-inline-start:18px!important;padding-inline-start:14px!important}
+.afs-hero-slogan{font-size:12px!important}
+.afs-hero-date{font-size:10px!important}
+.afs-tabs-stage{margin:0 var(--afs-shell-width) 0 0!important;padding-top:var(--afs-header-height)!important;min-height:calc(100vh - var(--afs-header-height))!important}
+.afs-tab-root-content{min-height:calc(100vh - var(--afs-header-height))!important}
+.afs-tab-frame{height:calc(100vh - var(--afs-header-height))!important;min-height:460px!important}
+main.wrap{width:auto!important;max-width:none!important;margin:9px 12px!important;padding:0!important}
+main.wrap>.nav{margin:8px 0 10px!important}
+#home>.grid{gap:9px!important;margin-bottom:10px!important}
+#home>.grid>.card{min-height:83px!important;padding:10px 13px!important}
+#home>.grid>.card .metric{font-size:23px!important;margin-top:4px!important}
+.afs-dashboard-grid{gap:9px!important;margin-bottom:10px!important}
+.afs-dashboard-panel{padding:12px 13px!important}
+.afs-sales-chart{min-height:150px!important}
+.afs-chart-track{height:110px!important}
+#home>.cols{gap:9px!important}
+#home>.cols>.panel{padding:12px 13px!important}
+@media(max-width:620px){
+ :root{--afs-header-height:168px}
+ .afs-tabs-stage{margin:0!important;padding-top:var(--afs-header-height)!important}
+ .mizan-sticky-nav>.afs-app-header{min-height:54px!important;padding:5px 44px!important}
+ .mizan-sticky-nav>.afs-app-header .afs-logo{width:39px!important;height:39px!important;flex-basis:39px!important}
+ .mizan-sticky-nav>.afs-app-header .afs-title{font-size:18px!important}
+ .mizan-sticky-nav>.afs-app-header .sub{font-size:10px!important}
+ .afs-hero-extra{display:none!important}
+}

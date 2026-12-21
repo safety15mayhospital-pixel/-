@@ -66,6 +66,16 @@ td,th{border-color:#eadcb7!important}
 <section class="panel" id="setup"><h3>تأسيس حساب المدير</h3><p class="muted">أنشئ أول حساب مدير. استخدم رقمًا سريًا لا يقل عن 6 أرقام.</p><div class="grid"><div class="field"><label>اسم المدير</label><input id="adminName" maxlength="70" placeholder="اسم المدير"></div><div class="field"><label>رقم سري للمدير</label><input id="adminPin" type="password" inputmode="numeric" maxlength="12" placeholder="6 أرقام أو أكثر"></div><div class="field"><label>تأكيد الرقم السري</label><input id="adminPin2" type="password" inputmode="numeric" maxlength="12" placeholder="أعد كتابة الرقم"></div></div><button class="primary" id="setupBtn">إنشاء حساب المدير</button></section>
 <section class="panel" id="login" hidden><h3>تسجيل دخول الموظف</h3><div class="grid"><div class="field"><label>اختر حساب الموظف</label><select id="managerSelect"></select></div><div class="field"><label>الرقم السري</label><input id="managerPin" type="password" inputmode="numeric" maxlength="12"></div></div><button class="primary" id="loginBtn">دخول</button> <button id="logoutBtn">تسجيل الخروج</button><span id="loginStatus" class="muted"></span></section>
 <section class="panel" id="staffPortal" hidden><h3 id="staffWelcome"></h3><p class="muted">الوحدات المعروضة حسب الدور المسجل. هذه روابط تنظيمية وليست حظرًا تقنيًا على الصفحات الأخرى.</p><div id="staffLinks"></div><button id="staffLogout" style="margin-top:12px">تسجيل الخروج</button></section><section class="panel" id="cloudStaffPanel"><h3>إدارة موظفي الشركة على السحابة</h3><p class="muted">هذه الحسابات مستقلة عن أرقام PIN المحلية. تسجيل الدخول هنا يتحقق من صلاحية مالك الشركة على الخادم قبل السماح بإدارة الموظفين.</p><div class="grid"><div class="field"><label for="cloudStaffApi">رابط خدمة السحابة</label><input id="cloudStaffApi" type="url" autocomplete="url" value="https://hesabatak-smart-db.safety15mayhospital.workers.dev"></div><div class="field"><label for="cloudStaffLoginEmail">بريد مالك الشركة</label><input id="cloudStaffLoginEmail" type="email" autocomplete="username"></div><div class="field"><label for="cloudStaffLoginPassword">كلمة مرور السحابة</label><input id="cloudStaffLoginPassword" type="password" autocomplete="current-password"></div></div><div class="row" style="margin-bottom:12px"><button class="primary" id="cloudStaffLogin" type="button">تسجيل دخول المالك</button><button id="cloudStaffLogout" type="button">تسجيل خروج</button><button id="cloudStaffRefresh" type="button">تحديث الموظفين</button><span class="muted" id="cloudStaffStatus" role="status">سجّل دخول مالك الشركة للبدء.</span></div><div class="grid"><div class="field"><label for="cloudStaffEmail">بريد الموظف الجديد</label><input id="cloudStaffEmail" type="email" autocomplete="off" maxlength="190" placeholder="employee@example.com"></div><div class="field"><label for="cloudStaffPassword">كلمة مرور الموظف (12 حرفًا على الأقل)</label><input id="cloudStaffPassword" type="password" autocomplete="new-password" minlength="12" maxlength="200"></div><div class="field"><label for="cloudStaffRole">الدور</label><select id="cloudStaffRole"><option value="admin">مدير</option><option value="accountant">محاسب</option><option value="inventory">مخازن</option><option value="sales">مبيعات</option><option value="cashier">كاشير</option><option value="viewer">مشاهدة فقط</option></select></div></div><button class="primary" id="cloudStaffCreate" type="button">إنشاء حساب موظف سحابي</button><div style="overflow:auto;margin-top:14px"><table><thead><tr><th>البريد</th><th>الدور</th><th>الحالة</th><th>الفروع المسموح بها</th><th>الإجراء</th></tr></thead><tbody id="cloudStaffRows"><tr><td colspan="4" class="muted">لم يتم تحميل الموظفين بعد.</td></tr></tbody></table></div></section>
+<section class="panel" id="cloudDevicesPanel" hidden>
+ <h3>الأجهزة المرتبطة بالشركة</h3>
+ <p class="muted">كل جهاز جديد يحتاج موافقة مالك الشركة من جهاز مسجل بالفعل. إيقاف الجهاز يمنع جلساته من الوصول إلى بيانات الشركة.</p>
+ <span id="cloudDevicesStatus" class="muted" role="status">سجّل دخول المالك لعرض الأجهزة.</span>
+ <div style="overflow:auto;margin-top:12px">
+  <table><thead><tr><th>الجهاز</th><th>المستخدم</th><th>النظام</th><th>آخر اتصال</th><th>الحالة</th><th>إجراء</th></tr></thead>
+   <tbody id="cloudDeviceRows"><tr><td colspan="6" class="muted">لم يتم تحميل الأجهزة بعد.</td></tr></tbody>
+  </table>
+ </div>
+</section>
 <section class="panel" id="cloudBranchesPanel" hidden>
  <h3 id="cloudBranches">فروع الشركة</h3>
  <p class="muted">سجل الفروع تابع لشركتك. في فرع المراجعة تُفلتر حركات المحاسبة والمبيعات والمشتريات والمخزون والموظفين والتصنيع والكاشير حسب الفرع، والخادم يحجب بيانات الفروع غير المخصصة للموظف. وزّع فروع كل موظف من عمود «الفروع المسموح بها». Worker الإنتاج لم يُحدّث بعد.</p>
@@ -101,13 +111,13 @@ $('loginBtn').onclick=async()=>{const u=state.users.find(x=>x.id===$('managerSel
 $('logoutBtn').onclick=()=>{if(signed)audit('تسجيل خروج '+roles[signed.role].label,signed.name);signed=null;render()};$('staffLogout').onclick=()=>{if(signed)audit('تسجيل خروج '+roles[signed.role].label,signed.name);signed=null;render()};
 $('addEmployee').onclick=async()=>{const name=$('employeeName').value.trim(),role=$('employeeRole').value,pin=$('employeePin').value;if(!signed||signed.role!=='manager')return alert('سجل دخول المدير أولًا.');if(!name||!/^\d{6,12}$/.test(pin)){alert('أدخل الاسم ورقمًا سريًا من 6 إلى 12 رقمًا.');return}if(state.users.some(u=>u.name.trim().toLowerCase()===name.toLowerCase())){alert('يوجد موظف بهذا الاسم بالفعل.');return}const u=await makeUser(name,role,pin);state.users.push(u);audit('إضافة موظف '+name+' بدور '+roles[role].label,signed.name);$('employeeName').value=$('employeePin').value='';render()};
 render();
-</script><script src="cloud-api-base.js"></script><script id="cloud-team-admin">
+</script><script src="cloud-api-base.js"></script><script src="cloud-device.js"></script><script id="cloud-team-admin">
 (function(){
  const $=id=>document.getElementById(id),API_KEY='hesabatak_cloud_api_v1',TOKEN_KEY='hesabatak_cloud_token_v1',DEFAULT_API=globalThis.HesabatakCloudApiBase?.defaultApi('https://hesabatak-smart-db.safety15mayhospital.workers.dev')||'https://hesabatak-smart-db.safety15mayhospital.workers.dev';
  const labels={owner:'مالك الشركة',admin:'مدير',accountant:'محاسب',inventory:'مخازن',sales:'مبيعات',cashier:'كاشير',viewer:'مشاهدة فقط'};
  const status=t=>{$('cloudStaffStatus').textContent=t};
  function api(){const base=globalThis.HesabatakCloudApiBase?.normalize($('cloudStaffApi').value);if(!base)throw Error('أدخل رابط خدمة سحابة صالحًا عبر HTTPS.');localStorage.setItem(API_KEY,base);return base}
- async function request(path,method='GET',body,token=true){const base=api();const headers={'Content-Type':'application/json'};const access=token?(sessionStorage.getItem(TOKEN_KEY)||''):'';if(access)headers.Authorization='Bearer '+access;const response=await fetch(base+path,{method,credentials:'omit',cache:'no-store',headers,...(body?{body:JSON.stringify(body)}:{})});const data=await response.json().catch(()=>({error:'استجابة غير مفهومة من الخادم.'}));if(!response.ok){const error=Error(data.error||'تعذر تنفيذ العملية.');error.status=response.status;throw error}return data}
+ async function request(path,method='GET',body,token=true){const base=api();const headers={'Content-Type':'application/json'};const access=token?(sessionStorage.getItem(TOKEN_KEY)||''):'';if(access)headers.Authorization='Bearer '+access;const response=await fetch(base+path,{method,credentials:'omit',cache:'no-store',headers,...(body?{body:JSON.stringify(body)}:{})});const data=await response.json().catch(()=>({error:'استجابة غير مفهومة من الخادم.'}));if(!response.ok){const error=Error(data.error||'تعذر تنفيذ العملية.');error.status=response.status;error.devicePending=!!data.devicePending;throw error}return data}
  async function call(path,method='GET',body){return request(path,method,body,true)}
  function button(text,fn,cls){const b=document.createElement('button');b.type='button';b.textContent=text;if(cls)b.className=cls;b.addEventListener('click',fn);return b}
  function addCell(row,value){const td=document.createElement('td');td.textContent=value;row.appendChild(td);return td}
@@ -177,10 +187,43 @@ render();
    body.appendChild(tr);
   }
  }
- async function refresh(){status('جارٍ تحميل الموظفين والفروع...');try{const [data,branchData]=await Promise.all([call('/api/users'),call('/api/branches')]);await render(data.users||[],branchData.branches||[]);status('تم تحميل '+(data.users||[]).length+' حساب وتعيينات فروعهم.');await refreshBranches()}catch(e){if(e.status===401||e.status===403){sessionStorage.removeItem(TOKEN_KEY);$('cloudStaffRows').replaceChildren();$('cloudBranchesPanel').hidden=true}status(e.message)}}
+ function deviceStatusLabel(value){return value==='active'?'مسموح':value==='pending'?'بانتظار الموافقة':'موقوف'}
+ async function refreshDevices(){
+  const panel=$('cloudDevicesPanel'),body=$('cloudDeviceRows');
+  if(!sessionStorage.getItem(TOKEN_KEY)){panel.hidden=true;body.replaceChildren();$('cloudDevicesStatus').textContent='سجّل دخول المالك لعرض الأجهزة.';return}
+  panel.hidden=false;$('cloudDevicesStatus').textContent='جارٍ تحميل الأجهزة المسجلة...';
+  try{
+   const data=await call('/api/devices'),devices=data.devices||[];body.replaceChildren();
+   if(!devices.length){const row=document.createElement('tr'),cell=addCell(row,'لا توجد أجهزة مسجلة بعد.');cell.colSpan=6;body.appendChild(row)}
+   for(const device of devices){
+    const row=document.createElement('tr'),deviceCell=addCell(row,'');
+    const name=document.createElement('input');name.value=device.name||'جهاز الشركة';name.maxLength=80;name.setAttribute('aria-label','اسم الجهاز');deviceCell.appendChild(name);
+    const identity=document.createElement('div');identity.className='muted';identity.textContent='معرّف: '+String(device.id).slice(0,8);deviceCell.appendChild(identity);
+    addCell(row,device.email||'—');addCell(row,device.platform||'—');
+    addCell(row,device.last_seen_at?new Date(device.last_seen_at).toLocaleString('ar-EG'):'—');
+    addCell(row,deviceStatusLabel(device.status));
+    const actions=addCell(row,'');
+    actions.appendChild(button('حفظ الاسم',async()=>{
+     try{await call('/api/devices/'+encodeURIComponent(device.id),'PATCH',{name:name.value.trim()});$('cloudDevicesStatus').textContent='تم تحديث اسم الجهاز.';await refreshDevices()}
+     catch(error){$('cloudDevicesStatus').textContent=error.message}
+    }));
+    const nextStatus=device.status==='active'?'blocked':'active';
+    const actionLabel=device.status==='active'?'إيقاف الجهاز':device.status==='pending'?'الموافقة والربط':'إعادة التفعيل';
+    const toggle=button(actionLabel,async()=>{
+     if(!confirm(device.status==='active'?'سيتم منع هذا الجهاز من الوصول إلى بيانات الشركة. هل تريد المتابعة؟':'سيتم السماح لهذا الجهاز بالدخول إلى الشركة. هل تريد المتابعة؟'))return;
+     try{await call('/api/devices/'+encodeURIComponent(device.id),'PATCH',{status:nextStatus});$('cloudDevicesStatus').textContent='تم تحديث حالة الجهاز.';await refreshDevices()}
+     catch(error){$('cloudDevicesStatus').textContent=error.message}
+    },device.status==='active'?'danger':'');
+    if(device.is_current){toggle.disabled=true;toggle.title='لا يمكن إيقاف الجهاز الذي تستخدمه حاليًا.'}
+    actions.appendChild(toggle);body.appendChild(row);
+   }
+   $('cloudDevicesStatus').textContent='عدد الأجهزة: '+devices.length+' — بانتظار الموافقة: '+devices.filter(item=>item.status==='pending').length;
+  }catch(error){body.replaceChildren();$('cloudDevicesStatus').textContent=error.message}
+ }
+ async function refresh(){status('جارٍ تحميل الموظفين والفروع والأجهزة...');try{const [data,branchData]=await Promise.all([call('/api/users'),call('/api/branches')]);await render(data.users||[],branchData.branches||[]);status('تم تحميل '+(data.users||[]).length+' حساب وتعيينات فروعهم.');await refreshBranches();await refreshDevices()}catch(e){if(e.status===401){sessionStorage.removeItem(TOKEN_KEY);$('cloudStaffRows').replaceChildren();$('cloudBranchesPanel').hidden=true;$('cloudDevicesPanel').hidden=true}status(e.message)}}
  $('cloudStaffApi').value=(globalThis.HesabatakCloudApiBase?.isLocalServer?.()?DEFAULT_API:(localStorage.getItem(API_KEY)||DEFAULT_API));
- $('cloudStaffLogin').addEventListener('click',async()=>{const b=$('cloudStaffLogin');b.disabled=true;status('جارٍ التحقق من حساب المالك...');try{const data=await request('/api/login','POST',{email:$('cloudStaffLoginEmail').value.trim(),password:$('cloudStaffLoginPassword').value},false);sessionStorage.setItem(TOKEN_KEY,data.token);await window.HesabatakBranchContext?.refresh();$('cloudStaffLoginPassword').value='';await refresh()}catch(e){sessionStorage.removeItem(TOKEN_KEY);status(e.message)}finally{b.disabled=false}});
- $('cloudStaffLogout').addEventListener('click',async()=>{sessionStorage.removeItem(TOKEN_KEY);await window.HesabatakBranchContext?.refresh();$('cloudStaffRows').replaceChildren();$('cloudBranchesPanel').hidden=true;$('cloudBranchRows').replaceChildren();status('تم تسجيل الخروج من إدارة السحابة. البيانات لم تتغير.');branchStatus('سجّل دخول مالك الشركة لعرض الفروع.')});
+ $('cloudStaffLogin').addEventListener('click',async()=>{const b=$('cloudStaffLogin');b.disabled=true;status('جارٍ التحقق من حساب المالك...');try{const data=await request('/api/login','POST',{email:$('cloudStaffLoginEmail').value.trim(),password:$('cloudStaffLoginPassword').value,...globalThis.HesabatakDeviceIdentity.get()},false);sessionStorage.setItem(TOKEN_KEY,data.token);await window.HesabatakBranchContext?.refresh();$('cloudStaffLoginPassword').value='';await refresh()}catch(e){sessionStorage.removeItem(TOKEN_KEY);status(e.message)}finally{b.disabled=false}});
+ $('cloudStaffLogout').addEventListener('click',async()=>{sessionStorage.removeItem(TOKEN_KEY);await window.HesabatakBranchContext?.refresh();$('cloudStaffRows').replaceChildren();$('cloudBranchesPanel').hidden=true;$('cloudDevicesPanel').hidden=true;$('cloudBranchRows').replaceChildren();$('cloudDeviceRows').replaceChildren();status('تم تسجيل الخروج من إدارة السحابة. البيانات لم تتغير.');branchStatus('سجّل دخول مالك الشركة لعرض الفروع.')});
  $('cloudStaffRefresh').addEventListener('click',refresh);
  $('cloudBranchCreate').addEventListener('click',async()=>{
   const code=$('cloudBranchCode').value.trim(),name=$('cloudBranchName').value.trim(),address=$('cloudBranchAddress').value.trim(),phone=$('cloudBranchPhone').value.trim();

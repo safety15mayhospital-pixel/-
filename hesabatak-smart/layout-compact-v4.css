@@ -199,3 +199,5 @@ body{padding-top:0!important}
  .afs-mobile-menu-open .afs-sidebar-group-toggle span:not(.afs-sidebar-icon){display:block!important}
  .afs-mobile-menu-open .afs-sidebar-children .afs-sidebar-link{justify-content:flex-start!important;padding:4px 6px!important}
 }
+
+/* Sidebar interaction policy: only one expanded branch at a time. */

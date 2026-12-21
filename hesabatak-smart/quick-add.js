@@ -143,7 +143,18 @@
     trigger.type = 'button';
     trigger.title = TITLES[config.kind] || 'إضافة سجل جديد';
     trigger.setAttribute('aria-label', trigger.title);
-    trigger.addEventListener('click', () => openDialog(select, config));
+    trigger.addEventListener('click', () => {
+      // Re-read the operation type at click time. The invoice, voucher, and
+      // statement selectors can switch between customer and supplier later.
+      const currentConfig = getSelectConfig(select);
+      if (!currentConfig) return;
+      const currentTitle = currentConfig.kind === 'party'
+        ? (currentConfig.partyKind === 'supplier' ? TITLES.supplier : TITLES.customer)
+        : (TITLES[currentConfig.kind] || 'إضافة سجل جديد');
+      trigger.title = currentTitle;
+      trigger.setAttribute('aria-label', currentTitle);
+      openDialog(select, currentConfig);
+    });
     wrap.appendChild(trigger);
     select.dataset.afsQuickAddReady = 'true';
   }

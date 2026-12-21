@@ -224,10 +224,6 @@ window.addEventListener('message',function(event){
  if(event.origin!==location.origin||!event.data)return;
  var sourceTab=tabs.find(function(t){return t.frame&&t.frame.contentWindow===event.source});
  if(!sourceTab)return;
- if(event.data.type==='afs-close-sidebar-branches'){
-  closeSidebarBranches();
-  return;
- }
  if(event.data.type==='afs-page-location'){
   try{
    var changedUrl=new URL(event.data.href);

@@ -937,19 +937,19 @@ test('open navigation menus close on any click except a menu title, on every pag
   }
 });
 
-test('sidebar branches close after navigation and clicks outside the sidebar', () => {
+test('sidebar branches stay open until another branch is opened', () => {
   const shell = read('browser-shell-v2.js');
-  const tabs = read('app-tabs.js');
   assert.ok(shell.includes('function closeSidebarBranches()'), 'sidebar needs a shared close-all helper');
-  assert.ok(shell.includes('if(!sidebar.contains(event.target))closeSidebarBranches()'), 'outside clicks must collapse open branches');
+  assert.ok(shell.includes("if(section.classList.contains('is-open'))return;"), 'clicking the open branch must leave it open');
+  assert.ok(shell.includes('closeSidebarBranches();'), 'opening another branch must close the previous branch');
+  assert.ok(!shell.includes('if(!sidebar.contains(event.target))closeSidebarBranches()'), 'outside clicks must not collapse the open branch');
   const sidebarClick = shell.indexOf("sidebar.addEventListener('click'");
-  const collapseBeforeOpen = shell.indexOf('closeSidebarBranches();', sidebarClick);
-  const openNestedPage = shell.indexOf('api.open(new URL(item.dataset.href', sidebarClick);
-  assert.ok(sidebarClick >= 0 && collapseBeforeOpen > sidebarClick && openNestedPage > collapseBeforeOpen, 'selecting a nested link must collapse the branch before navigation');
-  assert.ok(shell.includes('markActive(tab,false)'), 'tab changes must not reopen collapsed branches');
-  assert.ok(tabs.includes("type:'afs-close-sidebar-branches'"), 'embedded-page clicks must signal the sidebar to close');
-  assert.ok(shell.includes("event.data.type!=='afs-close-sidebar-branches'"), 'the sidebar shell must handle embedded-page collapse signals');
-  assert.ok(shell.includes('var fromOwnTab=api.list().some'), 'only the app own tab iframes may trigger the collapse signal');
+  const sidebarClickEnd = shell.indexOf('\nfunction markActive', sidebarClick);
+  const sidebarSelection = shell.slice(sidebarClick, sidebarClickEnd);
+  assert.ok(sidebarClick >= 0 && sidebarSelection.includes('api.open(new URL(item.dataset.href'), 'nested links must still navigate');
+  assert.ok(!sidebarSelection.includes('closeSidebarBranches();'), 'selecting a nested link must keep its branch open');
+  assert.ok(!shell.includes("event.data.type!=='afs-close-sidebar-branches'"), 'embedded-page clicks must not collapse the open branch');
+  assert.ok(shell.includes('markActive(tab,false)'), 'tab changes must not force-close or reopen branches');
 });
 
 test('operations in-page navigation buttons always open their matching views', () => {

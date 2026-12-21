@@ -2066,7 +2066,7 @@ test('cloud employee creation rejects overlong email before checking duplicates 
     }),
   }), { DB: db, SESSION_SECRET: 'test-secret' });
   assert.equal(response.status, 400);
-  assert.equal(db.statements.length, 1, 'only the session user lookup may run; duplicate-email lookup must not run');
+  assert.equal(db.statements.length, 2, 'session user and legacy-device checks may run; duplicate-email lookup must not run');
   assert.match(db.statements[0].sql, /SELECT tenant_id,role,is_active FROM users/);
 });
 
@@ -3494,7 +3494,7 @@ test('legacy employee administration caps JSON before employee lookup or passwor
       method: request.method, headers, body: JSON.stringify(request.body)
     }), { DB: db, SESSION_SECRET: 'test-secret' });
     assert.equal(response.status, 413, request.method + ' ' + request.path + ' must reject oversized JSON');
-    assert.equal(db.statements.length, 1, request.method + ' ' + request.path + ' must stop after authentication');
+    assert.equal(db.statements.length, 2, request.method + ' ' + request.path + ' must stop after user and device authentication');
   }
 });
 
@@ -3513,7 +3513,7 @@ test('legacy owner restore and whole-company sync cap JSON before any write batc
     }), { DB: db, SESSION_SECRET: 'test-secret' });
     assert.equal(response.status, 413, request.path + ' must reject oversized JSON');
     assert.equal(db.batchStatements, undefined, request.path + ' must not start a D1 write batch');
-    assert.equal(db.statements.length, 1, request.path + ' must stop after authentication');
+    assert.equal(db.statements.length, 2, request.path + ' must stop after user and device authentication');
   }
 });
 
@@ -3806,7 +3806,7 @@ test('reports are read-only and cannot be restored even by the company owner', a
     body: JSON.stringify({ expectedRevision: 1, targetRevision: 1 })
   }), { DB: db, SESSION_SECRET: 'test-secret' });
   assert.equal(response.status, 403);
-  assert.equal(db.statements.length, 1, 'owner authentication must be the only database query');
+  assert.equal(db.statements.length, 2, 'owner and legacy-device authentication must be the only database queries');
 });
 
 test('module client refuses to restore the read-only reports module before network access', async () => {

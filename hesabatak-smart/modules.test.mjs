@@ -937,6 +937,19 @@ test('open navigation menus close on any click except a menu title, on every pag
   }
 });
 
+test('operations in-page navigation buttons always open their matching views', () => {
+  const html = read('operations.html');
+  assert.ok(html.includes('id="afs-operations-view-navigation"'), 'independent operations view navigation fallback must be present');
+  const nav = html.match(/<nav class="tabs">([\\s\\S]*?)<\\/nav>/);
+  assert.ok(nav, 'operations view navigation must exist');
+  const buttons = [...nav[1].matchAll(/data-v="([^"]+)"/g)].map(match => match[1]);
+  const views = new Set([...html.matchAll(/class="view(?: active)?" id="([^"]+)"/g)].map(match => match[1]));
+  assert.ok(buttons.length > 0, 'operations view buttons must exist');
+  for (const id of buttons) assert.ok(views.has(id), 'missing operations view for tab: ' + id);
+  assert.ok(html.includes("nav.addEventListener('click'"), 'navigation fallback must delegate tab clicks');
+  assert.ok(html.includes("view.classList.toggle('active',view===target)"), 'navigation fallback must activate exactly one view');
+});
+
 test('all local page links and their section anchors resolve', () => {
   const pages = ['index.html', 'accounting.html', 'operations.html', 'pos.html', 'production.html', 'team.html', 'modules.html', 'guide.html'];
   const htmlByPage = Object.fromEntries(pages.map(page => [page, read(page)]));

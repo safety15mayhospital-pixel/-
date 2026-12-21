@@ -197,6 +197,19 @@ render();
  function openHashView(){
   var id=decodeURIComponent(location.hash.slice(1));if(!id)return;
   var target=document.getElementById(id);if(!target)return;
+  var hidden=target.closest('[hidden]');
+  if(hidden&&hidden.id==='adminArea'){
+   var login=document.getElementById('login');
+   var setup=document.getElementById('setup');
+   var destination=login&&!login.hidden?login:setup;
+   if(destination){destination.scrollIntoView({block:'start'});if(login&&!login.hidden){var status=document.getElementById('loginStatus');if(status)status.textContent='سجّل دخول المدير لعرض قائمة الموظفين والصلاحيات.';}}
+   return;
+  }
+  if(hidden&&hidden.id==='cloudBranchesPanel'){
+   var cloudPanel=document.getElementById('cloudStaffPanel');
+   if(cloudPanel){cloudPanel.scrollIntoView({block:'start'});var status=document.getElementById('cloudStaffStatus');if(status)status.textContent='سجّل دخول مالك الشركة أولًا لعرض وإدارة الفروع.';var email=document.getElementById('cloudStaffLoginEmail');if(email)email.focus({preventScroll:true});}
+   return;
+  }
   var view=target.closest('.view');
   if(view){var vbtn=document.querySelector('[data-v="'+view.id+'"],[data-view="'+view.id+'"]');if(vbtn)vbtn.click();return;}
   var section=target.closest('.section');

@@ -4014,3 +4014,37 @@ test('shared form defaults use the first saved event date for report start field
   assert.equal(defaults.earliestDate([{ date: '2026-12-21' }, { date: '2026-09-01' }], ['date']), '2026-09-01');
   assert.equal(defaults.localISODate(new Date(2026, 11, 21, 12)), '2026-12-21');
 });
+
+
+test('contextual quick-add buttons are attached to entity selectors across the application', () => {
+  const pages = ['index.html', 'operations.html', 'accounting.html', 'pos.html', 'production.html', 'team.html', 'modules.html', 'guide.html'];
+  for (const page of pages) {
+    const html = read(page);
+    assert.ok(html.includes('quick-add.js?v=20261221-context-quick-add-1'), page + ' must load contextual quick add');
+  }
+  const helper = read('quick-add.js');
+  for (const id of [
+    'party', 'voucherParty', 'quoteParty', 'purchaseQuoteSupplier',
+    'purchaseOrderSupplier', 'serviceTicketCustomer', 'statementParty',
+    'crmTaskRelated', 'crmInteractionRelated', 'customer',
+    'product', 'transferSku', 'countSku', 'finished', 'productionProduct',
+    'invoiceWarehouse', 'quoteWarehouse', 'purchaseReqWarehouse',
+    'purchaseOrderWarehouse', 'transferFrom', 'transferTo', 'countWarehouse',
+    'warehouse', 'productionWarehouse', 'voucherOffsetAccount',
+    'statementAccount', 'assetPaymentAccount', 'assetDisposeAccount',
+    'payrollPaymentAccount', 'hrAttendanceEmployee', 'voucherCash',
+    'treasuryTransferFrom', 'treasuryTransferTo'
+  ]) {
+    assert.ok(helper.includes("'" + id + "'"), 'missing quick-add selector mapping: ' + id);
+  }
+  for (const title of [
+    'إضافة عميل أو مورد', 'إضافة صنف جديد', 'إضافة مخزن جديد',
+    'إضافة حساب جديد', 'إضافة موظف جديد', 'إضافة خزينة أو حساب بنكي'
+  ]) assert.ok(helper.includes(title), 'missing quick-add form: ' + title);
+  assert.ok(helper.includes('حفظ والاختيار'), 'the new record must be selected after save');
+  assert.ok(helper.includes('HesabatakLocalLedgerGuard.create'), 'quick-add must use guarded ledger persistence');
+  assert.ok(helper.includes("new StorageEvent('storage'"), 'existing open page logic must receive the new record without losing its form state');
+  assert.ok(helper.includes('enqueueMutation'), 'new records should use the normal cloud mutation bridge when signed in');
+  assert.ok(helper.includes("select.classList.contains('acc')"), 'journal account rows need an add action too');
+  assert.ok(helper.includes("select.classList.contains('component')"), 'production recipe ingredients need an add action too');
+});

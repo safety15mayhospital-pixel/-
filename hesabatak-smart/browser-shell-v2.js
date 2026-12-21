@@ -179,6 +179,11 @@ sidebar.addEventListener('click',function(event){
 document.addEventListener('click',function(event){
  if(!sidebar.contains(event.target))closeSidebarBranches();
 },true);
+window.addEventListener('message',function(event){
+ if(event.origin!==location.origin||!event.data||event.data.type!=='afs-close-sidebar-branches')return;
+ var fromOwnTab=api.list().some(function(tab){return tab.frame&&tab.frame.contentWindow===event.source});
+ if(fromOwnTab)closeSidebarBranches();
+});
 function markActive(tab,expandBranch){
   if(!tab)return;
   var u;try{u=new URL(tab.url,location.href)}catch(_){return}

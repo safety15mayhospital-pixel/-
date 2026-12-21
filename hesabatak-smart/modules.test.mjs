@@ -910,8 +910,10 @@ test('in-app tabs open linked screens independently and can be selected or close
   for (const token of [
     "setAttribute('role','tablist')", "setAttribute('role','tabpanel')", "document.createElement('iframe')",
     "type:'afs-open-tab'", "function closeTab(id)", "afs-embedded",
-    "existing.frame.contentWindow.location.hash=url.hash"
+    "function applyFrameHash(tab,hash)", "tab.pendingHash=hash", "frame.addEventListener('load'"
   ]) assert.ok(source.includes(token), `tab manager missing behavior: ${token}`);
+  assert.ok(!source.includes("existing.frame.contentWindow.location.hash=url.hash"),
+    'section navigation must wait for an iframe to finish loading');
   const css = read('brand.css');
   assert.ok(css.includes('.afs-tabs-strip'));
   assert.ok(css.includes('.afs-tab.active'));

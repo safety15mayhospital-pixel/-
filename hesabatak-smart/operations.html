@@ -407,7 +407,7 @@ document.getElementById('addWarehouse').onclick=async()=>{const beforeState=JSON
 window.addEventListener('hesabatak:cloud-snapshot-updated',()=>{if(window.HesabatakCloudReloadGuard?.deferReload())return;location.reload()});
 window.addEventListener('storage',event=>{if(event.key!==KEY||!event.newValue)return;try{const accepted=ledgerGuard.external(event.newValue,incoming=>incoming&&Array.isArray(incoming.accounts)&&Array.isArray(incoming.entries)),incoming=accepted.value;if(!accepted.accepted)return;if(!incoming||!Array.isArray(incoming.accounts)||!Array.isArray(incoming.entries))return;db=incoming;render()}catch(error){console.error('تعذر تحديث العمليات من تبويب آخر',error)}});
 save();render();
-</script><script src="module-cloud.js"></script><script src="cloud-reload-guard.js"></script><script src="cloud-device.js"></script><script src="cloud-sync.js"></script><script type="module" src="module-initialize.mjs"></script><script type="module" src="ledger-cloud.mjs"></script><script type="module" src="module-history.mjs"></script></div><script id="mizan-menu-navigation">
+</script><script src="module-cloud.js"></script><script src="cloud-reload-guard.js"></script><script src="cloud-device.js?v=20261221-devices-1"></script><script src="cloud-sync.js?v=20261221-devices-1"></script><script type="module" src="module-initialize.mjs"></script><script type="module" src="ledger-cloud.mjs"></script><script type="module" src="module-history.mjs"></script></div><script id="mizan-menu-navigation">
 (function(){
  function openHashView(){
   var id=decodeURIComponent(location.hash.slice(1));if(!id)return;

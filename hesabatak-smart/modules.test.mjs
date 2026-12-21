@@ -1427,6 +1427,95 @@ function fakeCloudDb(tenantId, versions = [], restoreChanges = 1, role = 'owner'
   return db;
 }
 
+function registeredDeviceDb(tenantId,userId,devices){
+ const statements=[];
+ const byId=new Map(devices.map(device=>[device.id,{...device}]));
+ const db={
+  statements,
+  prepare(sql){
+   const statement={sql,args:[],bind(...args){this.args=args;return this;},
+    async first(){
+     if(sql.includes('SELECT tenant_id,role,is_active FROM users'))return {tenant_id:tenantId,role:'owner',is_active:1};
+     if(sql.includes('SELECT status,last_seen_at FROM tenant_devices WHERE id=? AND tenant_id=? AND user_id=?')){
+      const item=byId.get(this.args[0]);
+      return item&&item.tenant_id===this.args[1]&&item.user_id===this.args[2]?{status:item.status,last_seen_at:item.last_seen_at}:null;
+     }
+     if(sql.includes('SELECT id FROM tenant_devices WHERE tenant_id=? LIMIT 1')){
+      return [...byId.values()].find(item=>item.tenant_id===this.args[0])||null;
+     }
+     if(sql.includes('SELECT id,status FROM tenant_devices WHERE id=? AND tenant_id=?')){
+      const item=byId.get(this.args[0]);
+      return item&&item.tenant_id===this.args[1]?{id:item.id,status:item.status}:null;
+     }
+     return null;
+    },
+    async all(){
+     if(sql.includes('FROM tenant_devices d JOIN users u')){
+      return {results:[...byId.values()].filter(item=>item.tenant_id===this.args[0]).map(item=>({...item,email:'owner@example.test'}))};
+     }
+     return {results:[]};
+    },
+    async run(){
+     if(sql.includes('UPDATE tenant_devices SET status=COALESCE')){
+      const item=byId.get(this.args[3]);
+      if(item&&item.tenant_id===this.args[4]){
+       if(this.args[0]!==null)item.status=this.args[0];
+       if(this.args[1]!==null)item.name=this.args[1];
+       return {meta:{changes:1}};
+      }
+      return {meta:{changes:0}};
+     }
+     if(sql.includes('UPDATE tenant_devices SET last_seen_at='))return {meta:{changes:1}};
+     return {meta:{changes:1}};
+    }
+   };
+   statements.push(statement);return statement;
+  }
+ };
+ return {db,byId,statements};
+}
+
+test('owner can see and block company devices, revoked device sessions and legacy sessions are rejected', async()=>{
+ const tenantId='tenant-device-isolation',userId='owner-device-user';
+ const ownerDevice='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+ const otherDevice='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+ const now=new Date().toISOString();
+ const {db,byId}=registeredDeviceDb(tenantId,userId,[
+  {id:ownerDevice,tenant_id:tenantId,user_id:userId,name:'كمبيوتر المالك',platform:'Windows',status:'active',first_seen_at:now,last_seen_at:now,updated_at:now},
+  {id:otherDevice,tenant_id:tenantId,user_id:userId,name:'موبايل موظف',platform:'Android',status:'active',first_seen_at:now,last_seen_at:now,updated_at:now}
+ ]);
+ const env={DB:db,SESSION_SECRET:'test-secret'};
+ const ownerToken=await testCloudToken(userId,tenantId,'owner',{claims:{device:ownerDevice}});
+ const list=await worker.fetch(new Request('https://cloud.example/api/devices',{headers:{Authorization:'Bearer '+ownerToken}}),env);
+ assert.equal(list.status,200);
+ const listed=await list.json();
+ assert.equal(listed.devices.length,2);
+ assert.equal(listed.devices.find(item=>item.id===ownerDevice).is_current,true);
+ assert.equal(listed.devices.find(item=>item.id===otherDevice).is_current,false);
+
+ const blocked=await worker.fetch(new Request('https://cloud.example/api/devices/'+otherDevice,{
+  method:'PATCH',headers:{Authorization:'Bearer '+ownerToken,'Content-Type':'application/json'},
+  body:JSON.stringify({status:'blocked'})
+ }),env);
+ assert.equal(blocked.status,200);
+ assert.equal(byId.get(otherDevice).status,'blocked');
+
+ const revokedToken=await testCloudToken(userId,tenantId,'owner',{claims:{device:otherDevice}});
+ const revoked=await worker.fetch(new Request('https://cloud.example/api/devices',{headers:{Authorization:'Bearer '+revokedToken}}),env);
+ assert.equal(revoked.status,401,'blocking a device must invalidate its existing session at the next API request');
+
+ const legacyToken=await testCloudToken(userId,tenantId,'owner');
+ const legacy=await worker.fetch(new Request('https://cloud.example/api/devices',{headers:{Authorization:'Bearer '+legacyToken}}),env);
+ assert.equal(legacy.status,401,'old sessions without a device binding must be rejected after device enrollment');
+
+ const selfBlock=await worker.fetch(new Request('https://cloud.example/api/devices/'+ownerDevice,{
+  method:'PATCH',headers:{Authorization:'Bearer '+ownerToken,'Content-Type':'application/json'},
+  body:JSON.stringify({status:'blocked'})
+ }),env);
+ assert.equal(selfBlock.status,409,'the owner cannot accidentally disable the device being used to administer the company');
+ assert.equal(byId.get(ownerDevice).status,'active');
+});
+
 test('cloud backup history requires authentication and scopes its query to the authenticated tenant', async () => {
   const tenantId = 'tenant-safe-test';
   const db = fakeCloudDb(tenantId, [{ revision: 3, updated_at: '2026-12-19T00:00:00.000Z', archived_at: '2026-12-19T01:00:00.000Z' }]);

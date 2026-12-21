@@ -5,8 +5,9 @@ const API_KEY='hesabatak_cloud_api_v1';
 const CACHE_PREFIX='afs_branch_cache_v1:';
 const ACTIVE_PREFIX='afs_active_branch_v1:';
 const DEFAULT_API='https://hesabatak-smart-db.safety15mayhospital.workers.dev';
-function isPrivateIPv4(host){const parts=String(host||'').split('.');if(parts.length!==4||parts.some(part=>!/^\\d{1,3}$/.test(part)||Number(part)>255))return false;const [a,b]=parts.map(Number);return a===10||(a===192&&b===168)||(a===172&&b>=16&&b<=31)}
-function localServerApi(){const host=location.hostname;if(location.protocol!=='http:'||location.port!=='8080'||!(['localhost','127.0.0.1','[::1]'].includes(host)||isPrivateIPv4(host)))return '';return location.protocol+'//'+host+':8787'}
+function pageLocation(){return globalThis.location||{protocol:'https:',hostname:'',port:''}}
+function isPrivateIPv4(host){const parts=String(host||'').split('.');if(parts.length!==4||parts.some(part=>!/^[0-9]{1,3}$/.test(part)||Number(part)>255))return false;const [a,b]=parts.map(Number);return a===10||(a===192&&b===168)||(a===172&&b>=16&&b<=31)}
+function localServerApi(){const page=pageLocation(),host=page.hostname;if(page.protocol!=='http:'||page.port!=='8080'||!(['localhost','127.0.0.1','[::1]'].includes(host)||isPrivateIPv4(host)))return '';return page.protocol+'//'+host+':8787'}
 const COLLECTIONS=[
  'entries','warehouses','fixedAssets','fixedAssetDepreciations','fixedAssetDisposals',
  'hrEmployees','hrAttendance','payrollRuns',
@@ -123,7 +124,7 @@ function normalizeApi(){
  try{if(!localServerApi())value=localStorage.getItem(API_KEY)||DEFAULT_API}catch{}
  if(window.HesabatakCloudApiBase?.normalize){try{return window.HesabatakCloudApiBase.normalize(value)}catch{}}
  try{
-  const url=new URL(value),sameLanServer=url.protocol==='http:'&&location.protocol==='http:'&&url.hostname===location.hostname&&isPrivateIPv4(url.hostname)&&url.port==='8787'&&location.port==='8080';
+  const page=pageLocation(),url=new URL(value),sameLanServer=url.protocol==='http:'&&page.protocol==='http:'&&url.hostname===page.hostname&&isPrivateIPv4(url.hostname)&&url.port==='8787'&&page.port==='8080';
   if(url.protocol==='https:'||(['localhost','127.0.0.1','[::1]'].includes(url.hostname))||sameLanServer)return url.origin.replace(/\/$/,'');
  }catch{}
  return DEFAULT_API;

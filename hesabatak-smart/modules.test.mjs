@@ -121,7 +121,7 @@ test('purchase receipt, treasury transfer, and supplier quote lists use active-b
 
 test('module directory links resolve to existing pages and section IDs', () => {
   const html = read('modules.html');
-  const links = [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
+  const links = [...html.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map((m) => m[1]);
   const localLinks = links.filter((href) => !/^(?:https?:|mailto:|tel:|#)/i.test(href));
   assert.ok(localLinks.length >= 10, 'expected the module directory to expose its app sections');
   for (const href of localLinks) {
@@ -875,7 +875,7 @@ test('accounting page preserves its existing data key and includes the new repor
   for (const id of ['ledger','statement','income','position','assets','generalLedger','statementResult','incomeResult','balanceSheetResult','assetSummary','fixedAssetsTable','fixedAssetDepreciationsList']) {
     assert.ok(html.includes(`id="${id}"`), `missing accounting report element: ${id}`);
   }
-  assert.ok(html.includes('localStorage.getItem(KEY)'), 'existing local data must still be loaded');
+  assert.ok(html.includes('HesabatakLedgerStore.bootstrap()') || html.includes('localStorage.getItem(KEY)'), 'existing local data must still be loaded through the shared store');
   assert.ok(html.includes('ledgerGuard.save(db)'), 'existing local data must be saved through the stale-tab guard');
   assert.ok(html.includes("document.getElementById('post').onclick=async()=>{"), 'manual journal posting must use guarded asynchronous sync');
   assert.ok(html.includes("document.getElementById('addaccount').onclick=async()=>{"), 'chart account creation must use guarded asynchronous sync');
@@ -933,7 +933,7 @@ test('in-app tabs open linked screens independently and can be selected or close
   const pages = ['index.html', 'accounting.html', 'operations.html', 'pos.html', 'production.html', 'team.html', 'modules.html', 'guide.html'];
   for (const page of pages) {
     const html = read(page);
-    assert.ok(html.includes('<script src="app-tabs.js"></script>') || html.includes('<script src="app-tabs.js?v=20261221-sidebar-persist-3"></script>'), `missing internal tab manager in ${page}`);
+    assert.ok(html.includes('src="app-tabs.js'), `missing internal tab manager in ${page}`);
   }
   const source = read('app-tabs.js');
   assert.doesNotThrow(() => new Function(source), 'tab manager script must parse');
@@ -969,9 +969,9 @@ test('open navigation menus close on any click except a menu title, on every pag
 
 test('sidebar shell assets are cache-busted when sidebar behavior changes', () => {
   const html = read('index.html');
-  assert.ok(html.includes('browser-shell-v2.js?v=20261221-menu-status-2'), 'new sidebar behavior must bypass a previously cached shell script');
+  assert.ok(html.includes('browser-shell-v2.js?v=20261221-shell-repair-1'), 'new sidebar behavior must bypass a previously cached shell script');
   assert.ok(html.includes('layout-compact-v4.css?v=20261221-menu-labels-full-1'), 'complete menu labels must load without a stale stylesheet');
-  assert.ok(html.includes('app-tabs.js?v=20261221-sidebar-persist-3'), 'tab navigation should load the current version with the updated shell');
+  assert.ok(html.includes('app-tabs.js?v=20261221-ui-repair-1'), 'tab navigation should load the current version with the updated shell');
   assert.ok(html.includes('browser-workspace.js?v=20261221-sidebar-persist-3'), 'workspace navigation should load the current version');
 });
 
@@ -1013,7 +1013,7 @@ test('sidebar lists all operating pages in workflow order with explicit availabi
 
 test('sidebar availability labels and asset versions are refreshed on the home shell', () => {
   const html = read('index.html');
-  assert.ok(html.includes('browser-shell-v2.js?v=20261221-menu-status-2'));
+  assert.ok(html.includes('browser-shell-v2.js?v=20261221-shell-repair-1'));
   assert.ok(html.includes('layout-compact-v4.css?v=20261221-menu-labels-full-1'));
   const css = read('layout-compact-v4.css');
   assert.ok(css.includes('white-space:normal!important') && css.includes('text-overflow:clip!important'), 'menu names must wrap instead of being shortened');

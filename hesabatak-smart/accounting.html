@@ -368,7 +368,7 @@ function renderBalanceSheet(){const date=document.getElementById('bsdate').value
 document.getElementById('refreshTb').onclick=renderTrial;document.getElementById('refreshGl').onclick=renderGeneralLedger;document.getElementById('refreshStatement').onclick=renderStatement;document.getElementById('refreshIncome').onclick=renderIncome;document.getElementById('refreshBalanceSheet').onclick=renderBalanceSheet;document.getElementById('refreshBranchCompare').onclick=renderBranchComparison;
 ['tbfrom','tbto'].forEach(id=>document.getElementById(id).addEventListener('change',renderTrial));
 addLine();addLine();render();
-</script><script src="module-cloud.js"></script><script src="cloud-reload-guard.js"></script><script src="cloud-sync.js"></script><script type="module" src="module-initialize.mjs"></script><script type="module" src="ledger-cloud.mjs"></script></div><script id="mizan-menu-navigation">
+</script><script src="module-cloud.js"></script><script src="cloud-reload-guard.js"></script><script src="cloud-device.js"></script><script src="cloud-sync.js"></script><script type="module" src="module-initialize.mjs"></script><script type="module" src="ledger-cloud.mjs"></script></div><script id="mizan-menu-navigation">
 (function(){
  function openHashView(){
   var id=decodeURIComponent(location.hash.slice(1));if(!id)return;

@@ -1,15 +1,19 @@
 import http from "node:http";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import fs from "node:fs";
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { createBackup } from "./backup.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = path.resolve(HERE, "..");
 const CLOUD_DIR = path.join(APP_ROOT, "cloud");
-const DATA_DIR = path.join(HERE, "data");
+const PERSIST_DIR = path.join(CLOUD_DIR, ".wrangler", "state");
+const LEGACY_DATA_DIR = path.join(HERE, "data");
+const BACKUP_DIR = path.join(HERE, "backups");
 const DEV_VARS = path.join(CLOUD_DIR, ".dev.vars");
 const APP_PORT = Number(process.env.HESABATAK_APP_PORT || 8080);
 const API_PORT = Number(process.env.HESABATAK_API_PORT || 8787);
@@ -26,8 +30,40 @@ function log(message) {
   process.stdout.write(message + "\n");
 }
 
+function assertValidPort(port, label) {
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error("رقم منفذ غير صالح لخدمة " + label + ": " + port);
+  }
+}
+
+function assertPortAvailable(port, label) {
+  return new Promise((resolve, reject) => {
+    const probe = net.createServer();
+    probe.once("error", error => {
+      reject(new Error("المنفذ " + port + " مستخدم بالفعل (" + label + "). اقفل النسخة الأخرى من البرنامج ثم حاول مرة أخرى. " + error.message));
+    });
+    probe.listen(port, "0.0.0.0", () => probe.close(resolve));
+  });
+}
+
+function migrateLegacyStorage() {
+  if (fs.existsSync(PERSIST_DIR) || !fs.existsSync(LEGACY_DATA_DIR)) return;
+  fs.mkdirSync(path.dirname(PERSIST_DIR), { recursive: true });
+  fs.cpSync(LEGACY_DATA_DIR, PERSIST_DIR, { recursive: true, errorOnExist: false });
+  fs.mkdirSync(BACKUP_DIR, { recursive: true });
+  const archivedLegacyPath = path.join(BACKUP_DIR, "legacy-local-data-before-wrangler-default");
+  if (!fs.existsSync(archivedLegacyPath)) {
+    try {
+      fs.renameSync(LEGACY_DATA_DIR, archivedLegacyPath);
+    } catch {
+      log("تم نسخ بيانات الإصدار السابق؛ احتفظ بالمجلد القديم حتى تتأكد من ظهور بياناتك.");
+    }
+  }
+  log("تم نقل قاعدة البيانات المحلية السابقة إلى مسار التخزين الجديد دون حذف النسخة الاحتياطية.");
+}
+
 function ensureLocalSecret() {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.mkdirSync(PERSIST_DIR, { recursive: true });
   let current = "";
   try { current = fs.readFileSync(DEV_VARS, "utf8"); } catch {}
   if (/^SESSION_SECRET\s*=\s*.+$/m.test(current)) return;
@@ -43,7 +79,7 @@ function runMigrations() {
   log("تجهيز قاعدة البيانات المحلية وتطبيق التحديثات...");
   const args = [
     "wrangler", "d1", "migrations", "apply", "hesabatak-smart-db",
-    "--local", "--persist-to", DATA_DIR, "--force"
+    "--local", "--persist-to", PERSIST_DIR, "--force"
   ];
   const result = spawnSync(NPM_EXEC, args, {
     cwd: CLOUD_DIR,
@@ -55,6 +91,28 @@ function runMigrations() {
   if (result.status !== 0) {
     throw new Error("فشل تجهيز قاعدة البيانات المحلية. راجع رسالة Wrangler بالأعلى.");
   }
+}
+
+function startBackupScheduler() {
+  let running = false;
+  const run = async reason => {
+    if (running) return;
+    running = true;
+    try {
+      const backup = await createBackup({ reason });
+      log("تم حفظ نسخة احتياطية: " + backup.filename + " (" + backup.bytes + " بايت).");
+    } catch (error) {
+      log("تعذر إنشاء النسخة الاحتياطية " + reason + ": " + (error?.message || error));
+      log("سيتم إعادة المحاولة بعد ساعة.");
+      const retry = setTimeout(() => void run("retry"), 60 * 60 * 1000);
+      retry.unref?.();
+    } finally {
+      running = false;
+    }
+  };
+  void run("startup");
+  const daily = setInterval(() => void run("daily"), 24 * 60 * 60 * 1000);
+  daily.unref?.();
 }
 
 function ipv4Addresses() {
@@ -168,13 +226,20 @@ async function waitForWorker(worker) {
 }
 
 async function main() {
+  assertValidPort(APP_PORT, "واجهة البرنامج");
+  assertValidPort(API_PORT, "قاعدة البيانات");
+  if (APP_PORT === API_PORT) throw new Error("يجب أن يكون منفذ الواجهة مختلفًا عن منفذ قاعدة البيانات.");
+  await assertPortAvailable(APP_PORT, "واجهة البرنامج");
+  await assertPortAvailable(API_PORT, "قاعدة البيانات");
+
+  migrateLegacyStorage();
   ensureLocalSecret();
   runMigrations();
 
   log("تشغيل قاعدة البيانات وخدمة الربط على الشبكة الداخلية...");
   const workerArgs = [
     "wrangler", "dev", "--ip", "0.0.0.0", "--port", String(API_PORT),
-    "--persist-to", DATA_DIR
+    "--persist-to", PERSIST_DIR
   ];
   const worker = spawn(NPM_EXEC, workerArgs, {
     cwd: CLOUD_DIR,
@@ -183,10 +248,12 @@ async function main() {
     env: { ...process.env, CLOUDFLARE_SEND_METRICS: "false" }
   });
   let stopping = false;
+  let appServer;
   const stop = () => {
     if (stopping) return;
     stopping = true;
     log("\nإيقاف السيرفر المحلي...");
+    try { appServer?.close(); } catch {}
     try { worker.kill(); } catch {}
     process.exit();
   };
@@ -194,7 +261,7 @@ async function main() {
   process.once("SIGTERM", stop);
 
   await waitForWorker(worker);
-  const appServer = createStaticServer();
+  appServer = createStaticServer();
   const addresses = ipv4Addresses();
   log("");
   log("==============================================");
@@ -205,16 +272,19 @@ async function main() {
     log("رابط الأجهزة على الشبكة:       http://" + address + ":" + APP_PORT);
   }
   log("خدمة قاعدة البيانات:            المنفذ " + API_PORT);
-  log("قاعدة البيانات محفوظة داخل:     " + DATA_DIR);
+  log("قاعدة البيانات محفوظة داخل:     " + PERSIST_DIR);
+  log("النسخ الاحتياطي: تلقائي عند التشغيل ثم كل 24 ساعة؛ الاحتفاظ بآخر 30 نسخة.");
   log("");
   log("اترك هذه النافذة مفتوحة طوال فترة استخدام الأجهزة للبرنامج.");
   log("اختر شبكة Private عند ظهور رسالة Windows Firewall، ولا تفتح المنافذ على شبكة Public.");
   log("==============================================");
 
+  startBackupScheduler();
+
   worker.on("exit", (code) => {
     if (!stopping) {
       log("توقفت خدمة قاعدة البيانات (رمز الخروج: " + code + ").");
-      try { appServer.close(); } catch {}
+      try { appServer?.close(); } catch {}
       process.exit(code || 1);
     }
   });

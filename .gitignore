@@ -27,6 +27,8 @@ dist-ssr
 hesabatak-smart/cloud/.dev.vars
 hesabatak-smart/local-server/data/
 hesabatak-smart/local-server/backups/
+hesabatak-smart/local-server/.restore-stage/
 
 # Wrangler local runtime state
 .wrangler/
+hesabatak-smart/cloud/.wrangler/

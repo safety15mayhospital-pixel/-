@@ -28,7 +28,7 @@ var groups=[
  {title:'الرئيسية',icon:'⌂',open:true,items:[['الرئيسية','index.html','⌂']]},
  {title:'المبيعات والعملاء',icon:'▤',items:[
   ['العملاء','operations.html#parties','♙'],['الموردون','operations.html#parties','♧'],
-  ['فواتير البيع','operations.html#doc','▤'],['عروض الأسعار والطلبات','operations.html#purchases','▧'],
+  ['فواتير البيع','operations.html#doc','▤'],['عروض الأسعار والطلبات','operations.html#quotations','▧'],
   ['خدمة العملاء CRM','operations.html#crm','♡']
  ]},
  {title:'المشتريات والمخزون',icon:'▣',items:[

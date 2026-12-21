@@ -43,7 +43,7 @@ function runMigrations() {
   log("تجهيز قاعدة البيانات المحلية وتطبيق التحديثات...");
   const args = [
     "wrangler", "d1", "migrations", "apply", "hesabatak-smart-db",
-    "--local", "--persist-to", DATA_DIR
+    "--local", "--persist-to", DATA_DIR, "--force"
   ];
   const result = spawnSync(NPM_EXEC, args, {
     cwd: CLOUD_DIR,
@@ -174,7 +174,7 @@ async function main() {
   log("تشغيل قاعدة البيانات وخدمة الربط على الشبكة الداخلية...");
   const workerArgs = [
     "wrangler", "dev", "--ip", "0.0.0.0", "--port", String(API_PORT),
-    "--persist-to", DATA_DIR, "--local"
+    "--persist-to", DATA_DIR
   ];
   const worker = spawn(NPM_EXEC, workerArgs, {
     cwd: CLOUD_DIR,

@@ -942,7 +942,10 @@ test('sidebar branches close after navigation and clicks outside the sidebar', (
   const tabs = read('app-tabs.js');
   assert.ok(shell.includes('function closeSidebarBranches()'), 'sidebar needs a shared close-all helper');
   assert.ok(shell.includes('if(!sidebar.contains(event.target))closeSidebarBranches()'), 'outside clicks must collapse open branches');
-  assert.ok(shell.includes('closeSidebarBranches();\\n api.open(new URL(item.dataset.href'), 'selecting a nested link must collapse the branch before navigation');
+  const sidebarClick = shell.indexOf("sidebar.addEventListener('click'");
+  const collapseBeforeOpen = shell.indexOf('closeSidebarBranches();', sidebarClick);
+  const openNestedPage = shell.indexOf('api.open(new URL(item.dataset.href', sidebarClick);
+  assert.ok(sidebarClick >= 0 && collapseBeforeOpen > sidebarClick && openNestedPage > collapseBeforeOpen, 'selecting a nested link must collapse the branch before navigation');
   assert.ok(shell.includes('markActive(tab,false)'), 'tab changes must not reopen collapsed branches');
   assert.ok(tabs.includes("type:'afs-close-sidebar-branches'"), 'embedded-page clicks must signal the sidebar to close');
   assert.ok(shell.includes("event.data.type==='afs-close-sidebar-branches'"), 'the shell must handle embedded-page collapse signals');

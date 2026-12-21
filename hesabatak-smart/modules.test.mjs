@@ -948,7 +948,8 @@ test('sidebar branches close after navigation and clicks outside the sidebar', (
   assert.ok(sidebarClick >= 0 && collapseBeforeOpen > sidebarClick && openNestedPage > collapseBeforeOpen, 'selecting a nested link must collapse the branch before navigation');
   assert.ok(shell.includes('markActive(tab,false)'), 'tab changes must not reopen collapsed branches');
   assert.ok(tabs.includes("type:'afs-close-sidebar-branches'"), 'embedded-page clicks must signal the sidebar to close');
-  assert.ok(shell.includes("event.data.type==='afs-close-sidebar-branches'"), 'the shell must handle embedded-page collapse signals');
+  assert.ok(shell.includes("event.data.type!=='afs-close-sidebar-branches'"), 'the sidebar shell must handle embedded-page collapse signals');
+  assert.ok(shell.includes('var fromOwnTab=api.list().some'), 'only the app own tab iframes may trigger the collapse signal');
 });
 
 test('operations in-page navigation buttons always open their matching views', () => {

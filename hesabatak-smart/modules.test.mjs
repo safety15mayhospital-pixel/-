@@ -4035,7 +4035,7 @@ test('contextual quick-add buttons are attached to entity selectors across the a
     'payrollPaymentAccount', 'hrAttendanceEmployee', 'voucherCash',
     'treasuryTransferFrom', 'treasuryTransferTo'
   ]) {
-    assert.ok(new RegExp('\\\\b' + id + '\\\\s*:').test(helper), 'missing quick-add selector mapping: ' + id);
+    assert.ok(new RegExp('\\b' + id + '\\s*:').test(helper), 'missing quick-add selector mapping: ' + id);
   }
   for (const title of [
     'إضافة عميل أو مورد', 'إضافة صنف جديد', 'إضافة مخزن جديد',

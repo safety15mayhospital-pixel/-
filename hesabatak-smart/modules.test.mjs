@@ -4042,7 +4042,7 @@ test('contextual quick-add buttons are attached to entity selectors across the a
     'إضافة حساب جديد', 'إضافة موظف جديد', 'إضافة خزينة أو حساب بنكي'
   ]) assert.ok(helper.includes(title), 'missing quick-add form: ' + title);
   assert.ok(helper.includes('حفظ والاختيار'), 'the new record must be selected after save');
-  assert.ok(helper.includes('HesabatakLocalLedgerGuard.create'), 'quick-add must use guarded ledger persistence');
+  assert.ok(helper.includes('guardApi.create(localStorage, LEDGER_KEY)'), 'quick-add must use guarded ledger persistence');
   assert.ok(helper.includes("new StorageEvent('storage'"), 'existing open page logic must receive the new record without losing its form state');
   assert.ok(helper.includes('enqueueMutation'), 'new records should use the normal cloud mutation bridge when signed in');
   assert.ok(helper.includes("select.classList.contains('acc')"), 'journal account rows need an add action too');

@@ -937,6 +937,13 @@ test('open navigation menus close on any click except a menu title, on every pag
   }
 });
 
+test('sidebar shell assets are cache-busted when sidebar behavior changes', () => {
+  const html = read('index.html');
+  assert.ok(html.includes('browser-shell-v2.js?v=20261221-sidebar-persist-2'), 'new sidebar behavior must bypass a previously cached shell script');
+  assert.ok(html.includes('app-tabs.js?v=20261221-sidebar-persist-2'), 'tab navigation should load the current version with the updated shell');
+  assert.ok(html.includes('browser-workspace.js?v=20261221-sidebar-persist-2'), 'workspace navigation should load the current version');
+});
+
 test('sidebar branches stay open until another branch is opened', () => {
   const shell = read('browser-shell-v2.js');
   assert.ok(shell.includes('function closeSidebarBranches()'), 'sidebar needs a shared close-all helper');

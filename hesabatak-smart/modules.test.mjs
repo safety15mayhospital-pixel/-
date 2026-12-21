@@ -939,7 +939,7 @@ test('open navigation menus close on any click except a menu title, on every pag
 
 test('sidebar shell assets are cache-busted when sidebar behavior changes', () => {
   const html = read('index.html');
-  assert.ok(html.includes('browser-shell-v2.js?v=20261221-sidebar-persist-3'), 'new sidebar behavior must bypass a previously cached shell script');
+  assert.ok(html.includes('browser-shell-v2.js?v=20261221-menu-status-1'), 'new sidebar behavior must bypass a previously cached shell script');
   assert.ok(html.includes('app-tabs.js?v=20261221-sidebar-persist-3'), 'tab navigation should load the current version with the updated shell');
   assert.ok(html.includes('browser-workspace.js?v=20261221-sidebar-persist-3'), 'workspace navigation should load the current version');
 });
@@ -973,7 +973,7 @@ test('sidebar lists all operating pages in workflow order with explicit availabi
     assert.ok(existsSync(target), 'sidebar target page is missing: ' + row.href);
     if (fragment) {
       const pageHtml = read(page);
-      assert.match(pageHtml, new RegExp('\\\\bid=["\\x27]' + fragment.replace(/[.*+?^$\\{\\}()|[\\]\\\\]/g, '\\\\test('sidebar branches stay open until another branch is opened', () => {') + '["\\x27]'), 'sidebar target anchor is missing: ' + row.href);
+      assert.ok(pageHtml.includes('id="' + fragment + '"') || pageHtml.includes("id='" + fragment + "'"), 'sidebar target anchor is missing: ' + row.href);
     }
   }
 });

@@ -219,7 +219,8 @@ test('sales notebook review groups sales in insertion order by ten and checks th
   assert.equal(api.parseMoneyToMinor('١٬٢٣٤٫٥٠'),123450);
   assert.equal(api.parseMoneyToMinor('1,234.50'),123450);
   assert.equal(api.parseMoneyToMinor('1.234,50'),123450);
-  assert.equal(api.parseMoneyToMinor('12.345'),null);
+  assert.equal(api.parseMoneyToMinor('12.345'),1234500,'three digits after a separator are treated as a thousands group');
+  assert.equal(api.parseMoneyToMinor('12.3456'),null,'more than three digits after a separator is not a valid amount');
   assert.equal(api.isMatched(groups[0]),false);
   groups[0].rows.forEach(row=>{
     row.salesNotebookReview={
@@ -236,12 +237,12 @@ test('sales notebook review groups sales in insertion order by ten and checks th
 
 test('operations page exposes the ten-sale notebook review and saves its match through the guarded sync path',()=>{
   const html=read('operations.html');
-  assert.match(html,/sales-review-core\\.js\\?v=20261221-sales-review-1/);
+  assert.match(html,/sales-review-core\.js\?v=20261221-sales-review-1/);
   assert.match(html,/المراجعة الذكية لدفتر المبيعات/);
-  assert.match(html,/renderSalesNotebookReview\\(branchDocuments\\)/);
-  assert.match(html,/buildGroups\\(branchDocuments, 10, branchCode\\)/);
+  assert.match(html,/renderSalesNotebookReview\(branchDocuments\)/);
+  assert.match(html,/buildGroups\(branchDocuments, 10, branchCode\)/);
   assert.match(html,/parseMoneyToMinor/);
-  assert.match(html,/await syncCloudMutation\\(before, db\\)/);
+  assert.match(html,/await syncCloudMutation\(before, db\)/);
 });
 
 test('legacy stock quantities are carried into the main warehouse when warehouseQty is empty',()=>{

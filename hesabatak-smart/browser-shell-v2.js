@@ -96,7 +96,7 @@ function showCloudPanel(doc){
  panel.style.overflow='auto';
  panel.style.margin='0';
  panel.style.padding='0';
- panel.style.fontFamily='"IBM Plex Sans Arabic",Tahoma,Arial,sans-serif';
+ panel.style.fontFamily='"Alexandria","IBM Plex Sans Arabic",Tahoma,Arial,sans-serif';
  var inner=panel.firstElementChild;
  if(inner){
   inner.style.maxHeight='86vh';

@@ -120,7 +120,7 @@
   }
 
   function getSelectConfig(select) {
-    const kind = SELECTS[select.id];
+    const kind = SELECTS[select.id] || (select.classList.contains('acc') ? 'account' : (select.classList.contains('component') ? 'product' : ''));
     if (!kind || select.disabled || select.dataset.afsQuickAdd === 'skip') return null;
     if (kind === 'party') return { kind, partyKind: inferredKind(select) };
     if (kind === 'customer' || kind === 'supplier') return { kind: 'party', partyKind: kind };
@@ -395,8 +395,6 @@
     if (kind === 'party') {
       const name = data.name.trim();
       if (!name) throw new Error('اكتب اسم العميل أو المورد.');
-      const duplicate = [...document.querySelectorAll('#partyList tr')].some(row => normalize(row.textContent).includes(normalize(name)));
-      if (duplicate) throw new Error('يوجد طرف بهذا الاسم بالفعل.');
       document.getElementById('partyName').value = name;
       document.getElementById('partyKind').value = data.kind || config.partyKind || 'customer';
       document.getElementById('phone').value = data.phone || '';
@@ -461,7 +459,12 @@
         }
         attempts += 1;
         if (attempts >= 40) {
-          reject(new Error('تم تنفيذ الإضافة لكن لم تظهر في قائمة الاختيار. حدّث القائمة وحاول مرة أخرى.'));
+          if (typeof valueOrGetter === 'string' && valueOrGetter) {
+            setSelected(select, valueOrGetter);
+            resolve(true);
+            return;
+          }
+          reject(new Error('تم تنفيذ الإضافة لكن لم تظهر في قائمة الاختيار. راجع القائمة وحاول مرة أخرى.'));
           return;
         }
         setTimeout(check, 50);
@@ -478,7 +481,7 @@
 
     let selectedValue = '';
     const persisted = await persist((db, context) => {
-      const branch = context ? activeBranchCode() : 'MAIN';
+      const branch = context && ['product', 'warehouse', 'employee'].includes(config.kind) ? activeBranchCode() : (context?.getActiveCode?.() || 'MAIN');
       if (config.kind === 'party') {
         const name = data.name.trim();
         const key = normalize(name);

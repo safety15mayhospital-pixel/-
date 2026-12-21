@@ -914,6 +914,12 @@ test('in-app tabs open linked screens independently and can be selected or close
   ]) assert.ok(source.includes(token), `tab manager missing behavior: ${token}`);
   assert.ok(!source.includes("existing.frame.contentWindow.location.hash=url.hash"),
     'section navigation must wait for an iframe to finish loading');
+  assert.ok(source.indexOf("pane.appendChild(frame);") < source.indexOf("frame.src=target.href;"),
+    'a page iframe must be attached before its navigation starts');
+  const workspace = read('browser-workspace.js');
+  assert.ok(workspace.includes('function restoreNext()'), 'saved tabs must be restored sequentially');
+  assert.ok(workspace.includes("frame.addEventListener('load',done)"), 'tab restoration must wait for each page load');
+  assert.ok(workspace.includes('timer=setTimeout(done,10000)'), 'one stalled page must not block restoring other tabs');
   const css = read('brand.css');
   assert.ok(css.includes('.afs-tabs-strip'));
   assert.ok(css.includes('.afs-tab.active'));

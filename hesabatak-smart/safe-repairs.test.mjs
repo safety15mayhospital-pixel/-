@@ -62,6 +62,7 @@ test('operations page retains the smart review while exposing barcode and separa
  assert.match(page,/renderSalesNotebookLedger\(branchDocuments\)/);
  assert.match(page,/salesLedgerSearch/);
  assert.match(page,/salesLedgerPrint/);
+ assert.match(page,/oldSku=sel\.value[\s\S]*?if\(oldSku&&\[\.\.\.sel\.options\]\.some\(option=>option\.value===oldSku\)\)sel\.value=oldSku/);
 });
 
 test('offline branch initialization dispatches a change event so branch controls refill',()=>{

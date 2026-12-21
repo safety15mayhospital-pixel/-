@@ -133,7 +133,7 @@ body{overflow-x:hidden}
 
 /* Main content and cards */
 .afs-tabs-stage{
- width:auto!important;margin:0 0 0 var(--afs-shell-width)!important;margin-right:var(--afs-shell-width)!important;
+ width:auto!important;margin:0 var(--afs-shell-width) 0 0!important;
  padding-top:var(--afs-header-height)!important;min-height:100vh;background:var(--afs-canvas);
 }
 .afs-tab-pane,.afs-tab-root-content{width:100%;min-height:calc(100vh - var(--afs-header-height))}
@@ -258,7 +258,7 @@ main.wrap>.nav button.active{background:#176fc0!important;border-color:#176fc0!i
  .afs-browser-control{width:29px;height:29px;font-size:16px}
  .afs-tabs-hint{display:none}
  .afs-tab{max-width:135px;padding:6px 8px!important;font-size:11px}
- .afs-tabs-stage{margin-right:0!important;padding-top:var(--afs-header-height)!important}
+ .afs-tabs-stage{margin:0!important;padding-top:var(--afs-header-height)!important}
  main.wrap{margin:12px 10px!important}
  #home>.grid{gap:8px}
  #home>.grid>.card{min-height:92px;padding:12px!important}

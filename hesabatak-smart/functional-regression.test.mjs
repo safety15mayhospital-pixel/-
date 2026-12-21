@@ -143,7 +143,7 @@ test('primary buttons preserve readable foreground/background on hover and focus
 test('all main pages load the final interaction fixes and mark embedded mode before content paints',()=>{
   for(const page of ['index.html','operations.html','pos.html','accounting.html','production.html','team.html','modules.html','guide.html']){
     const html=read(page);
-    assert.match(html,/interaction-fixes\.css\?v=20261221-repair-2/);
+    assert.match(html,/interaction-fixes\.css\?v=20261221-repair-3/);
     assert.match(html,/afs-embedded/);
     if (['index.html','operations.html','pos.html','accounting.html','production.html'].includes(page)) {
       assert.match(html,/ledger-store\.js\?v=20261221-ledger-store-4/);
@@ -237,7 +237,7 @@ test('sales notebook review groups sales in insertion order by ten and checks th
 
 test('operations page exposes the ten-sale notebook review and saves its match through the guarded sync path',()=>{
   const html=read('operations.html');
-  assert.match(html,/sales-review-core\.js\?v=20261221-sales-review-1/);
+  assert.match(html,/sales-review-core\.js\?v=20261221-sales-review-2/);
   assert.match(html,/المراجعة الذكية لدفتر المبيعات/);
   assert.match(html,/renderSalesNotebookReview\(branchDocuments\)/);
   assert.match(html,/buildGroups\(branchDocuments, 10, branchCode\)/);

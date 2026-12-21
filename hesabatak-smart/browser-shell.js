@@ -1,0 +1,209 @@
+
+(function(){
+'use strict';
+if(new URLSearchParams(location.search).has('afs-embedded'))return;
+var api=window.AfsTabs;
+var nav=document.querySelector('.mizan-sticky-nav');
+if(!api||!nav)return;
+var header=nav.querySelector('.afs-app-header');
+var strip=nav.querySelector('.afs-tabs-strip');
+var controls=nav.querySelector('.afs-browser-controls');
+if(!header||!strip||!controls)return;
+nav.insertBefore(strip,nav.firstChild);
+nav.insertBefore(controls,strip.nextSibling);
+nav.appendChild(header);
+var extra=document.createElement('div');
+extra.className='afs-hero-extra';
+var slogan=document.createElement('div');slogan.className='afs-hero-slogan';slogan.textContent='شريكك الذكي في إدارة أعمالك';
+var date=document.createElement('div');date.className='afs-hero-date';
+function updateDate(){date.textContent=new Intl.DateTimeFormat('ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date())}
+updateDate();
+extra.appendChild(slogan);extra.appendChild(date);header.appendChild(extra);
+
+var toggle=document.createElement('button');
+toggle.type='button';toggle.className='afs-sidebar-toggle';toggle.textContent='☰';toggle.setAttribute('aria-label','فتح القائمة');
+header.appendChild(toggle);
+
+var groups=[
+ {title:'الرئيسية',items:[
+  ['الرئيسية','index.html','⌂'],
+  ['لوحة التحكم','index.html','▦']
+ ]},
+ {title:'إدارة الأعمال',items:[
+  ['العملاء','operations.html#parties','♙'],
+  ['الموردون','operations.html#parties','♧'],
+  ['المبيعات والفواتير','operations.html#doc','▤'],
+  ['المشتريات','operations.html#purchases','🛒'],
+  ['المخزون','operations.html#products','▣'],
+  ['الكاشير','pos.html','▣']
+ ]},
+ {title:'الحسابات والتقارير',items:[
+  ['الحسابات والقيود','accounting.html#journal','≡'],
+  ['التقارير المالية','accounting.html#balance','▥'],
+  ['قائمة الدخل','accounting.html#income','▨'],
+  ['الخزينة والبنوك','operations.html#treasury','⇄']
+ ]},
+ {title:'الإدارة',items:[
+  ['التصنيع والإنتاج','production.html','⚙'],
+  ['الموظفون والصلاحيات','team.html','♙'],
+  ['كل أقسام البرنامج','modules.html','▦'],
+  ['دليل التشغيل','guide.html','?']
+ ]}
+];
+var sidebar=document.createElement('aside');sidebar.className='afs-app-sidebar';sidebar.setAttribute('aria-label','القائمة الرئيسية');
+var brand=document.createElement('div');brand.className='afs-sidebar-brand';
+var logo=document.createElement('img');logo.src='brand-mark.svg';logo.alt='شعار الفتح سمارت';
+var brandName=document.createElement('strong');brandName.textContent='الفتح سمارت';
+var brandSub=document.createElement('small');brandSub.textContent='AI • إدارة أعمالك بذكاء';
+brand.appendChild(logo);brand.appendChild(brandName);brand.appendChild(brandSub);sidebar.appendChild(brand);
+groups.forEach(function(group){
+ var caption=document.createElement('div');caption.className='afs-sidebar-caption';caption.textContent=group.title;sidebar.appendChild(caption);
+ var list=document.createElement('nav');list.className='afs-sidebar-nav';
+ group.items.forEach(function(item){
+  var button=document.createElement('button');button.type='button';button.className='afs-sidebar-link';button.dataset.href=item[1];button.dataset.navname=item[0];
+  var icon=document.createElement('span');icon.className='afs-sidebar-icon';icon.textContent=item[2];
+  var label=document.createElement('span');label.textContent=item[0];
+  button.appendChild(icon);button.appendChild(label);list.appendChild(button);
+ });
+ sidebar.appendChild(list);
+});
+var footer=document.createElement('div');footer.className='afs-sidebar-footer';
+var guide=document.createElement('button');guide.type='button';guide.textContent='؟  المساعدة ودليل التشغيل';
+guide.addEventListener('click',function(){api.open(new URL('guide.html',location.href).href);document.body.classList.remove('afs-mobile-menu-open')});
+var status=document.createElement('div');status.className='afs-sidebar-status';status.textContent='نسخة تشغيل الويب';
+footer.appendChild(guide);footer.appendChild(status);sidebar.appendChild(footer);
+var overlay=document.createElement('div');overlay.className='afs-sidebar-overlay';
+overlay.addEventListener('click',function(){document.body.classList.remove('afs-mobile-menu-open')});
+document.body.appendChild(overlay);document.body.appendChild(sidebar);
+toggle.addEventListener('click',function(){document.body.classList.toggle('afs-mobile-menu-open')});
+sidebar.addEventListener('click',function(event){
+ var item=event.target.closest('[data-href]');if(!item)return;
+ api.open(new URL(item.dataset.href,location.href).href);
+ document.body.classList.remove('afs-mobile-menu-open');
+});
+function markActive(tab){
+ if(!tab)return;
+ var u;try{u=new URL(tab.url,location.href)}catch(_){return}
+ sidebar.querySelectorAll('[data-href]').forEach(function(button){
+  var target=new URL(button.dataset.href,location.href);
+  var active=target.pathname===u.pathname && (!target.hash||target.hash===u.hash);
+  button.classList.toggle('active',active);
+ });
+}
+window.addEventListener('afs-tabs-change',function(event){
+ var tab=event.detail&&event.detail.tab;
+ if(tab)markActive(tab);
+});
+markActive(api.active());
+
+/* Add live dashboard visuals using the posted accounting ledger, not sample figures. */
+var home=document.getElementById('home');
+if(home){
+ var grid=document.createElement('section');grid.className='afs-dashboard-grid';
+ var chart=document.createElement('div');chart.className='afs-dashboard-panel';
+ chart.innerHTML='<h2>أداء المبيعات خلال آخر 12 شهر</h2><div class="afs-panel-subtitle">من القيود المحاسبية المرحلة فقط</div><div class="afs-sales-chart" id="afsSalesChart"></div>';
+ var assistant=document.createElement('div');assistant.className='afs-dashboard-panel afs-assistant-panel';
+ assistant.innerHTML=
+  '<div class="afs-assistant-heading"><div class="afs-assistant-orb">✧</div><div><h2>المساعد الذكي</h2><small>وصول سريع لأقسام وبيانات البرنامج</small></div></div>'+
+  '<div class="afs-assistant-message">أهلاً بك في الفتح سمارت 👋<br>اكتب اسم القسم أو العملية التي تريد الوصول إليها.</div>'+
+  '<form class="afs-assistant-form"><input type="text" placeholder="مثال: فاتورة بيع، عميل، المخزون..." aria-label="بحث سريع"><button type="submit" aria-label="بحث">➜</button></form>'+
+  '<div class="afs-assistant-shortcuts">'+
+   '<button type="button" data-quick="operations.html#doc">＋ فاتورة جديدة</button>'+
+   '<button type="button" data-quick="operations.html#parties">♙ بحث عن عميل</button>'+
+   '<button type="button" data-quick="operations.html#products">▣ حالة المخزون</button>'+
+   '<button type="button" data-quick="accounting.html#balance">▥ عرض التقارير</button>'+
+  '</div>';
+ grid.appendChild(chart);grid.appendChild(assistant);
+ var metricGrid=home.querySelector('.grid');
+ if(metricGrid)metricGrid.insertAdjacentElement('afterend',grid);else home.prepend(grid);
+
+ var form=assistant.querySelector('form'),input=form.querySelector('input');
+ function runSearch(query){
+  var q=normalize(query);
+  if(!q)return;
+  var routes=[
+   ['العملاء','عميل العملاء العميل العملاء والموردون customer','operations.html#parties'],
+   ['الموردون','مورد الموردين الموردون','operations.html#parties'],
+   ['الفواتير','فاتورة الفواتير مبيعات بيع شراء مشتريات','operations.html#doc'],
+   ['المخزون','مخزون المخزون اصناف صنف اسعار','operations.html#products'],
+   ['التقارير','تقارير تقرير ميزان مراجعة','accounting.html#balance'],
+   ['الأرباح','ارباح الربح الدخل قائمة الدخل','accounting.html#income'],
+   ['القيود','قيد قيود اليومية محاسبة','accounting.html#journal'],
+   ['الكاشير','كاشير نقاط البيع','pos.html'],
+   ['التصنيع','تصنيع انتاج انتاج','production.html'],
+   ['الموظفون','موظفين موظفون صلاحيات','team.html'],
+   ['المساعدة','مساعدة دليل تشغيل','guide.html']
+  ];
+  var best=null,bestScore=0;
+  routes.forEach(function(route){
+   var words=normalize(route[0]+' '+route[1]).split(' ');
+   var score=0;if(normalize(route[0])===q)score+=10;
+   words.forEach(function(word){if(word&&q.indexOf(word)>=0)score+=2});
+   if(score>bestScore){best=route;bestScore=score}
+  });
+  if(best&&bestScore>0){api.open(new URL(best[2],location.href).href);return}
+  /* Fall back to the unified top search so the user gets its suggestions. */
+  var topInput=document.querySelector('.afs-smart-omnibox input');
+  if(topInput){topInput.value=query;topInput.dispatchEvent(new Event('input',{bubbles:true}));topInput.focus()}
+ }
+ function normalize(text){
+  return String(text||'').normalize('NFKC').toLowerCase().replace(/[\u064B-\u065F\u0670]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();
+ }
+ form.addEventListener('submit',function(event){event.preventDefault();runSearch(input.value)});
+ assistant.querySelectorAll('[data-quick]').forEach(function(button){
+  button.addEventListener('click',function(){api.open(new URL(button.dataset.quick,location.href).href)});
+ });
+
+ function renderSalesChart(){
+  var host=document.getElementById('afsSalesChart');if(!host)return;
+  var ledger;
+  try{ledger=JSON.parse(localStorage.getItem('hesabatak_double_entry_v1')||'null')}catch(_){}
+  if(!ledger||!Array.isArray(ledger.accounts)||!Array.isArray(ledger.entries)){
+   host.innerHTML='<div class="afs-chart-empty">ستظهر حركة المبيعات هنا بعد ترحيل فواتير وقيود محاسبية.</div>';return;
+  }
+  var accounts=new Map(ledger.accounts.map(function(account){return [String(account.code),account]}));
+  var months=[],now=new Date();
+  for(var i=11;i>=0;i--){
+   var d=new Date(now.getFullYear(),now.getMonth()-i,1);
+   months.push({key:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'),label:new Intl.DateTimeFormat('ar-EG',{month:'short'}).format(d),value:0});
+  }
+  var lookup=new Map(months.map(function(m){return [m.key,m]}));
+  ledger.entries.forEach(function(entry){
+   if(!entry||entry.status!=='posted'||!/^\d{4}-\d{2}/.test(String(entry.date||'')))return;
+   var month=lookup.get(String(entry.date).slice(0,7));if(!month)return;
+   (Array.isArray(entry.lines)?entry.lines:[]).forEach(function(line){
+    var account=accounts.get(String(line.accountCode));
+    if(account&&account.type==='revenue')month.value+=((Number(line.creditMinor)||0)-(Number(line.debitMinor)||0))/100;
+   });
+  });
+  var max=Math.max.apply(null,months.map(function(m){return m.value}))||0;
+  var scale=document.createElement('div');scale.className='afs-chart-scale';
+  scale.innerHTML='<span>'+moneyLabel(max)+'</span><span>'+moneyLabel(max/2)+'</span><span>0</span>';
+  var columns=document.createElement('div');columns.className='afs-chart-months';
+  months.forEach(function(month){
+   var column=document.createElement('div');column.className='afs-chart-month';
+   var track=document.createElement('div');track.className='afs-chart-track';
+   var bar=document.createElement('div');bar.className='afs-chart-bar';
+   bar.style.height=(max>0?Math.max(2,month.value/max*100):2)+'%';
+   bar.title=month.label+': '+moneyLabel(month.value);
+   track.appendChild(bar);
+   var label=document.createElement('small');label.textContent=month.label;
+   column.appendChild(track);column.appendChild(label);columns.appendChild(column);
+  });
+  if(max===0){host.innerHTML='<div class="afs-chart-empty">لا توجد مبيعات مرحلة في آخر 12 شهرًا حتى الآن.</div>';return}
+  host.innerHTML='';host.appendChild(scale);host.appendChild(columns);
+ }
+ function moneyLabel(value){return new Intl.NumberFormat('ar-EG',{maximumFractionDigits:0}).format(value||0)}
+ renderSalesChart();
+ window.addEventListener('storage',function(e){if(e.key==='hesabatak_double_entry_v1')renderSalesChart()});
+ window.addEventListener('hesabatak:cloud-snapshot-updated',renderSalesChart);
+}
+
+/* Simple navigation polish: current page, active tab and click feedback. */
+document.addEventListener('click',function(event){
+ var target=event.target.closest('a[href]');
+ if(target&&target.href&&target.origin===location.origin&&/\.html?$/i.test(target.pathname)){
+  target.classList.add('afs-navigation-clicked');
+ }
+},true);
+})();

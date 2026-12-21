@@ -25,29 +25,27 @@ toggle.type='button';toggle.className='afs-sidebar-toggle';toggle.textContent='�
 header.appendChild(toggle);
 
 var groups=[
- {title:'الرئيسية',items:[
-  ['الرئيسية','index.html','⌂'],
-  ['لوحة التحكم','index.html','▦']
+ {title:'الرئيسية',icon:'⌂',open:true,items:[['الرئيسية','index.html','⌂']]},
+ {title:'المبيعات والعملاء',icon:'▤',items:[
+  ['العملاء','operations.html#parties','♙'],['الموردون','operations.html#parties','♧'],
+  ['فواتير البيع','operations.html#doc','▤'],['عروض الأسعار والطلبات','operations.html#purchases','▧'],
+  ['خدمة العملاء CRM','operations.html#crm','♡']
  ]},
- {title:'إدارة الأعمال',items:[
-  ['العملاء','operations.html#parties','♙'],
-  ['الموردون','operations.html#parties','♧'],
-  ['المبيعات والفواتير','operations.html#doc','▤'],
-  ['المشتريات','operations.html#purchases','🛒'],
-  ['المخزون','operations.html#products','▣'],
-  ['الكاشير','pos.html','▣']
+ {title:'المشتريات والمخزون',icon:'▣',items:[
+  ['أوامر الشراء والاستلام','operations.html#purchases','🛒'],['الأصناف وأرصدة المخزون','operations.html#products','▣'],
+  ['المخازن والتحويلات','operations.html#warehouses','⇄'],['شاشة الكاشير','pos.html','▣']
  ]},
- {title:'الحسابات والتقارير',items:[
-  ['الحسابات والقيود','accounting.html#journal','≡'],
-  ['التقارير المالية','accounting.html#balance','▥'],
-  ['قائمة الدخل','accounting.html#income','▨'],
-  ['الخزينة والبنوك','operations.html#treasury','⇄']
+ {title:'الحسابات والتقارير',icon:'▥',items:[
+  ['قيود اليومية','accounting.html#journal','≡'],['التقارير المالية وميزان المراجعة','accounting.html#balance','▥'],
+  ['قائمة الدخل','accounting.html#income','▨'],['الخزينة والحسابات البنكية','operations.html#treasury','⇄'],
+  ['سندات القبض والصرف','operations.html#vouchers','⇅']
  ]},
- {title:'الإدارة',items:[
-  ['التصنيع والإنتاج','production.html','⚙'],
-  ['الموظفون والصلاحيات','team.html','♙'],
-  ['كل أقسام البرنامج','modules.html','▦'],
-  ['دليل التشغيل','guide.html','?']
+ {title:'التصنيع والموظفون',icon:'⚙',items:[
+  ['التصنيع وأوامر الإنتاج','production.html','⚙'],['الموظفون وإدارة الفريق','team.html','♙'],
+  ['إدارة فروع الشركة','team.html#cloudBranches','⌂'],['الحضور والانصراف والرواتب','accounting.html#hr','◷']
+ ]},
+ {title:'المساعدة وإعدادات البرنامج',icon:'؟',items:[
+  ['كل أقسام البرنامج','modules.html','▦'],['دليل التشغيل والعمل','guide.html','?']
  ]}
 ];
 var sidebar=document.createElement('aside');sidebar.className='afs-app-sidebar';sidebar.setAttribute('aria-label','القائمة الرئيسية');
@@ -56,16 +54,32 @@ var logo=document.createElement('img');logo.src='brand-mark.svg';logo.alt='شع�
 var brandName=document.createElement('strong');brandName.textContent='الفتح سمارت';
 var brandSub=document.createElement('small');brandSub.textContent='AI • إدارة أعمالك بذكاء';
 brand.appendChild(logo);brand.appendChild(brandName);brand.appendChild(brandSub);sidebar.appendChild(brand);
-groups.forEach(function(group){
- var caption=document.createElement('div');caption.className='afs-sidebar-caption';caption.textContent=group.title;sidebar.appendChild(caption);
- var list=document.createElement('nav');list.className='afs-sidebar-nav';
+groups.forEach(function(group,index){
+ var section=document.createElement('section');
+ section.className='afs-sidebar-group'+(group.open?' is-open':'');
+ var listId='afs-sidebar-branch-'+index;
+ var heading=document.createElement('button');
+ heading.type='button';heading.className='afs-sidebar-link afs-sidebar-group-toggle';
+ heading.setAttribute('aria-expanded',group.open?'true':'false');
+ heading.setAttribute('aria-controls',listId);
+ heading.setAttribute('data-branch-toggle','');
+ var icon=document.createElement('span');icon.className='afs-sidebar-icon';icon.textContent=group.icon;
+ var label=document.createElement('span');label.className='afs-sidebar-group-label';label.textContent=group.title;
+ var chevron=document.createElement('span');chevron.className='afs-sidebar-chevron';chevron.setAttribute('aria-hidden','true');chevron.textContent='⌄';
+ heading.appendChild(icon);heading.appendChild(label);heading.appendChild(chevron);
+ var list=document.createElement('nav');list.className='afs-sidebar-nav afs-sidebar-children';list.id=listId;
+ list.setAttribute('aria-label',group.title);
  group.items.forEach(function(item){
-  var button=document.createElement('button');button.type='button';button.className='afs-sidebar-link';button.dataset.href=item[1];button.dataset.navname=item[0];
-  var icon=document.createElement('span');icon.className='afs-sidebar-icon';icon.textContent=item[2];
-  var label=document.createElement('span');label.textContent=item[0];
-  button.appendChild(icon);button.appendChild(label);list.appendChild(button);
+  var button=document.createElement('button');button.type='button';button.className='afs-sidebar-link';button.dataset.href=item[1];button.dataset.navname=item[0];button.title=item[0];
+  var itemIcon=document.createElement('span');itemIcon.className='afs-sidebar-icon';itemIcon.textContent=item[2];
+  var itemLabel=document.createElement('span');itemLabel.textContent=item[0];
+  button.appendChild(itemIcon);button.appendChild(itemLabel);list.appendChild(button);
  });
- sidebar.appendChild(list);
+ heading.addEventListener('click',function(){
+  var isOpen=section.classList.toggle('is-open');
+  heading.setAttribute('aria-expanded',isOpen?'true':'false');
+ });
+ section.appendChild(heading);section.appendChild(list);sidebar.appendChild(section);
 });
 function closeCloudPanel(doc){
  var panel=doc&&doc.getElementById('hesabatakCloudPanel');
@@ -156,6 +170,14 @@ function markActive(tab){
   var target=new URL(button.dataset.href,location.href);
   var active=target.pathname===u.pathname && (!target.hash||target.hash===u.hash);
   button.classList.toggle('active',active);
+  if(active){
+   var branch=button.closest('.afs-sidebar-group');
+   if(branch){
+    branch.classList.add('is-open');
+    var branchToggle=branch.querySelector('[data-branch-toggle]');
+    if(branchToggle)branchToggle.setAttribute('aria-expanded','true');
+   }
+  }
  });
 }
 window.addEventListener('afs-tabs-change',function(event){

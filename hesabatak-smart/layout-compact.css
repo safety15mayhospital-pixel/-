@@ -200,3 +200,17 @@ main.wrap>.nav{margin:8px 0 10px!important}
  .mizan-sticky-nav>.afs-app-header .sub{font-size:10px!important}
  .afs-hero-extra{display:none!important}
 }
+
+/* Final viewport balance for the browser shell */
+:root{--afs-shell-width:184px}
+.mizan-sticky-nav>.afs-browser-controls{min-height:43px!important;padding:4px 10px!important;gap:6px!important}
+.mizan-sticky-nav>.afs-browser-controls .afs-browser-control{width:30px!important;height:30px!important;font-size:16px!important}
+.mizan-sticky-nav>.afs-browser-controls .afs-smart-omnibox{height:34px!important}
+.mizan-sticky-nav>.afs-browser-controls .afs-omnibox-submit{width:25px!important;height:25px!important}
+@media(max-width:1150px){:root{--afs-shell-width:168px}}
+@media(max-width:620px){
+ :root{--afs-shell-width:0px}
+ .mizan-sticky-nav>.afs-browser-controls{min-height:unset!important}
+ .mizan-sticky-nav>.afs-browser-controls .afs-browser-control{width:28px!important;height:28px!important}
+ .mizan-sticky-nav>.afs-browser-controls .afs-smart-omnibox{height:33px!important}
+}

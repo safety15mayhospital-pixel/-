@@ -944,6 +944,46 @@ test('sidebar shell assets are cache-busted when sidebar behavior changes', () =
   assert.ok(html.includes('browser-workspace.js?v=20261221-sidebar-persist-3'), 'workspace navigation should load the current version');
 });
 
+test('sidebar lists all operating pages in workflow order with explicit availability colors', () => {
+  const shell = read('browser-shell-v2.js');
+  const css = read('layout-compact-v4.css');
+  const rows = [...shell.matchAll(/\['([^']+)','([^']*)','([^']+)','(ok|dev|off)'\]/g)]
+    .map((match) => ({ label: match[1], href: match[2], status: match[4] }));
+  assert.ok(rows.length >= 55, 'sidebar must include the full set of available pages and sub-pages');
+  const statuses = new Set(rows.map((row) => row.status));
+  for (const status of ['ok', 'dev', 'off']) assert.ok(statuses.has(status), 'missing status: ' + status);
+  assert.ok(shell.includes("label:'شغال'") && shell.includes("label:'تحت التطوير'") && shell.includes("label:'مش شغال'"));
+  assert.ok(css.includes('.afs-nav-status.is-ok') && css.includes('.afs-nav-status.is-dev') && css.includes('.afs-nav-status.is-off'));
+  assert.ok(shell.includes("button.disabled=true") && shell.includes("button.dataset.status=itemStatus"), 'unavailable items must be visibly disabled instead of opening an unrelated page');
+  const positions = [
+    rows.findIndex((row) => row.href === 'index.html'),
+    rows.findIndex((row) => row.href === 'operations.html#doc'),
+    rows.findIndex((row) => row.href === 'accounting.html#journal'),
+    rows.findIndex((row) => row.href === 'pos.html'),
+    rows.findIndex((row) => row.href === 'production.html#recipeName'),
+    rows.findIndex((row) => row.href === 'team.html#employees'),
+    rows.findIndex((row) => row.href === 'guide.html')
+  ];
+  assert.ok(positions.every((position) => position >= 0), 'all major application pages must appear in the sidebar');
+  assert.deepEqual(positions, [...positions].sort((a,b) => a-b), 'sidebar groups must follow the normal work sequence');
+  for (const row of rows) {
+    if (!row.href) continue;
+    const [page, fragment] = row.href.split('#');
+    const target = resolve(root, page || 'index.html');
+    assert.ok(existsSync(target), 'sidebar target page is missing: ' + row.href);
+    if (fragment) {
+      const pageHtml = read(page);
+      assert.match(pageHtml, new RegExp('\\\\bid=["\\x27]' + fragment.replace(/[.*+?^$\\{\\}()|[\\]\\\\]/g, '\\\\test('sidebar branches stay open until another branch is opened', () => {') + '["\\x27]'), 'sidebar target anchor is missing: ' + row.href);
+    }
+  }
+});
+
+test('sidebar availability labels and asset versions are refreshed on the home shell', () => {
+  const html = read('index.html');
+  assert.ok(html.includes('browser-shell-v2.js?v=20261221-menu-status-1'));
+  assert.ok(html.includes('layout-compact-v4.css?v=20261221-menu-status-1'));
+});
+
 test('sidebar branches stay open until another branch is opened', () => {
   const shell = read('browser-shell-v2.js');
   const tabs = read('app-tabs.js');

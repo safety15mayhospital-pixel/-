@@ -773,7 +773,7 @@ test('device access is bound to a registered active device and owner controls co
   assert.ok(helper.includes('deviceId:currentId()'));
   for (const pageName of ['index.html','operations.html','accounting.html','pos.html','production.html']) {
     const html=read(pageName);
-    assert.ok(/<script src="cloud-device\\.js(?:\\?[^"]*)?><\\/script>/.test(html), pageName+' must load device identity before cloud sign-in');
+    assert.ok(/<script src="cloud-device\.js(?:\\?[^"]*)?><\/script>/.test(html), pageName+' must load device identity before cloud sign-in');
   }
 });
 
@@ -2903,9 +2903,9 @@ test('all main app pages load the module cloud adapter before the legacy sync pa
  for(const page of ['index.html','accounting.html','operations.html','production.html','pos.html']){
   const html=read(page);
   const adapter=html.indexOf('<script src="module-cloud.js"></script>');
-  const legacyMatch=html.match(/<script src="cloud-sync\\.js(?:\\?[^"]*)?><\\/script>/);
+  const legacyMatch=html.match(/<script src="cloud-sync\.js(?:\\?[^"]*)?><\/script>/);
   const legacy=legacyMatch?html.indexOf(legacyMatch[0]):-1;
-  const deviceMatch=html.match(/<script src="cloud-device\\.js(?:\\?[^"]*)?><\\/script>/);
+  const deviceMatch=html.match(/<script src="cloud-device\.js(?:\\?[^"]*)?><\/script>/);
   const device=deviceMatch?html.indexOf(deviceMatch[0]):-1;
   assert.ok(adapter>=0, page+' must load the module API adapter');
   assert.ok(legacy>adapter, page+' must keep the adapter available before legacy sync initializes');

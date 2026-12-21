@@ -3971,3 +3971,46 @@ test('module-backed devices keep legacy sync from replacing the module ledger', 
   assert.ok(history.includes("setItem(SOURCE_KEY, 'modules')"));
   assert.ok(history.indexOf('localStorage.setItem(backupKey') < history.indexOf("setItem(SOURCE_KEY, 'modules')"));
 });
+
+
+test('all application pages load shared current-date defaults and plus markers', () => {
+  const pages = ['index.html', 'accounting.html', 'operations.html', 'pos.html', 'production.html', 'team.html', 'modules.html', 'guide.html'];
+  for (const page of pages) {
+    const html = read(page);
+    assert.ok(html.includes('form-defaults.js?v=20261221-smart-inputs-1'), page + ' must load the shared form defaults');
+  }
+  const helper = read('form-defaults.js');
+  for (const id of [
+    'saveDoc', 'addProduct', 'saveTransfer', 'saveCount', 'saveVoucher',
+    'addaccount', 'saveFixedAsset', 'saveHrAttendance', 'openShift',
+    'checkout', 'saveRecipe', 'saveProduction', 'cloudStaffCreate',
+    'cloudBranchCreate', 'addEmployee'
+  ]) {
+    assert.ok(helper.includes("'" + id + "'"), 'missing plus marker for create action: ' + id);
+  }
+  assert.ok(helper.includes("input.value = today"), 'blank date inputs must default to the local current day');
+  assert.ok(helper.includes("input.value = currentMonth"), 'blank month inputs must default to the current month');
+  assert.ok(helper.includes("element.insertBefore(mark, element.firstChild)"), 'create actions must display a leading plus mark');
+  assert.ok(helper.includes("new MutationObserver"), 'dynamically rendered create actions must also get plus marks');
+});
+
+test('shared form defaults use the first saved event date for report start fields', () => {
+  const helper = read('form-defaults.js');
+  const storage = new Map([
+    ['hesabatak_smart_v1', JSON.stringify({ entries: [{ date: '2026-12-20' }, { date: '2026-11-06' }] })],
+    ['hesabatak_double_entry_v1', JSON.stringify({
+      entries: [{ date: '2026-12-11' }, { date: '2026-10-01' }],
+      documents: [{ date: '2026-09-28' }],
+      vouchers: [{ date: '2026-10-02' }]
+    })]
+  ]);
+  const window = { localStorage: { getItem: key => storage.get(key) || null } };
+  const document = { readyState: 'loading', addEventListener() {} };
+  runInNewContext(helper, { window, document, Date, Number, String, Array, Set, Object });
+  const defaults = window.HesabatakFormDefaults;
+  assert.equal(defaults.firstQuickEventDate, '2026-11-06');
+  assert.equal(defaults.firstLedgerEventDate, '2026-10-01');
+  assert.equal(defaults.firstBusinessEventDate, '2026-09-28');
+  assert.equal(defaults.earliestDate([{ date: '2026-12-21' }, { date: '2026-09-01' }], ['date']), '2026-09-01');
+  assert.equal(defaults.localISODate(new Date(2026, 11, 21, 12)), '2026-12-21');
+});

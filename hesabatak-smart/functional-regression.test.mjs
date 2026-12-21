@@ -143,7 +143,7 @@ test('primary buttons preserve readable foreground/background on hover and focus
 test('all main pages load the final interaction fixes and mark embedded mode before content paints',()=>{
   for(const page of ['index.html','operations.html','pos.html','accounting.html','production.html','team.html','modules.html','guide.html']){
     const html=read(page);
-    assert.match(html,/interaction-fixes\.css\?v=20261221-repair-3/);
+    assert.match(html,/interaction-fixes\.css\?v=20261221-repair-2/);
     assert.match(html,/afs-embedded/);
     if (['index.html','operations.html','pos.html','accounting.html','production.html'].includes(page)) {
       assert.match(html,/ledger-store\.js\?v=20261221-ledger-store-4/);

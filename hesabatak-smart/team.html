@@ -103,7 +103,7 @@ $('addEmployee').onclick=async()=>{const name=$('employeeName').value.trim(),rol
 render();
 </script><script src="cloud-api-base.js"></script><script id="cloud-team-admin">
 (function(){
- const $=id=>document.getElementById(id),API_KEY='hesabatak_cloud_api_v1',TOKEN_KEY='hesabatak_cloud_token_v1',DEFAULT_API='https://hesabatak-smart-db.safety15mayhospital.workers.dev';
+ const $=id=>document.getElementById(id),API_KEY='hesabatak_cloud_api_v1',TOKEN_KEY='hesabatak_cloud_token_v1',DEFAULT_API=globalThis.HesabatakCloudApiBase?.defaultApi('https://hesabatak-smart-db.safety15mayhospital.workers.dev')||'https://hesabatak-smart-db.safety15mayhospital.workers.dev';
  const labels={owner:'مالك الشركة',admin:'مدير',accountant:'محاسب',inventory:'مخازن',sales:'مبيعات',cashier:'كاشير',viewer:'مشاهدة فقط'};
  const status=t=>{$('cloudStaffStatus').textContent=t};
  function api(){const base=globalThis.HesabatakCloudApiBase?.normalize($('cloudStaffApi').value);if(!base)throw Error('أدخل رابط خدمة سحابة صالحًا عبر HTTPS.');localStorage.setItem(API_KEY,base);return base}
@@ -178,7 +178,7 @@ render();
   }
  }
  async function refresh(){status('جارٍ تحميل الموظفين والفروع...');try{const [data,branchData]=await Promise.all([call('/api/users'),call('/api/branches')]);await render(data.users||[],branchData.branches||[]);status('تم تحميل '+(data.users||[]).length+' حساب وتعيينات فروعهم.');await refreshBranches()}catch(e){if(e.status===401||e.status===403){sessionStorage.removeItem(TOKEN_KEY);$('cloudStaffRows').replaceChildren();$('cloudBranchesPanel').hidden=true}status(e.message)}}
- $('cloudStaffApi').value=localStorage.getItem(API_KEY)||DEFAULT_API;
+ $('cloudStaffApi').value=(globalThis.HesabatakCloudApiBase?.isLocalServer?.()?DEFAULT_API:(localStorage.getItem(API_KEY)||DEFAULT_API));
  $('cloudStaffLogin').addEventListener('click',async()=>{const b=$('cloudStaffLogin');b.disabled=true;status('جارٍ التحقق من حساب المالك...');try{const data=await request('/api/login','POST',{email:$('cloudStaffLoginEmail').value.trim(),password:$('cloudStaffLoginPassword').value},false);sessionStorage.setItem(TOKEN_KEY,data.token);await window.HesabatakBranchContext?.refresh();$('cloudStaffLoginPassword').value='';await refresh()}catch(e){sessionStorage.removeItem(TOKEN_KEY);status(e.message)}finally{b.disabled=false}});
  $('cloudStaffLogout').addEventListener('click',async()=>{sessionStorage.removeItem(TOKEN_KEY);await window.HesabatakBranchContext?.refresh();$('cloudStaffRows').replaceChildren();$('cloudBranchesPanel').hidden=true;$('cloudBranchRows').replaceChildren();status('تم تسجيل الخروج من إدارة السحابة. البيانات لم تتغير.');branchStatus('سجّل دخول مالك الشركة لعرض الفروع.')});
  $('cloudStaffRefresh').addEventListener('click',refresh);

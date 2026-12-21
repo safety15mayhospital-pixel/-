@@ -4,7 +4,7 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style id="afs-modern-font">html,body,button,input,select,textarea,table{font-family:"IBM Plex Sans Arabic",Tahoma,Arial,sans-serif!important}button,input,select,textarea{font-weight:500}h1,h2,h3,h4,strong,th{font-weight:600}</style>
-<meta charset="utf-8"><meta name="theme-color" content="#14213e"><meta name="viewport" content="width=device-width,initial-scale=1"><title>الفتح سمارت | المبيعات والمشتريات والمخزون</title><meta name="description" content="الفتح سمارت من شركة الفتح للأنظمة الذكية: نظام إدارة الحسابات والمبيعات والمشتريات والمخازن والكاشير والتصنيع."><script src="local-ledger-guard.js"></script><script src="branch-context.js"></script><script src="ledger-store.js?v=20261221-ledger-store-4"></script><style>
+<meta charset="utf-8"><meta name="theme-color" content="#14213e"><meta name="viewport" content="width=device-width,initial-scale=1"><title>الفتح سمارت | المبيعات والمشتريات والمخزون</title><meta name="description" content="الفتح سمارت من شركة الفتح للأنظمة الذكية: نظام إدارة الحسابات والمبيعات والمشتريات والمخازن والكاشير والتصنيع."><script src="local-ledger-guard.js"></script><script src="branch-context.js"></script><script src="ledger-store.js?v=20261221-ledger-store-4"></script><script src="sales-review-core.js?v=20261221-sales-review-1"></script><style>
 *{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#172536;font-family:Tahoma,Arial}.top{background:#102b46;color:#fff;padding:20px 5%;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.wrap{max-width:1150px;margin:22px auto;padding:0 15px}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:15px}button{border:0;border-radius:9px;padding:10px 14px;background:#e1eaf2;color:#15334d;font-weight:bold;cursor:pointer}.primary{background:#1769aa;color:#fff}.panel{background:#fff;border:1px solid #e0e8ef;border-radius:14px;padding:17px;margin-bottom:14px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.field{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}label{font-size:13px;color:#536779}input,select{padding:10px;border:1px solid #cbd6e0;border-radius:8px;font:inherit;width:100%}.muted{color:#6c7b8a;font-size:13px}.warn{background:#fff7e5;color:#74581a;padding:12px;border-radius:9px;margin-bottom:14px;font-size:13px}table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:10px 7px;text-align:right;border-bottom:1px solid #e9eef3}.view{display:none}.view.active{display:block}.total{font-weight:bold;margin:12px 0}.pill{padding:4px 8px;background:#eef4fa;border-radius:20px;font-size:12px}@media(max-width:650px){.grid{grid-template-columns:1fr 1fr}}@media(max-width:420px){.grid{grid-template-columns:1fr}}
 </style><style id="hesabatak-mizan-theme">
 :root{--mizan-orange:#f2a000;--mizan-yellow:#ffd45b;--mizan-cream:#fff8e7;--mizan-line:#d9bd79;--mizan-text:#40351e}
@@ -52,7 +52,7 @@ td,th{border-color:#eadcb7!important}
   <details><summary>ملف</summary><div class="mizan-drop"><a href="index.html">الرئيسية</a><a href="modules.html">كل أقسام البرنامج</a><a href="guide.html">دليل التشغيل والعمل</a></div></details>
   <details><summary>بيانات أساسية</summary><div class="mizan-drop"><a href="operations.html#products">الأصناف والأسعار</a><a href="operations.html#parties">العملاء والموردون</a><a href="operations.html#warehouses">المخازن</a><a href="accounting.html#accounts">دليل الحسابات</a></div></details>
   <details><summary>الحسابات</summary><div class="mizan-drop"><a href="accounting.html#journal">قيود اليومية</a><a href="accounting.html#balance">ميزان المراجعة</a><a href="accounting.html#ledger">الأستاذ العام</a><a href="accounting.html#statement">كشف الحساب</a><a href="accounting.html#income">قائمة الدخل</a><a href="accounting.html#position">المركز المالي</a><a href="accounting.html#assets">الأصول الثابتة والإهلاك</a></div></details>
-  <details><summary>المبيعات والمشتريات</summary><div class="mizan-drop"><a href="operations.html#doc">فواتير البيع والشراء</a><a href="operations.html#returns">مرتجعات البيع والشراء</a><a href="operations.html#history">سجل الفواتير والمستندات</a><a href="operations.html#quotations">عروض الأسعار وأوامر البيع</a><a href="operations.html#purchases">أوامر الشراء والاستلام</a><a href="operations.html#crm">سمارت CRM وخدمة العملاء</a></div></details>
+  <details><summary>المبيعات والمشتريات</summary><div class="mizan-drop"><a href="operations.html#doc">فواتير البيع والشراء</a><a href="operations.html#returns">مرتجعات البيع والشراء</a><a href="operations.html#history">سجل الفواتير ومراجعة الدفتر (كل 10)</a><a href="operations.html#quotations">عروض الأسعار وأوامر البيع</a><a href="operations.html#purchases">أوامر الشراء والاستلام</a><a href="operations.html#crm">سمارت CRM وخدمة العملاء</a></div></details>
   <details><summary>الخزينة والبنوك</summary><div class="mizan-drop"><a href="operations.html#vouchers">سندات القبض والصرف</a><a href="operations.html#treasury">الخزائن والحسابات البنكية</a></div></details>
   <details><summary>المخازن</summary><div class="mizan-drop"><a href="operations.html#products">الأصناف وأرصدة المخزون</a><a href="operations.html#warehouses">إدارة المخازن والتحويلات</a></div></details>
   <details><summary>الكاشير</summary><div class="mizan-drop"><a href="pos.html">شاشة الكاشير والورديات</a></div></details>
@@ -129,7 +129,7 @@ td,th{border-color:#eadcb7!important}
   <div id="crmInteractionsList"></div>
  </div>
 </section>
-<section class="view" id="vouchers"><div class="panel"><h3>تسجيل سند قبض أو صرف</h3><div class="grid"><div class="field"><label>نوع السند</label><select id="voucherKind"><option value="receipt">سند قبض من عميل</option><option value="payment">سند صرف لمورد</option><option value="income">سند إيراد مباشر</option><option value="expense">سند مصروف مباشر</option></select></div><div class="field"><label>التاريخ</label><input id="voucherDate" type="date"></div><div class="field"><label>الطرف</label><select id="voucherParty"></select></div><div class="field" id="voucherOffsetField" hidden><label>حساب الإيراد / المصروف</label><select id="voucherOffsetAccount"></select></div><div class="field"><label>المبلغ بعملة الحساب</label><input id="voucherAmount" type="number" min=".01" step=".01"></div><div class="field"><label>طريقة الاستلام / الصرف</label><select id="voucherCash"><option value="1110">الخزينة</option><option value="1120">البنك</option></select></div><div class="field"><label>البيان / رقم الإيصال</label><input id="voucherRef" placeholder="اختياري"></div></div><div class="muted" id="voucherBalance">الرصيد المستحق: 0.00</div><button class="primary" id="saveVoucher">حفظ وترحيل السند</button></div><div class="panel"><h3>سجل سندات القبض والصرف</h3><div id="vouchersList"></div></div></section><section class="view" id="treasury"><div class="panel"><h3>إدارة الخزائن والحسابات البنكية</h3><p class="muted">كل خزينة أو حساب بنكي مرتبط بحساب أصول في دليل الحسابات، وتُحسب أرصدته من القيود المرحلة. إضافة الحساب لا تغيّر أي رصيد أو حركة سابقة.</p><div class="grid"><div class="field"><label>نوع الحساب</label><select id="treasuryKind"><option value="cash">خزينة</option><option value="bank">حساب بنكي</option></select></div><div class="field"><label>اسم الخزينة / البنك</label><input id="treasuryName" placeholder="مثال: خزينة الفرع أو البنك الأهلي"></div><div class="field"><label>كود الحساب المحاسبي</label><input id="treasuryCode" placeholder="مثال: 1111"></div></div><button class="primary" id="addTreasury">إضافة وربط الحساب</button><div id="treasuryList" style="margin-top:14px"></div></div><div class="panel"><h3>تحويل بين الخزائن والبنوك</h3><p class="muted">التحويل الداخلي ينشئ قيدًا مزدوجًا بين الحسابين دون تسجيل إيراد أو مصروف.</p><div class="grid"><div class="field"><label>التاريخ</label><input id="treasuryTransferDate" type="date"></div><div class="field"><label>من حساب</label><select id="treasuryTransferFrom"></select></div><div class="field"><label>إلى حساب</label><select id="treasuryTransferTo"></select></div><div class="field"><label>المبلغ بعملة الحساب</label><input id="treasuryTransferAmount" type="number" min=".01" step=".01"></div><div class="field"><label>البيان / رقم التحويل</label><input id="treasuryTransferRef" placeholder="اختياري"></div></div><button class="primary" id="saveTreasuryTransfer">تسجيل التحويل</button><div id="treasuryTransfersList" style="margin-top:14px"></div></div></section><section class="view" id="history"><div class="panel"><h3>سجل الفواتير</h3><div id="docs"></div></div></section>
+<section class="view" id="vouchers"><div class="panel"><h3>تسجيل سند قبض أو صرف</h3><div class="grid"><div class="field"><label>نوع السند</label><select id="voucherKind"><option value="receipt">سند قبض من عميل</option><option value="payment">سند صرف لمورد</option><option value="income">سند إيراد مباشر</option><option value="expense">سند مصروف مباشر</option></select></div><div class="field"><label>التاريخ</label><input id="voucherDate" type="date"></div><div class="field"><label>الطرف</label><select id="voucherParty"></select></div><div class="field" id="voucherOffsetField" hidden><label>حساب الإيراد / المصروف</label><select id="voucherOffsetAccount"></select></div><div class="field"><label>المبلغ بعملة الحساب</label><input id="voucherAmount" type="number" min=".01" step=".01"></div><div class="field"><label>طريقة الاستلام / الصرف</label><select id="voucherCash"><option value="1110">الخزينة</option><option value="1120">البنك</option></select></div><div class="field"><label>البيان / رقم الإيصال</label><input id="voucherRef" placeholder="اختياري"></div></div><div class="muted" id="voucherBalance">الرصيد المستحق: 0.00</div><button class="primary" id="saveVoucher">حفظ وترحيل السند</button></div><div class="panel"><h3>سجل سندات القبض والصرف</h3><div id="vouchersList"></div></div></section><section class="view" id="treasury"><div class="panel"><h3>إدارة الخزائن والحسابات البنكية</h3><p class="muted">كل خزينة أو حساب بنكي مرتبط بحساب أصول في دليل الحسابات، وتُحسب أرصدته من القيود المرحلة. إضافة الحساب لا تغيّر أي رصيد أو حركة سابقة.</p><div class="grid"><div class="field"><label>نوع الحساب</label><select id="treasuryKind"><option value="cash">خزينة</option><option value="bank">حساب بنكي</option></select></div><div class="field"><label>اسم الخزينة / البنك</label><input id="treasuryName" placeholder="مثال: خزينة الفرع أو البنك الأهلي"></div><div class="field"><label>كود الحساب المحاسبي</label><input id="treasuryCode" placeholder="مثال: 1111"></div></div><button class="primary" id="addTreasury">إضافة وربط الحساب</button><div id="treasuryList" style="margin-top:14px"></div></div><div class="panel"><h3>تحويل بين الخزائن والبنوك</h3><p class="muted">التحويل الداخلي ينشئ قيدًا مزدوجًا بين الحسابين دون تسجيل إيراد أو مصروف.</p><div class="grid"><div class="field"><label>التاريخ</label><input id="treasuryTransferDate" type="date"></div><div class="field"><label>من حساب</label><select id="treasuryTransferFrom"></select></div><div class="field"><label>إلى حساب</label><select id="treasuryTransferTo"></select></div><div class="field"><label>المبلغ بعملة الحساب</label><input id="treasuryTransferAmount" type="number" min=".01" step=".01"></div><div class="field"><label>البيان / رقم التحويل</label><input id="treasuryTransferRef" placeholder="اختياري"></div></div><button class="primary" id="saveTreasuryTransfer">تسجيل التحويل</button><div id="treasuryTransfersList" style="margin-top:14px"></div></div></section><section class="view" id="history"><div class="panel"><h3>سجل الفواتير والمستندات</h3><div id="docs"></div></div><div class="panel" id="salesNotebookReview"><h3>المراجعة الذكية لدفتر المبيعات</h3><p class="muted">كل عملية بيع تظهر كسطر مستقل حسب ترتيب تسجيلها. كل مجموعة تضم 10 مبيعات، وإجماليها محسوب آليًا. اجمع نفس المجموعة من الدفتر واكتب إجمالي الدفتر لتأكيد المطابقة.</p><div id="salesNotebookSummary" class="muted" style="margin:10px 0"></div><div id="salesNotebookGroups"></div></div></section>
 <section class="view" id="quotations">
  <div class="panel">
   <h3>إنشاء عرض سعر</h3>
@@ -269,7 +269,161 @@ function renderWarehouseTools(){
  document.getElementById('transferHistory').innerHTML='<h4>سجل التحويلات</h4><table><tr><th>التاريخ</th><th>الصنف</th><th>من</th><th>إلى</th><th>الكمية</th></tr>'+transfers.slice().reverse().map(t=>'<tr><td>'+esc(t.date)+'</td><td>'+esc(t.sku)+'</td><td>'+esc(window.HesabatakBranchContext.filter(db.warehouses).find(w=>w.id===t.from)?.name||'')+'</td><td>'+esc(window.HesabatakBranchContext.filter(db.warehouses).find(w=>w.id===t.to)?.name||'')+'</td><td>'+fmt(t.qty)+'</td></tr>').join('')+'</table>';
  document.getElementById('countHistory').innerHTML='<h4>سجل تسويات الجرد</h4><table><tr><th>التاريخ</th><th>المخزن</th><th>الصنف</th><th>قبل</th><th>فعلي</th><th>الفرق</th><th>القيد</th></tr>'+counts.slice().reverse().map(x=>'<tr><td>'+esc(x.date)+'</td><td>'+esc(window.HesabatakBranchContext.filter(db.warehouses).find(w=>w.id===x.warehouseId)?.name||'')+'</td><td>'+esc(x.sku)+'</td><td>'+fmt(x.beforeQty)+'</td><td>'+fmt(x.actualQty)+'</td><td>'+fmt(x.diffQty)+'</td><td>'+esc(x.entryId||'—')+'</td></tr>').join('')+'</table>';
 }
-function render(){renderWarehouseTools();const p=document.getElementById('product');const selected=p.value;p.innerHTML='<option value="">اختر الصنف...</option>'+db.products.map(x=>'<option value="'+esc(x.sku)+'">'+esc(x.sku+' - '+x.name+' (الرصيد '+window.HesabatakBranchContext.branchQty(x,db)+')')+'</option>').join('');if(selected)p.value=selected;const ps=document.getElementById('party');const pk=document.getElementById('kind').value;const eligible=db.parties.filter(x=>x.active!==false&&(x.kind==='both'||(pk==='sale'?x.kind==='customer':x.kind==='supplier')));ps.innerHTML='<option value="">اختر العميل أو المورد...</option>'+eligible.map(x=>'<option value="'+esc(x.name)+'">'+esc(x.name)+'</option>').join('');document.getElementById('stock').innerHTML=db.products.length?'<table><tr><th>الكود</th><th>الصنف</th><th>الوحدة</th><th>الرصيد</th><th>متوسط تكلفة الوحدة</th><th>قيمة المخزون</th><th>تعديل التكلفة</th></tr>'+db.products.map(x=>'<tr><td>'+esc(x.sku)+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.unit)+'</td><td>'+fmt(window.HesabatakBranchContext.branchQty(x,db))+'</td><td>'+fmt(window.HesabatakBranchContext.getActiveCostMinor(x,db)/100)+'</td><td>'+fmt(window.HesabatakBranchContext.branchQty(x,db)*window.HesabatakBranchContext.getActiveCostMinor(x,db)/100)+'</td><td><input type="number" min="0" step=".01" data-cost-sku="'+esc(x.sku)+'" value="'+(window.HesabatakBranchContext.getActiveCostMinor(x,db)/100).toFixed(2)+'" style="width:95px"><button data-save-cost="'+esc(x.sku)+'">حفظ</button></td></tr>').join('')+'</table>':'<p class="muted">لا توجد أصناف بعد.</p>';const stockBox=document.getElementById('stock');stockBox.querySelectorAll('[data-save-cost]').forEach(btn=>btn.onclick=async()=>{const beforeState=JSON.stringify(db),sku=btn.dataset.saveCost,p=db.products.find(x=>x.sku===sku),input=[...stockBox.querySelectorAll('[data-cost-sku]')].find(x=>x.dataset.costSku===sku),cost=Number(input.value),minor=Math.round(cost*100);if(!Number.isFinite(cost)||cost<0||!Number.isSafeInteger(minor)){alert('أدخل تكلفة صحيحة');return}window.HesabatakBranchContext.setBranchCostMinor(p,db,window.HesabatakBranchContext.getActiveCode(),minor);save();render();const cloudMessage=await syncCloudMutation(beforeState,db);alert('تم تحديث متوسط تكلفة الوحدة للفرع'+cloudMessage)});document.getElementById('partyList').innerHTML=db.parties.length?'<table><tr><th>الاسم</th><th>النوع</th><th>الهاتف</th><th>رصيد العميل</th><th>رصيد المورد</th></tr>'+db.parties.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+({customer:'عميل',supplier:'مورد',both:'عميل ومورد'}[x.kind])+'</td><td>'+esc(x.phone)+'</td><td>'+fmt(partyBalance(x.name,'customer')/100)+'</td><td>'+fmt(partyBalance(x.name,'supplier')/100)+'</td></tr>').join('')+'</table>':'<p class="muted">لا توجد أطراف مسجلة.</p>';const branchDocuments=window.HesabatakBranchContext.filter(db.documents);document.getElementById('docs').innerHTML=branchDocuments.length?'<table><tr><th>المستند</th><th>التاريخ</th><th>الطرف</th><th>الأصناف</th><th>الكمية</th><th>قبل الخصم</th><th>الخصم</th><th>الصافي</th><th>تكلفة المبيعات</th><th>القيد</th></tr>'+branchDocuments.slice().reverse().map(x=>'<tr><td>'+x.type+'</td><td>'+x.date+'</td><td>'+esc(x.party)+'</td><td>'+esc(x.productName||'')+'</td><td>'+fmt(x.qty)+'</td><td>'+fmt((x.grossMinor??x.totalMinor)/100)+'</td><td>'+fmt((x.discountMinor||0)/100)+'</td><td>'+fmt(x.totalMinor/100)+'</td><td>'+fmt((x.cogsMinor||0)/100)+'</td><td>'+x.entryId+(x.cogsEntryId?' / '+x.cogsEntryId:'')+'</td></tr>').join('')+'</table>':'<p class="muted">لا توجد فواتير مسجلة.</p>';renderTreasuryAccounts();renderVoucherParties();const branchReturns=window.HesabatakBranchContext.filter(db.returns);document.getElementById('returnsList').innerHTML=branchReturns.length?'<table><tr><th>النوع</th><th>التاريخ</th><th>الفاتورة الأصلية</th><th>الطرف</th><th>الصنف</th><th>الكمية</th><th>القيمة</th><th>القيد</th></tr>'+branchReturns.slice().reverse().map(r=>'<tr><td>'+r.type+'</td><td>'+r.date+'</td><td>'+esc(r.originalRef)+'</td><td>'+esc(r.party)+'</td><td>'+esc(r.productName)+'</td><td>'+fmt(r.qty)+'</td><td>'+fmt(r.amountMinor/100)+'</td><td>'+r.entryId+(r.cogsEntryId?' / '+r.cogsEntryId:'')+'</td></tr>').join('')+'</table>':'<p class="muted">لا توجد مرتجعات مسجلة.</p>';const branchVouchers=window.HesabatakBranchContext.filter(db.vouchers);document.getElementById('vouchersList').innerHTML=branchVouchers.length?'<table><tr><th>السند</th><th>التاريخ</th><th>الطرف</th><th>المبلغ</th><th>القيد</th></tr>'+branchVouchers.slice().reverse().map(v=>'<tr><td>'+v.type+'</td><td>'+v.date+'</td><td>'+esc(v.party||account(v.offsetAccount)?.name||'—')+'</td><td>'+fmt(v.amountMinor/100)+'</td><td>'+v.entryId+'</td></tr>').join('')+'</table>':'<p class="muted">لا توجد سندات بعد.</p>';calc();returnOptions();renderStatementParties();renderQuotationWorkspace();renderPurchaseOrdersWorkspace();renderCRMWorkspace()}
+
+function renderSalesNotebookReview(branchDocuments) {
+  const host = document.getElementById('salesNotebookGroups');
+  const summary = document.getElementById('salesNotebookSummary');
+  if (!host || !summary || !window.HesabatakSalesReview) return;
+
+  const branchCode = window.HesabatakBranchContext?.getActiveCode?.() || 'MAIN';
+  if (branchCode === 'ALL') {
+    summary.textContent = 'أنت في وضع عرض كل الفروع للقراءة فقط. اختر فرعًا محددًا لمراجعة دفتر مبيعاته.';
+    host.innerHTML = '';
+    return;
+  }
+
+  const api = window.HesabatakSalesReview;
+  const groups = api.buildGroups(branchDocuments, 10, branchCode);
+  const salesCount = groups.reduce((sum, group) => sum + group.count, 0);
+  const matchedCount = groups.filter(group => api.isMatched(group)).length;
+  const totalMinor = groups.reduce((sum, group) => sum + (group.validTotal ? group.totalMinor : 0), 0);
+  summary.textContent = 'عدد عمليات البيع: ' + salesCount +
+    ' | إجمالي المبيعات: ' + fmt(totalMinor / 100) +
+    ' | المجموعات المطابقة: ' + matchedCount + ' من ' + groups.length +
+    ' | ترتيب العرض: من أقدم عملية إدخال إلى أحدث عملية.';
+
+  if (!groups.length) {
+    host.innerHTML = '<p class="muted">لا توجد عمليات بيع مسجلة في الفرع الحالي حتى الآن.</p>';
+    return;
+  }
+
+  host.innerHTML = groups.map(group => {
+    const matched = api.isMatched(group);
+    const firstReview = group.rows[0]?.salesNotebookReview;
+    const amountText = group.validTotal ? fmt(group.totalMinor / 100) : 'إجمالي غير صالح';
+    const lines = group.rows.map((doc, index) => {
+      const amount = Number.isSafeInteger(Number(doc.totalMinor)) && Number(doc.totalMinor) >= 0
+        ? fmt(Number(doc.totalMinor) / 100)
+        : 'قيمة غير صالحة';
+      return '<tr><td>' + (group.start + index) + '</td><td>' +
+        esc(doc.ref || doc.entryId || '—') + '</td><td>' +
+        esc(doc.date || '—') + '</td><td>' +
+        esc(doc.party || '—') + '</td><td>' + amount + '</td></tr>';
+    }).join('');
+
+    let reviewControls = '';
+    if (!group.complete) {
+      reviewControls = '<p class="muted" style="margin:9px 0">مجموعة غير مكتملة: ' +
+        group.count + ' من 10 مبيعات. ستصبح جاهزة للمطابقة بعد تسجيل ' +
+        (10 - group.count) + ' عمليات بيع أخرى.</p>';
+    } else if (!group.validTotal) {
+      reviewControls = '<p class="warn" style="margin:9px 0">تعذر اعتماد المجموعة لأن قيمة إحدى الفواتير غير صالحة. راجع الفواتير أولًا.</p>';
+    } else if (matched) {
+      const reviewedAt = firstReview?.reviewedAt
+        ? new Date(firstReview.reviewedAt).toLocaleString('ar-EG')
+        : '';
+      reviewControls = '<div style="display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-top:10px">' +
+        '<span class="pill" style="background:#e7f5ec;color:#17643b">مطابق بالدفتر</span>' +
+        '<span class="muted">إجمالي الدفتر: ' + fmt(firstReview.notebookTotalMinor / 100) +
+        (reviewedAt ? ' — وقت المراجعة: ' + esc(reviewedAt) : '') + '</span>' +
+        '<button type="button" data-sales-review-clear="' + group.number + '">إلغاء المطابقة وإعادة المراجعة</button></div>';
+    } else {
+      reviewControls = '<div style="display:flex;gap:9px;align-items:end;flex-wrap:wrap;margin-top:10px">' +
+        '<label style="min-width:230px;flex:1">إجمالي نفس المجموعة من الدفتر' +
+        '<input type="text" inputmode="decimal" autocomplete="off" data-sales-review-input="' +
+        group.number + '" placeholder="اكتب الإجمالي بعد الجمع بالآلة الحاسبة" style="display:block;margin-top:5px"></label>' +
+        '<button type="button" class="primary" data-sales-review-confirm="' + group.number +
+        '">تأكيد أنها مطابقة بالدفتر</button></div>';
+    }
+
+    const status = matched
+      ? 'تمت مطابقة إجمالي المجموعة مع الدفتر.'
+      : group.complete && group.validTotal
+        ? 'لم تتم المطابقة بعد. اكتب إجمالي الدفتر ثم اضغط تأكيد.'
+        : group.complete
+          ? 'راجع قيم الفواتير قبل المطابقة.'
+          : 'المجموعة تنتظر اكتمال 10 مبيعات.';
+    return '<article class="sales-review-group" style="border:1px solid #e0e8ef;border-radius:10px;padding:12px;margin:12px 0">' +
+      '<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap">' +
+      '<strong>المجموعة ' + group.number + ' — المبيعات من ' + group.start + ' إلى ' + group.end + '</strong>' +
+      '<strong>إجمالي المجموعة: ' + amountText + '</strong></div>' +
+      '<div style="overflow-x:auto;margin-top:8px"><table><thead><tr><th>م</th><th>رقم الفاتورة</th><th>التاريخ</th><th>العميل</th><th>صافي البيع</th></tr></thead>' +
+      '<tbody>' + lines + '</tbody><tfoot><tr><th colspan="4">إجمالي المجموعة</th><th>' + amountText + '</th></tr></tfoot></table></div>' +
+      reviewControls +
+      '<p role="status" data-sales-review-status="' + group.number + '" class="muted" style="margin:8px 0 0">' + status + '</p>' +
+      '</article>';
+  }).join('');
+
+  host.querySelectorAll('[data-sales-review-confirm]').forEach(button => {
+    button.onclick = () => handleSalesNotebookReview(Number(button.dataset.salesReviewConfirm), false);
+  });
+  host.querySelectorAll('[data-sales-review-clear]').forEach(button => {
+    button.onclick = () => handleSalesNotebookReview(Number(button.dataset.salesReviewClear), true);
+  });
+}
+
+async function handleSalesNotebookReview(groupNumber, clearReview) {
+  const branchCode = window.HesabatakBranchContext?.getActiveCode?.() || 'MAIN';
+  if (branchCode === 'ALL') return;
+  const groups = window.HesabatakSalesReview.buildGroups(
+    window.HesabatakBranchContext.filter(db.documents), 10, branchCode
+  );
+  const group = groups.find(item => item.number === groupNumber);
+  if (!group || !group.complete || !group.validTotal) return;
+
+  if (clearReview && !confirm('إلغاء علامة المطابقة لهذه المجموعة وإعادتها للمراجعة؟')) return;
+
+  const status = document.querySelector('[data-sales-review-status="' + groupNumber + '"]');
+  let notebookTotalMinor = null;
+  if (!clearReview) {
+    const input = document.querySelector('[data-sales-review-input="' + groupNumber + '"]');
+    notebookTotalMinor = window.HesabatakSalesReview.parseMoneyToMinor(input?.value);
+    if (notebookTotalMinor === null) {
+      if (status) status.textContent = 'اكتب إجماليًا صحيحًا بالجنيه وبحد أقصى قرشان عشريان.';
+      return;
+    }
+    if (notebookTotalMinor !== group.totalMinor) {
+      const difference = notebookTotalMinor - group.totalMinor;
+      const direction = difference > 0 ? 'الدفتر أكبر من البرنامج بـ ' : 'الدفتر أقل من البرنامج بـ ';
+      if (status) status.textContent = direction + fmt(Math.abs(difference) / 100) +
+        ' جنيه. لم يتم تسجيل المطابقة؛ راجع المجموعة قبل التأكيد.';
+      return;
+    }
+  }
+
+  const before = JSON.stringify(db);
+  try {
+    if (clearReview) {
+      group.rows.forEach(row => { delete row.salesNotebookReview; });
+    } else {
+      const reviewedAt = new Date().toISOString();
+      group.rows.forEach(row => {
+        row.salesNotebookReview = {
+          signature: group.signature,
+          programTotalMinor: group.totalMinor,
+          notebookTotalMinor,
+          branchCode,
+          reviewedAt
+        };
+      });
+    }
+    save();
+    render();
+    const cloudMessage = await syncCloudMutation(before, db);
+    const updatedStatus = document.querySelector('[data-sales-review-status="' + groupNumber + '"]');
+    if (updatedStatus) {
+      updatedStatus.textContent = (clearReview
+        ? 'تم إلغاء المطابقة. يمكنك مراجعة المجموعة مرة أخرى.'
+        : 'تم تسجيل «مطابق بالدفتر» بعد تطابق الإجماليين.') + cloudMessage;
+    }
+  } catch (error) {
+    rollbackLocal(before);
+    render();
+    alert(error.message);
+  }
+}
+
+function render() {renderWarehouseTools();const p=document.getElementById('product');const selected=p.value;p.innerHTML='<option value="">اختر الصنف...</option>'+db.products.map(x=>'<option value="'+esc(x.sku)+'">'+esc(x.sku+' - '+x.name+' (الرصيد '+window.HesabatakBranchContext.branchQty(x,db)+')')+'</option>').join('');if(selected)p.value=selected;const ps=document.getElementById('party');const pk=document.getElementById('kind').value;const eligible=db.parties.filter(x=>x.active!==false&&(x.kind==='both'||(pk==='sale'?x.kind==='customer':x.kind==='supplier')));ps.innerHTML='<option value="">اختر العميل أو المورد...</option>'+eligible.map(x=>'<option value="'+esc(x.name)+'">'+esc(x.name)+'</option>').join('');document.getElementById('stock').innerHTML=db.products.length?'<table><tr><th>الكود</th><th>الصنف</th><th>الوحدة</th><th>الرصيد</th><th>متوسط تكلفة الوحدة</th><th>قيمة المخزون</th><th>تعديل التكلفة</th></tr>'+db.products.map(x=>'<tr><td>'+esc(x.sku)+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.unit)+'</td><td>'+fmt(window.HesabatakBranchContext.branchQty(x,db))+'</td><td>'+fmt(window.HesabatakBranchContext.getActiveCostMinor(x,db)/100)+'</td><td>'+fmt(window.HesabatakBranchContext.branchQty(x,db)*window.HesabatakBranchContext.getActiveCostMinor(x,db)/100)+'</td><td><input type="number" min="0" step=".01" data-cost-sku="'+esc(x.sku)+'" value="'+(window.HesabatakBranchContext.getActiveCostMinor(x,db)/100).toFixed(2)+'" style="width:95px"><button data-save-cost="'+esc(x.sku)+'">حفظ</button></td></tr>').join('')+'</table>':'<p class="muted">لا توجد أصناف بعد.</p>';const stockBox=document.getElementById('stock');stockBox.querySelectorAll('[data-save-cost]').forEach(btn=>btn.onclick=async()=>{const beforeState=JSON.stringify(db),sku=btn.dataset.saveCost,p=db.products.find(x=>x.sku===sku),input=[...stockBox.querySelectorAll('[data-cost-sku]')].find(x=>x.dataset.costSku===sku),cost=Number(input.value),minor=Math.round(cost*100);if(!Number.isFinite(cost)||cost<0||!Number.isSafeInteger(minor)){alert('أدخل تكلفة صحيحة');return}window.HesabatakBranchContext.setBranchCostMinor(p,db,window.HesabatakBranchContext.getActiveCode(),minor);save();render();const cloudMessage=await syncCloudMutation(beforeState,db);alert('تم تحديث متوسط تكلفة الوحدة للفرع'+cloudMessage)});document.getElementById('partyList').innerHTML=db.parties.length?'<table><tr><th>الاسم</th><th>النوع</th><th>الهاتف</th><th>رصيد العميل</th><th>رصيد المورد</th></tr>'+db.parties.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+({customer:'عميل',supplier:'مورد',both:'عميل ومورد'}[x.kind])+'</td><td>'+esc(x.phone)+'</td><td>'+fmt(partyBalance(x.name,'customer')/100)+'</td><td>'+fmt(partyBalance(x.name,'supplier')/100)+'</td></tr>').join('')+'</table>':'<p class="muted">لا توجد أطراف مسجلة.</p>';const branchDocuments=window.HesabatakBranchContext.filter(db.documents);document.getElementById('docs').innerHTML=branchDocuments.length?'<table><tr><th>المستند</th><th>التاريخ</th><th>الطرف</th><th>الأصناف</th><th>الكمية</th><th>قبل الخصم</th><th>الخصم</th><th>الصافي</th><th>تكلفة المبيعات</th><th>القيد</th></tr>'+branchDocuments.slice().reverse().map(x=>'<tr><td>'+x.type+'</td><td>'+x.date+'</td><td>'+esc(x.party)+'</td><td>'+esc(x.productName||'')+'</td><td>'+fmt(x.qty)+'</td><td>'+fmt((x.grossMinor??x.totalMinor)/100)+'</td><td>'+fmt((x.discountMinor||0)/100)+'</td><td>'+fmt(x.totalMinor/100)+'</td><td>'+fmt((x.cogsMinor||0)/100)+'</td><td>'+x.entryId+(x.cogsEntryId?' / '+x.cogsEntryId:'')+'</td></tr>').join('')+'</table>':'<p class="muted">لا توجد فواتير مسجلة.</p>';renderSalesNotebookReview(branchDocuments);renderTreasuryAccounts();renderVoucherParties();const branchReturns=window.HesabatakBranchContext.filter(db.returns);document.getElementById('returnsList').innerHTML=branchReturns.length?'<table><tr><th>النوع</th><th>التاريخ</th><th>الفاتورة الأصلية</th><th>الطرف</th><th>الصنف</th><th>الكمية</th><th>القيمة</th><th>القيد</th></tr>'+branchReturns.slice().reverse().map(r=>'<tr><td>'+r.type+'</td><td>'+r.date+'</td><td>'+esc(r.originalRef)+'</td><td>'+esc(r.party)+'</td><td>'+esc(r.productName)+'</td><td>'+fmt(r.qty)+'</td><td>'+fmt(r.amountMinor/100)+'</td><td>'+r.entryId+(r.cogsEntryId?' / '+r.cogsEntryId:'')+'</td></tr>').join('')+'</table>':'<p class="muted">لا توجد مرتجعات مسجلة.</p>';const branchVouchers=window.HesabatakBranchContext.filter(db.vouchers);document.getElementById('vouchersList').innerHTML=branchVouchers.length?'<table><tr><th>السند</th><th>التاريخ</th><th>الطرف</th><th>المبلغ</th><th>القيد</th></tr>'+branchVouchers.slice().reverse().map(v=>'<tr><td>'+v.type+'</td><td>'+v.date+'</td><td>'+esc(v.party||account(v.offsetAccount)?.name||'—')+'</td><td>'+fmt(v.amountMinor/100)+'</td><td>'+v.entryId+'</td></tr>').join('')+'</table>':'<p class="muted">لا توجد سندات بعد.</p>';calc();returnOptions();renderStatementParties();renderQuotationWorkspace();renderPurchaseOrdersWorkspace();renderCRMWorkspace()}
 
 
 const crmLeadStages=['جديد','تم التواصل','مؤهل','تم إرسال عرض','تفاوض','تم الفوز','مفقود'];

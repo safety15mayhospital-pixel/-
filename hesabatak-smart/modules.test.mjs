@@ -1023,7 +1023,8 @@ test('all local page links and their section anchors resolve', () => {
   for (const [page, html] of Object.entries(htmlByPage)) {
     for (const [, href] of html.matchAll(/href=["']([^"']+)["']/g)) {
       if (/^(?:https?:|mailto:|tel:|javascript:)/i.test(href)) continue;
-      const [file, fragment] = href.split('#');
+      const [pathWithVersion, fragment] = href.split('#');
+      const file = (pathWithVersion || '').split('?')[0];
       if (/\.(?:svg|css|webmanifest)$/i.test(file)) continue;
       const targetPage = file || page;
       assert.ok(htmlByPage[targetPage], `missing local page ${targetPage} linked from ${page}`);

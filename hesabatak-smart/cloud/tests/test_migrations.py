@@ -19,6 +19,7 @@ MIGRATION_FILES = (
     "0007_auth_rate_limits.sql",
     "0008_tenant_branches.sql",
     "0009_user_branch_assignments.sql",
+    "0010_registered_devices.sql",
 )
 
 UPSERT_MODULE_SQL = """
@@ -782,6 +783,78 @@ class D1MigrationTests(unittest.TestCase):
             (reset_at - 86_400_000,),
         )
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM auth_rate_limits").fetchone()[0], 1)
+
+    def test_registered_devices_are_company_scoped_and_owner_approval_status_is_enforced(self):
+        created = "2026-12-21T10:00:00.000Z"
+        self.db.execute(
+            """INSERT INTO tenant_devices
+               (id,tenant_id,user_id,name,platform,user_agent,status,first_seen_at,last_seen_at,updated_at)
+               VALUES(?,?,?,?,?,?,?,?,?,?)""",
+            ("11111111-1111-4111-8111-111111111111", "tenant-a", "owner-a",
+             "كمبيوتر المالك", "Windows", "test-agent", "active", created, created, created),
+        )
+        self.db.execute(
+            """INSERT INTO tenant_devices
+               (id,tenant_id,user_id,name,platform,user_agent,status,first_seen_at,last_seen_at,updated_at)
+               VALUES(?,?,?,?,?,?,?,?,?,?)""",
+            ("22222222-2222-4222-8222-222222222222", "tenant-a", "staff-a",
+             "جهاز الموظف", "Android", "test-agent", "pending", created, created, created),
+        )
+        self.db.execute(
+            """INSERT INTO tenant_devices
+               (id,tenant_id,user_id,name,platform,user_agent,status,first_seen_at,last_seen_at,updated_at)
+               VALUES(?,?,?,?,?,?,?,?,?,?)""",
+            ("33333333-3333-4333-8333-333333333333", "tenant-b", "owner-b",
+             "جهاز شركة أخرى", "Linux", "test-agent", "active", created, created, created),
+        )
+        rows = self.db.execute(
+            "SELECT id,status FROM tenant_devices WHERE tenant_id=? ORDER BY id",
+            ("tenant-a",),
+        ).fetchall()
+        self.assertEqual([(row["id"], row["status"]) for row in rows], [
+            ("11111111-1111-4111-8111-111111111111", "active"),
+            ("22222222-2222-4222-8222-222222222222", "pending"),
+        ])
+        self.db.execute(
+            "UPDATE tenant_devices SET status='active' WHERE id=? AND tenant_id=?",
+            ("22222222-2222-4222-8222-222222222222", "tenant-a"),
+        )
+        self.assertEqual(
+            self.db.execute(
+                "SELECT status FROM tenant_devices WHERE id=? AND tenant_id=?",
+                ("22222222-2222-4222-8222-222222222222", "tenant-a"),
+            ).fetchone()["status"],
+            "active",
+        )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                """INSERT INTO tenant_devices
+                   (id,tenant_id,user_id,name,status,first_seen_at,last_seen_at,updated_at)
+                   VALUES(?,?,?,?,?,?,?,?)""",
+                ("44444444-4444-4444-8444-444444444444", "tenant-a", "owner-b",
+                 "محاولة عابرة للشركات", "active", created, created, created),
+            )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                "UPDATE tenant_devices SET status='unknown' WHERE tenant_id='tenant-a'"
+            )
+
+    def test_registered_devices_are_removed_when_company_or_user_is_deleted(self):
+        created = "2026-12-21T10:00:00.000Z"
+        self.db.execute(
+            """INSERT INTO tenant_devices
+               (id,tenant_id,user_id,name,status,first_seen_at,last_seen_at,updated_at)
+               VALUES(?,?,?,?,?,?,?,?)""",
+            ("55555555-5555-4555-8555-555555555555", "tenant-a", "staff-a",
+             "جهاز موظف", "active", created, created, created),
+        )
+        self.db.execute("DELETE FROM users WHERE id='staff-a'")
+        self.assertEqual(
+            self.db.execute("SELECT COUNT(*) FROM tenant_devices WHERE id=?",
+                            ("55555555-5555-4555-8555-555555555555",)).fetchone()[0],
+            0,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

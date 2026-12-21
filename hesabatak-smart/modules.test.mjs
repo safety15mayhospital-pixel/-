@@ -940,9 +940,11 @@ test('open navigation menus close on any click except a menu title, on every pag
 test('operations in-page navigation buttons always open their matching views', () => {
   const html = read('operations.html');
   assert.ok(html.includes('id="afs-operations-view-navigation"'), 'independent operations view navigation fallback must be present');
-  const nav = html.match(/<nav class="tabs">([\\s\\S]*?)<\\/nav>/);
-  assert.ok(nav, 'operations view navigation must exist');
-  const buttons = [...nav[1].matchAll(/data-v="([^"]+)"/g)].map(match => match[1]);
+  const navStart = html.indexOf('<nav class="tabs">');
+  const navEnd = html.indexOf('</nav>', navStart);
+  assert.ok(navStart >= 0 && navEnd > navStart, 'operations view navigation must exist');
+  const navHtml = html.slice(navStart, navEnd);
+  const buttons = [...navHtml.matchAll(/data-v="([^"]+)"/g)].map(match => match[1]);
   const views = new Set([...html.matchAll(/class="view(?: active)?" id="([^"]+)"/g)].map(match => match[1]));
   assert.ok(buttons.length > 0, 'operations view buttons must exist');
   for (const id of buttons) assert.ok(views.has(id), 'missing operations view for tab: ' + id);

@@ -385,5 +385,45 @@ save();render();
  },true);
 })();
 </script>
+<script id="afs-operations-view-navigation">
+(function(){
+ 'use strict';
+ var nav=document.querySelector('nav.tabs');
+ if(!nav)return;
+ function activateView(id,updateAddress){
+  var target=document.getElementById(id);
+  if(!target||!target.classList.contains('view'))return false;
+  nav.querySelectorAll('button[data-v]').forEach(function(button){
+   var selected=button.dataset.v===id;
+   button.classList.toggle('primary',selected);
+   button.setAttribute('aria-pressed',selected?'true':'false');
+  });
+  document.querySelectorAll('.view').forEach(function(view){
+   view.classList.toggle('active',view===target);
+  });
+  if(updateAddress!==false&&location.hash.slice(1)!==id){
+   try{
+    history.replaceState(history.state,'',location.pathname+location.search+'#'+encodeURIComponent(id));
+    window.dispatchEvent(new Event('popstate'));
+   }catch(_){}
+  }
+  return true;
+ }
+ /* Capture the tab click independently of the main sales script. */
+ nav.addEventListener('click',function(event){
+  var button=event.target&&event.target.closest?event.target.closest('button[data-v]'):null;
+  if(!button||!nav.contains(button))return;
+  activateView(button.dataset.v,true);
+ },true);
+ window.addEventListener('hashchange',function(){
+  var id;
+  try{id=decodeURIComponent(location.hash.slice(1))}catch(_){return}
+  if(id)activateView(id,false);
+ });
+ var initial='';
+ try{initial=decodeURIComponent(location.hash.slice(1))}catch(_){}
+ if(initial)activateView(initial,false);
+})();
+</script>
 <script src="app-tabs.js"></script>
 </body></html>

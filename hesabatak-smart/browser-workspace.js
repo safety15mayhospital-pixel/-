@@ -134,7 +134,7 @@ function updateAddress(){
  var tab=currentTab();
  if(!tab)return;
  var url=cleanUrl(tab.url);
- if(document.activeElement!==input)input.value=url;
+ if(document.activeElement!==input)input.value='';
  var found=bookmarks.some(function(item){return cleanUrl(item.url)===url});
  var star=bar.querySelector('[data-afs-action="bookmark"]');
  star.textContent=found?'★':'☆';

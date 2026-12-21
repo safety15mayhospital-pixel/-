@@ -4082,6 +4082,7 @@ test('branch cost migration documents the historical average-cost limitation and
   assert.ok(cloud.includes('إذا أعاد الخادم 403 للموظف'));
 });
 
+// Accept versioned asset URLs so cache busting does not invalidate the functional contract.
 test('POS and production pages expose the server-filtered employee download flow', () => {
   for (const page of ['pos.html', 'production.html']) {
     const html = read(page);

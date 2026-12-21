@@ -473,7 +473,41 @@
     });
   }
 
+  function validateBeforeCreate(config, data) {
+    const raw = localStorage.getItem(LEDGER_KEY);
+    let db;
+    try { db = ensureArrays(JSON.parse(raw || '{}')); }
+    catch { throw new Error('تعذر قراءة بيانات البرنامج الحالية.'); }
+    const name = normalize(data.name);
+    if (config.kind === 'party') {
+      if (!name) throw new Error('اكتب اسم العميل أو المورد.');
+      if (db.parties.some(item => normalize(item.name) === name)) throw new Error('هذا العميل أو المورد مسجل بالفعل.');
+    } else if (config.kind === 'product') {
+      if (!String(data.sku || '').trim() || !name) throw new Error('أدخل كود الصنف واسمه.');
+      if (db.products.some(item => normalize(item.sku) === normalize(data.sku))) throw new Error('كود الصنف مستخدم بالفعل.');
+      if (db.products.some(item => normalize(item.name) === name)) throw new Error('اسم الصنف مسجل بالفعل؛ راجع الأصناف الحالية.');
+    } else if (config.kind === 'warehouse') {
+      if (!name) throw new Error('اكتب اسم المخزن.');
+      if (db.warehouses.some(item => normalize(item.name) === name)) throw new Error('اسم المخزن مستخدم بالفعل.');
+      activeBranchCode();
+    } else if (config.kind === 'account') {
+      if (!String(data.code || '').trim() || !name) throw new Error('أدخل كود الحساب واسمه.');
+      if (db.accounts.some(item => item.code === String(data.code).trim())) throw new Error('كود الحساب مستخدم بالفعل.');
+    } else if (config.kind === 'employee') {
+      if (!name) throw new Error('اكتب اسم الموظف.');
+      activeBranchCode();
+      const branch = window.HesabatakBranchContext?.getActiveCode?.() || 'MAIN';
+      if ((db.hrEmployees || []).some(item => normalize(item.name) === name && (item.branchCode || 'MAIN') === branch)) {
+        throw new Error('يوجد موظف بهذا الاسم في الفرع الحالي.');
+      }
+    } else if (config.kind === 'treasury') {
+      if (!name || !String(data.code || '').trim()) throw new Error('أدخل اسم الخزينة أو البنك وكود الحساب.');
+      if (db.accounts.some(item => item.code === String(data.code).trim())) throw new Error('كود الحساب مستخدم بالفعل.');
+    }
+  }
+
   async function createRecord(config, data, select) {
+    validateBeforeCreate(config, data);
     if (modalNativeAvailable(config.kind)) {
       await createWithNativeForm(config, data, select);
       return;

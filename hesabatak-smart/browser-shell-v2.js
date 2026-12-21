@@ -25,28 +25,89 @@ toggle.type='button';toggle.className='afs-sidebar-toggle';toggle.textContent='�
 header.appendChild(toggle);
 
 var groups=[
- {title:'الرئيسية',icon:'⌂',open:true,items:[['الرئيسية','index.html','⌂']]},
- {title:'المبيعات والعملاء',icon:'▤',items:[
-  ['العملاء','operations.html#parties','♙'],['الموردون','operations.html#parties','♧'],
-  ['فواتير البيع','operations.html#doc','▤'],['عروض الأسعار وأوامر البيع','operations.html#quotations','▧'],
-  ['سجل المستندات','operations.html#history','◷'],['المرتجعات','operations.html#returns','↶'],
-  ['كشف حساب عميل / مورد','operations.html#statement','▥'],['خدمة العملاء CRM','operations.html#crm','♡']
+ {title:'الرئيسية والإدارة اليومية',icon:'⌂',open:true,items:[
+  ['لوحة الرئيسية','index.html','⌂','ok'],
+  ['الإيرادات والمصروفات السريعة','index.html#entries','⇅','ok'],
+  ['العملاء والموردون — سجل مبسط','index.html#parties','♙','ok'],
+  ['التقارير الأولية للحركات','index.html#reports','▥','ok']
  ]},
- {title:'المشتريات والمخزون',icon:'▣',items:[
-  ['أوامر الشراء والاستلام','operations.html#purchases','🛒'],['الأصناف وأرصدة المخزون','operations.html#products','▣'],
-  ['المخازن والتحويلات','operations.html#warehouses','⇄'],['شاشة الكاشير','pos.html','▣']
+ {title:'البيانات الأساسية',icon:'▦',items:[
+  ['الأصناف والأسعار','operations.html#products','▦','ok'],
+  ['العملاء والموردون','operations.html#parties','♙','ok'],
+  ['إدارة المخازن','operations.html#warehouses','▣','ok'],
+  ['دليل الحسابات','accounting.html#accounts','≡','ok']
  ]},
- {title:'الحسابات والتقارير',icon:'▥',items:[
-  ['قيود اليومية','accounting.html#journal','≡'],['التقارير المالية وميزان المراجعة','accounting.html#balance','▥'],
-  ['قائمة الدخل','accounting.html#income','▨'],['الخزينة والحسابات البنكية','operations.html#treasury','⇄'],
-  ['سندات القبض والصرف','operations.html#vouchers','⇅']
+ {title:'المبيعات وخدمة العملاء',icon:'▤',items:[
+  ['فواتير البيع والشراء','operations.html#doc','▤','ok'],
+  ['عروض الأسعار','operations.html#quotations','▧','ok'],
+  ['أوامر البيع','operations.html#quotations','🧾','ok'],
+  ['سجل الفواتير والمستندات','operations.html#history','◷','ok'],
+  ['مرتجعات البيع والشراء','operations.html#returns','↶','ok'],
+  ['كشف حساب عميل / مورد','operations.html#statement','▥','ok'],
+  ['سمارت CRM والمتابعات','operations.html#crm','♡','dev'],
+  ['الرد الآلي والتكامل مع واتساب','','✉','off']
  ]},
- {title:'التصنيع والموظفون',icon:'⚙',items:[
-  ['التصنيع وأوامر الإنتاج','production.html','⚙'],['الموظفون وإدارة الفريق','team.html','♙'],
-  ['إدارة فروع الشركة','team.html#cloudBranches','⌂'],['الحضور والانصراف والرواتب','accounting.html#hr','◷']
+ {title:'المشتريات والتوريد',icon:'🛒',items:[
+  ['طلبات الشراء الداخلية','operations.html#purchaseReqRequester','📝','ok'],
+  ['عروض أسعار الموردين','operations.html#purchaseQuoteSupplier','▧','ok'],
+  ['مقارنة عروض الموردين','operations.html#purchaseQuoteComparison','⇄','ok'],
+  ['أوامر الشراء','operations.html#purchaseOrderSupplier','🛒','ok'],
+  ['استلام المشتريات الجزئي والكامل','operations.html#purchaseReceiptDate','📥','dev'],
+  ['مطابقة فاتورة المورد مع الاستلام','operations.html#purchaseReceiptEditor','🧾','dev']
  ]},
- {title:'المساعدة وإعدادات البرنامج',icon:'؟',items:[
-  ['كل أقسام البرنامج','modules.html','▦'],['دليل التشغيل والعمل','guide.html','?']
+ {title:'المخازن والجرد',icon:'▣',items:[
+  ['أرصدة الأصناف والمخزون','operations.html#products','▦','ok'],
+  ['إدارة المخازن','operations.html#warehouses','▣','ok'],
+  ['تحويل المخزون بين المخازن','operations.html#transferSku','⇄','ok'],
+  ['الجرد وتسوية المخزون','operations.html#countWarehouse','⚖','ok']
+ ]},
+ {title:'الخزينة والبنوك',icon:'▥',items:[
+  ['سندات القبض والصرف','operations.html#vouchers','⇅','ok'],
+  ['إدارة الخزائن والحسابات البنكية','operations.html#treasury','▣','ok'],
+  ['التحويل بين الخزائن والبنوك','operations.html#treasuryTransferDate','⇄','ok']
+ ]},
+ {title:'الحسابات والتقارير المالية',icon:'📊',items:[
+  ['قيود اليومية المزدوجة','accounting.html#journal','≡','ok'],
+  ['دليل الحسابات','accounting.html#accounts','📚','ok'],
+  ['ميزان المراجعة','accounting.html#balance','▥','ok'],
+  ['الأستاذ العام','accounting.html#ledger','📖','ok'],
+  ['كشف الحساب التفصيلي','accounting.html#statement','📄','ok'],
+  ['قائمة الدخل','accounting.html#income','↗','ok'],
+  ['قائمة المركز المالي','accounting.html#position','▤','ok'],
+  ['مقارنة الفروع','accounting.html#branches','🏢','dev'],
+  ['الأصول الثابتة والإهلاك','accounting.html#assets','🏗','dev'],
+  ['الفاتورة الإلكترونية المصرية','','🧾','off'],
+  ['إقرارات الضرائب والتأمينات القانونية','','⚖','off']
+ ]},
+ {title:'الكاشير ونقاط البيع',icon:'▣',items:[
+  ['شاشة الكاشير','pos.html','▣','ok'],
+  ['إدارة الوردية ودرج النقدية','pos.html#shiftStatus','◷','ok'],
+  ['إضافة الأصناف والباركود','pos.html#barcode','▦','ok'],
+  ['إتمام البيع وطباعة الإيصال','pos.html#checkout','🖨','ok'],
+  ['سجل مبيعات الكاشير','pos.html#salesHistory','◷','ok'],
+  ['التكامل المباشر مع طابعة حرارية ودرج نقدي','','🖨','dev']
+ ]},
+ {title:'التصنيع والإنتاج',icon:'⚙',items:[
+  ['وصفات التصنيع والخامات','production.html#recipeName','🧪','ok'],
+  ['أوامر الإنتاج','production.html#productionProduct','⚙','ok'],
+  ['التكاليف الصناعية والأجور','production.html#factoryCostType','💰','ok'],
+  ['تحميل التكلفة الصناعية على أمر الإنتاج','production.html#allocateOrder','⇧','dev'],
+  ['مراحل التصنيع المتعددة ومراكز التكلفة','','🏭','off']
+ ]},
+ {title:'الموظفون والفروع',icon:'♙',items:[
+  ['إدارة الموظفين','team.html#employees','♙','ok'],
+  ['مصفوفة الأدوار والصلاحيات','team.html#matrix','🔐','off'],
+  ['سجل تعديلات الموظفين','team.html#audit','◷','ok'],
+  ['حسابات الموظفين السحابية','team.html#cloudStaffPanel','☁','dev'],
+  ['إدارة فروع الشركة','team.html#cloudBranches','🏢','dev'],
+  ['الحضور والانصراف والإجازات','accounting.html#hr','◷','dev'],
+  ['الرواتب ومسيرات الأجور','accounting.html#payrollMonth','💵','dev']
+ ]},
+ {title:'الإعدادات والنسخ والمساعدة',icon:'⚙',items:[
+  ['النسخ الاحتياطي والاستعادة','operations.html#backupPanel','💾','ok'],
+  ['إعدادات المزامنة السحابية','index.html','☁','dev'],
+  ['كل أقسام البرنامج','modules.html','▦','ok'],
+  ['دليل التشغيل والعمل','guide.html','؟','ok']
  ]}
 ];
 var sidebar=document.createElement('aside');sidebar.className='afs-app-sidebar';sidebar.setAttribute('aria-label','القائمة الرئيسية');
@@ -55,6 +116,14 @@ var logo=document.createElement('img');logo.src='brand-mark.svg';logo.alt='شع�
 var brandName=document.createElement('strong');brandName.textContent='الفتح سمارت';
 var brandSub=document.createElement('small');brandSub.textContent='AI • إدارة أعمالك بذكاء';
 brand.appendChild(logo);brand.appendChild(brandName);brand.appendChild(brandSub);sidebar.appendChild(brand);
+var statusLegend=document.createElement('div');statusLegend.className='afs-sidebar-legend';statusLegend.setAttribute('aria-label','دليل حالة الأقسام');
+[['ok','شغال'],['dev','تحت التطوير'],['off','مش شغال']].forEach(function(entry){
+ var key=document.createElement('span');key.className='afs-sidebar-legend-item is-'+entry[0];
+ var dot=document.createElement('i');dot.setAttribute('aria-hidden','true');
+ var label=document.createElement('small');label.textContent=entry[1];
+ key.appendChild(dot);key.appendChild(label);statusLegend.appendChild(key);
+});
+sidebar.appendChild(statusLegend);
 groups.forEach(function(group,index){
  var section=document.createElement('section');
  section.className='afs-sidebar-group'+(group.open?' is-open':'');
@@ -71,10 +140,16 @@ groups.forEach(function(group,index){
  var list=document.createElement('nav');list.className='afs-sidebar-nav afs-sidebar-children';list.id=listId;
  list.setAttribute('aria-label',group.title);
  group.items.forEach(function(item){
-  var button=document.createElement('button');button.type='button';button.className='afs-sidebar-link';button.dataset.href=item[1];button.dataset.navname=item[0];button.title=item[0];
+  var itemStatus=item[3]||'ok';
+  var statusMeta={ok:{label:'شغال',title:'يعمل حاليًا'},dev:{label:'تحت التطوير',title:'متاح جزئيًا أو يحتاج استكمالًا'},off:{label:'مش شغال',title:'غير متاح حاليًا'}};
+  var button=document.createElement('button');button.type='button';button.className='afs-sidebar-link afs-sidebar-item is-'+itemStatus;
+  if(item[1])button.dataset.href=item[1];else{button.disabled=true;button.setAttribute('aria-disabled','true');button.classList.add('is-unavailable')}
+  button.dataset.navname=item[0];button.dataset.status=itemStatus;
+  button.title=item[0]+' — '+statusMeta[itemStatus].title+(item[1]?'':' — لا توجد صفحة تشغيلية لهذا العنصر');
   var itemIcon=document.createElement('span');itemIcon.className='afs-sidebar-icon';itemIcon.textContent=item[2];
-  var itemLabel=document.createElement('span');itemLabel.textContent=item[0];
-  button.appendChild(itemIcon);button.appendChild(itemLabel);list.appendChild(button);
+  var itemLabel=document.createElement('span');itemLabel.className='afs-sidebar-item-label';itemLabel.textContent=item[0];
+  var statusLabel=document.createElement('span');statusLabel.className='afs-nav-status is-'+itemStatus;statusLabel.textContent=statusMeta[itemStatus].label;
+  button.appendChild(itemIcon);button.appendChild(itemLabel);button.appendChild(statusLabel);list.appendChild(button);
  });
  heading.addEventListener('click',function(){
   if(section.classList.contains('is-open'))return;

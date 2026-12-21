@@ -1,5 +1,13 @@
 import { splitLegacyLedger } from "../../module-data.mjs";
-const allowedOrigin=origin=>!origin||origin==="https://safety15mayhospital-pixel.github.io"||/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+function isPrivateIPv4(host){const parts=String(host||"").split(".");if(parts.length!==4||parts.some(part=>!/^[0-9]{1,3}$/.test(part)||Number(part)>255))return false;const [a,b]=parts.map(Number);return a===10||(a===192&&b===168)||(a===172&&b>=16&&b<=31)}
+const allowedOrigin=origin=>{
+ if(!origin||origin==="https://safety15mayhospital-pixel.github.io")return true;
+ try{
+  const url=new URL(origin),host=url.hostname;
+  if((url.protocol==="http:"||url.protocol==="https:")&&["localhost","127.0.0.1","[::1]"].includes(host))return true;
+  return url.protocol==="http:"&&url.port==="8080"&&isPrivateIPv4(host);
+ }catch{return false}
+};
 const corsHeaders=req=>({"Access-Control-Allow-Origin":req.headers.get("Origin")||"https://safety15mayhospital-pixel.github.io","Vary":"Origin","Access-Control-Allow-Methods":"GET,POST,PUT,PATCH,OPTIONS","Access-Control-Allow-Headers":"Content-Type,Authorization","Access-Control-Max-Age":"86400"});
 const json=(data,status=200,req)=>new Response(JSON.stringify(data),{status,headers:{...corsHeaders(req||new Request("https://localhost")),"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}});
 const b64u=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_");
@@ -63,8 +71,51 @@ async function verify(token,secret){
   return claims;
  }catch{return null}
 }
-async function auth(req,env){const t=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");if(!t)return null;const claims=await verify(t,env.SESSION_SECRET);if(!claims||typeof claims.sub!=="string"||typeof claims.tenant!=="string")return null;const user=await env.DB.prepare("SELECT tenant_id,role,is_active FROM users WHERE id=?").bind(claims.sub).first();if(!user||user.tenant_id!==claims.tenant||Number(user.is_active)!==1)return null;return {...claims,role:user.role}}
+async function auth(req,env){
+ const t=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");if(!t)return null;
+ const claims=await verify(t,env.SESSION_SECRET);
+ if(!claims||typeof claims.sub!=="string"||typeof claims.tenant!=="string")return null;
+ const user=await env.DB.prepare("SELECT tenant_id,role,is_active FROM users WHERE id=?").bind(claims.sub).first();
+ if(!user||user.tenant_id!==claims.tenant||Number(user.is_active)!==1)return null;
+ if(typeof claims.device==="string"){
+  const device=await env.DB.prepare("SELECT status,last_seen_at FROM tenant_devices WHERE id=? AND tenant_id=? AND user_id=?").bind(claims.device,claims.tenant,claims.sub).first();
+  if(!device||device.status!=="active")return null;
+  const previous=Date.parse(device.last_seen_at||"");
+  if(!Number.isFinite(previous)||Date.now()-previous>60_000){
+   const now=new Date().toISOString();
+   await env.DB.prepare("UPDATE tenant_devices SET last_seen_at=?,updated_at=? WHERE id=? AND tenant_id=? AND user_id=? AND status='active'").bind(now,now,claims.device,claims.tenant,claims.sub).run();
+  }
+ }else{
+  const registered=await env.DB.prepare("SELECT id FROM tenant_devices WHERE tenant_id=? LIMIT 1").bind(claims.tenant).first();
+  if(registered)return null;
+ }
+ return {...claims,role:user.role};
+}
 function canManageCompanyData(session){return session?.role==="owner"}
+function readDeviceInput(body,req){
+ const id=String(body.deviceId||"").trim().toLowerCase();
+ const name=String(body.deviceName||"").trim();
+ const platform=String(body.devicePlatform||"").trim();
+ const userAgent=String(body.userAgent||req.headers.get("User-Agent")||"").trim();
+ if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id))return null;
+ if(name.length<2||name.length>80||platform.length>80||userAgent.length>512)return null;
+ return {id,name,platform,userAgent};
+}
+async function enrollLoginDevice(env,user,device){
+ const existing=await env.DB.prepare("SELECT id,tenant_id,user_id,status FROM tenant_devices WHERE id=?").bind(device.id).first();
+ const now=new Date().toISOString();
+ if(existing){
+  if(existing.tenant_id!==user.tenant_id||existing.user_id!==user.id)return {ok:false,status:409,message:"معرّف هذا الجهاز مرتبط بحساب آخر. امسح بيانات تعريف الجهاز أو تواصل مع مدير النظام."};
+  if(existing.status!=="active")return {ok:false,status:403,pending:existing.status==="pending",message:existing.status==="pending"?"هذا الجهاز ينتظر موافقة مالك الشركة من جهاز مسجل بالفعل.":"تم إيقاف هذا الجهاز من مالك الشركة. تواصل معه لإعادة تفعيله."};
+  await env.DB.prepare("UPDATE tenant_devices SET last_seen_at=?,updated_at=?,platform=?,user_agent=? WHERE id=? AND tenant_id=? AND user_id=? AND status='active'").bind(now,now,device.platform,device.userAgent,device.id,user.tenant_id,user.id).run();
+  return {ok:true,id:device.id};
+ }
+ const counts=await env.DB.prepare("SELECT COUNT(*) AS total,SUM(CASE WHEN status='active' THEN 1 ELSE 0 END) AS active FROM tenant_devices WHERE tenant_id=?").bind(user.tenant_id).first();
+ const status=user.role==="owner"&&Number(counts?.active||0)===0?"active":"pending";
+ await env.DB.prepare("INSERT INTO tenant_devices(id,tenant_id,user_id,name,platform,user_agent,status,first_seen_at,last_seen_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(device.id,user.tenant_id,user.id,device.name,device.platform,device.userAgent,status,now,now,now).run();
+ if(status!=="active")return {ok:false,status:403,pending:true,message:"تم تسجيل طلب هذا الجهاز. يلزم موافقة مالك الشركة من جهاز سبق ربطه."};
+ return {ok:true,id:device.id};
+}
 function validEmail(s){return typeof s==="string"&&s.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)}
 
 const MODULE_KEYS=Object.freeze(["accounting","parties","sales","purchases","inventory","treasury","production","pos","reports"]);
@@ -311,25 +362,26 @@ async function route(req,env){
  if(req.method==="GET"&&path==="/api/health")return reply({ok:true,service:"hesabatak-smart-db",version:1});
  if(req.method==="POST"&&path==="/api/register"){
   const parsed=await readJsonRecord(req,16_384);if(parsed.error)return reply({error:jsonInputError(parsed)},parsed.status);const body=parsed.value;
-  const name=String(body.companyName||"").trim(),email=String(body.email||"").trim().toLowerCase(),password=String(body.password||"");
-  if(name.length<2||name.length>120||!validEmail(email)||password.length<10||password.length>200)return reply({error:"أدخل اسم شركة وبريدًا صحيحًا وكلمة مرور من 10 أحرف على الأقل."},400);
+  const name=String(body.companyName||"").trim(),email=String(body.email||"").trim().toLowerCase(),password=String(body.password||""),device=readDeviceInput(body,req);
+  if(name.length<2||name.length>120||!validEmail(email)||password.length<10||password.length>200||!device)return reply({error:"أدخل اسم شركة وبريدًا صحيحًا وكلمة مرور من 10 أحرف على الأقل وبيانات جهاز صالحة."},400);
   const clientIp=req.headers.get("CF-Connecting-IP")||"unknown";
   const registrationLimit=await checkAuthRateLimits(env,[{scope:"register-ip",identifier:clientIp,limit:10,windowMs:3_600_000}]);
   if(!registrationLimit.allowed)return rateLimited("طلبات إنشاء الحساب كثيرة من هذا الاتصال. حاول مرة أخرى لاحقًا.",registrationLimit);
   const existing=await env.DB.prepare("SELECT id FROM users WHERE email=?").bind(email).first();if(existing)return reply({error:"هذا البريد مسجل بالفعل. استخدم تسجيل الدخول."},409);
-  const tenantId=crypto.randomUUID(),userId=crypto.randomUUID(),salt=crypto.getRandomValues(new Uint8Array(16)),hash=await passwordHash(password,salt);
+  const tenantId=crypto.randomUUID(),userId=crypto.randomUUID(),salt=crypto.getRandomValues(new Uint8Array(16)),hash=await passwordHash(password,salt),createdAt=new Date().toISOString();
   try{await env.DB.batch([
-   env.DB.prepare("INSERT INTO tenants(id,name,created_at) VALUES(?,?,?)").bind(tenantId,name,new Date().toISOString()),
-   env.DB.prepare("INSERT INTO users(id,tenant_id,email,password_salt,password_hash,role,created_at) VALUES(?,?,?,?,?,?,?)").bind(userId,tenantId,email,b64u(salt),hash,"owner",new Date().toISOString()),
-   env.DB.prepare("INSERT INTO app_data(tenant_id,revision,payload,updated_at) VALUES(?,?,?,?)").bind(tenantId,0,JSON.stringify({simple:null,ledger:null}),new Date().toISOString())
-  ])}catch(e){return reply({error:"تعذر إنشاء الشركة. قد يكون البريد مستخدمًا بالفعل."},409)}
-  const token=await sign({sub:userId,tenant:tenantId,role:"owner",exp:Math.floor(Date.now()/1000)+28800},env.SESSION_SECRET);
-  return reply({token,company:{id:tenantId,name,email},expiresIn:28800},201);
+   env.DB.prepare("INSERT INTO tenants(id,name,created_at) VALUES(?,?,?)").bind(tenantId,name,createdAt),
+   env.DB.prepare("INSERT INTO users(id,tenant_id,email,password_salt,password_hash,role,created_at) VALUES(?,?,?,?,?,?,?)").bind(userId,tenantId,email,b64u(salt),hash,"owner",createdAt),
+   env.DB.prepare("INSERT INTO app_data(tenant_id,revision,payload,updated_at) VALUES(?,?,?,?)").bind(tenantId,0,JSON.stringify({simple:null,ledger:null}),createdAt),
+   env.DB.prepare("INSERT INTO tenant_devices(id,tenant_id,user_id,name,platform,user_agent,status,first_seen_at,last_seen_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(device.id,tenantId,userId,device.name,device.platform,device.userAgent,"active",createdAt,createdAt,createdAt)
+  ])}catch(e){return reply({error:"تعذر إنشاء الشركة أو تسجيل الجهاز الأول."},409)}
+  const token=await sign({sub:userId,tenant:tenantId,device:device.id,role:"owner",exp:Math.floor(Date.now()/1000)+28800},env.SESSION_SECRET);
+  return reply({token,device:{id:device.id,name:device.name,status:"active"},company:{id:tenantId,name,email},expiresIn:28800},201);
  }
  if(req.method==="POST"&&path==="/api/login"){
   const parsed=await readJsonRecord(req,16_384);if(parsed.error)return reply({error:jsonInputError(parsed)},parsed.status);const body=parsed.value;
-  const email=String(body.email||"").trim().toLowerCase(),password=String(body.password||"");
-  if(email.length>254||!validEmail(email)||password.length<1||password.length>200)return reply({error:"بيانات الدخول غير صالحة."},400);
+  const email=String(body.email||"").trim().toLowerCase(),password=String(body.password||""),device=readDeviceInput(body,req);
+  if(email.length>254||!validEmail(email)||password.length<1||password.length>200||!device)return reply({error:"بيانات الدخول أو تعريف الجهاز غير صالحة."},400);
   const clientIp=req.headers.get("CF-Connecting-IP")||"unknown";
   const loginLimit=await checkAuthRateLimits(env,[
    {scope:"login-ip",identifier:clientIp,limit:60,windowMs:900_000},
@@ -339,13 +391,33 @@ async function route(req,env){
   const row=await env.DB.prepare("SELECT u.id,u.tenant_id,u.password_salt,u.password_hash,u.role,t.name AS company_name FROM users u JOIN tenants t ON t.id=u.tenant_id WHERE u.email=? AND u.is_active=1").bind(email).first();
   if(!await verifyLoginPassword(password,row))return reply({error:"بيانات الدخول غير صحيحة."},401);
   await clearAuthRateLimit(env,"login-email",email);
-  const token=await sign({sub:row.id,tenant:row.tenant_id,role:row.role,exp:Math.floor(Date.now()/1000)+28800},env.SESSION_SECRET);
-  return reply({token,company:{id:row.tenant_id,name:row.company_name,email},expiresIn:28800});
+  const enrollment=await enrollLoginDevice(env,row,device);
+  if(!enrollment.ok)return reply({error:enrollment.message,devicePending:!!enrollment.pending,deviceBlocked:!enrollment.pending},enrollment.status);
+  const token=await sign({sub:row.id,tenant:row.tenant_id,device:device.id,role:row.role,exp:Math.floor(Date.now()/1000)+28800},env.SESSION_SECRET);
+  return reply({token,device:{id:device.id,name:device.name,status:"active"},company:{id:row.tenant_id,name:row.company_name,email},expiresIn:28800});
  }
 
  const session=await auth(req,env);if(!session)return reply({error:"انتهت الجلسة أو يلزم تسجيل الدخول."},401);
  if((req.method==="GET"&&(path==="/api/data"||path==="/api/versions"))&&!canManageCompanyData(session))return reply({error:"قراءة بيانات الشركة وسجل النسخ متاحة لمالك الشركة فقط حتى فصل البيانات والصلاحيات حسب الوحدة."},403);
  if(path==="/api/users"&&!canManageCompanyData(session))return reply({error:"إدارة الموظفين متاحة لمالك الشركة فقط."},403);
+ const deviceIdMatch=path.match(/^\/api\/devices\/([0-9a-f-]{36})$/i);
+ if((path==="/api/devices"||deviceIdMatch)&&!canManageCompanyData(session))return reply({error:"إدارة الأجهزة وربطها متاحة لمالك الشركة فقط."},403);
+ if(req.method==="GET"&&path==="/api/devices"){
+  const rows=await env.DB.prepare("SELECT d.id,d.user_id,d.name,d.platform,d.status,d.first_seen_at,d.last_seen_at,d.updated_at,u.email FROM tenant_devices d JOIN users u ON u.id=d.user_id AND u.tenant_id=d.tenant_id WHERE d.tenant_id=? ORDER BY CASE d.status WHEN 'pending' THEN 0 WHEN 'active' THEN 1 ELSE 2 END,d.last_seen_at DESC").bind(session.tenant).all();
+  return reply({devices:(rows.results||[]).map(device=>({...device,is_current:device.id===session.device}))});
+ }
+ if(req.method==="PATCH"&&deviceIdMatch){
+  const parsed=await readJsonRecord(req,16_384);if(parsed.error)return reply({error:jsonInputError(parsed)},parsed.status);const body=parsed.value;
+  const nextStatus=body.status===undefined?null:String(body.status),nextName=body.name===undefined?null:String(body.name).trim();
+  if((nextStatus!==null&&!["pending","active","blocked"].includes(nextStatus))||(nextName!==null&&(nextName.length<2||nextName.length>80))||(nextStatus===null&&nextName===null))return reply({error:"بيانات الجهاز غير صالحة."},400);
+  if(deviceIdMatch[1]===session.device&&nextStatus!==null&&nextStatus!=="active")return reply({error:"لا يمكن إيقاف الجهاز الذي تستخدمه حاليًا. استخدم جهاز مالك آخر."},409);
+  const current=await env.DB.prepare("SELECT id,status FROM tenant_devices WHERE id=? AND tenant_id=?").bind(deviceIdMatch[1],session.tenant).first();
+  if(!current)return reply({error:"الجهاز غير مسجل داخل شركتك."},404);
+  const updatedAt=new Date().toISOString();
+  const result=await env.DB.prepare("UPDATE tenant_devices SET status=COALESCE(?,status),name=COALESCE(?,name),updated_at=? WHERE id=? AND tenant_id=?").bind(nextStatus,nextName,updatedAt,deviceIdMatch[1],session.tenant).run();
+  if(!result.meta.changes)return reply({error:"لم يتم تعديل الجهاز."},409);
+  return reply({ok:true,device:{id:deviceIdMatch[1],status:nextStatus??current.status,name:nextName??undefined}});
+ }
 
  const branchIdMatch=path.match(/^\/api\/branches\/([0-9a-f-]{32,36})$/i);
  if(((path==="/api/branches"&&req.method!=="GET")||branchIdMatch)&&!canManageCompanyData(session))return reply({error:"إدارة فروع الشركة متاحة لمالك الشركة فقط."},403);

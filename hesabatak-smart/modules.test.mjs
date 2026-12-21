@@ -4020,7 +4020,7 @@ test('contextual quick-add buttons are attached to entity selectors across the a
   const pages = ['index.html', 'operations.html', 'accounting.html', 'pos.html', 'production.html', 'team.html', 'modules.html', 'guide.html'];
   for (const page of pages) {
     const html = read(page);
-    assert.ok(html.includes('quick-add.js?v=20261221-context-quick-add-1'), page + ' must load contextual quick add');
+    assert.ok(html.includes('quick-add.js?v=20261221-context-quick-add-2'), page + ' must load contextual quick add');
   }
   const helper = read('quick-add.js');
   for (const id of [

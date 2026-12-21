@@ -27,3 +27,6 @@ dist-ssr
 hesabatak-smart/cloud/.dev.vars
 hesabatak-smart/local-server/data/
 hesabatak-smart/local-server/backups/
+
+# Wrangler local runtime state
+.wrangler/

@@ -4062,3 +4062,19 @@ test('add product action validates, preserves the ledger on conflict, and report
   assert.ok(html.includes('button.disabled=false'), 're-enable the add product button after success or failure');
   assert.ok(html.includes("const cloudMessage=await syncCloudMutation(beforeState,db)"), 'retain the existing safe cloud sync path');
 });
+
+
+test('contextual quick-add reads the current entity type when the plus button is pressed', () => {
+  const helper = read('quick-add.js');
+  assert.ok(
+    helper.includes('const currentConfig = getSelectConfig(select);'),
+    'quick-add must recalculate the entity type at click time, not keep the page-load value'
+  );
+  assert.ok(
+    helper.includes('openDialog(select, currentConfig);'),
+    'the modal must use the freshly calculated selector configuration'
+  );
+  assert.ok(helper.includes("document.getElementById('kind')?.value === 'purchase'"));
+  assert.ok(helper.includes("document.getElementById('voucherKind')?.value === 'payment'"));
+  assert.ok(helper.includes("document.getElementById('statementKind')?.value === 'supplier'"));
+});

@@ -937,6 +937,17 @@ test('open navigation menus close on any click except a menu title, on every pag
   }
 });
 
+test('sidebar branches close after navigation and clicks outside the sidebar', () => {
+  const shell = read('browser-shell-v2.js');
+  const tabs = read('app-tabs.js');
+  assert.ok(shell.includes('function closeSidebarBranches()'), 'sidebar needs a shared close-all helper');
+  assert.ok(shell.includes('if(!sidebar.contains(event.target))closeSidebarBranches()'), 'outside clicks must collapse open branches');
+  assert.ok(shell.includes('closeSidebarBranches();\\n api.open(new URL(item.dataset.href'), 'selecting a nested link must collapse the branch before navigation');
+  assert.ok(shell.includes('markActive(tab,false)'), 'tab changes must not reopen collapsed branches');
+  assert.ok(tabs.includes("type:'afs-close-sidebar-branches'"), 'embedded-page clicks must signal the sidebar to close');
+  assert.ok(shell.includes("event.data.type==='afs-close-sidebar-branches'"), 'the shell must handle embedded-page collapse signals');
+});
+
 test('operations in-page navigation buttons always open their matching views', () => {
   const html = read('operations.html');
   assert.ok(html.includes('id="afs-operations-view-navigation"'), 'independent operations view navigation fallback must be present');

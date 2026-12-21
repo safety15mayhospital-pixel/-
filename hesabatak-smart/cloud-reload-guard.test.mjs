@@ -77,7 +77,7 @@ test('simple ledger date defaults use the browser local calendar date', async ()
   const localISODate = runInNewContext('(() => {' + helper + '; return localISODate; })()');
   const cairoMidnight = { getTime: () => Date.parse('2026-12-19T22:30:00.000Z'), getTimezoneOffset: () => -120 };
   assert.equal(localISODate(cairoMidnight), '2026-12-20');
-  assert.equal((html.match(/document\.getElementById\('date'\)\.value=localISODate\(\)/g) || []).length, 2);
+  assert.equal((html.match(/document\.getElementById\('date'\)\.value=localISODate\(\)/g) || []).length, 3, 'startup, cancel-edit, and post-save date defaults use the local calendar date');
   assert.ok(!html.includes("new Date().toISOString().slice(0,10)"));
 });
 

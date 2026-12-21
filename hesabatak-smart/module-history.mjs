@@ -40,6 +40,7 @@ if (doc?.body && !doc.getElementById('hsmModuleHistoryPanel')) {
   panel.id = 'hsmModuleHistoryPanel';
   panel.style.cssText = 'margin:14px auto;max-width:1100px;padding:15px;border:1px solid #dce5ed;border-radius:12px;background:#fff';
   const heading = element(doc, 'h3', 'النسخ السابقة للوحدات السحابية');
+  heading.style.cssText = 'font-size:16px;line-height:1.5;margin:0 0 10px;font-weight:700';
   const intro = element(doc, 'p', 'يعرض آخر 20 إصدارًا محفوظًا لكل وحدة. الاستعادة لمالك الشركة فقط. تنزيل البيانات يحفظ نسخة أمان ثم يستبدل اللقطة المحلية بما يسمح به الخادم من وحدات وفروع لهذا الحساب.');
   intro.className = 'muted';
   const controls = element(doc, 'div', undefined, 'row');
@@ -82,7 +83,8 @@ if (doc?.body && !doc.getElementById('hsmModuleHistoryPanel')) {
   table.append(head, rows);
   wrap.appendChild(table);
   panel.append(heading, intro, controls, wrap);
-  doc.body.insertBefore(panel, doc.body.firstChild);
+  const contentHost = doc.querySelector('.erp-main') || doc.body;
+  contentHost.insertBefore(panel, contentHost.firstChild);
 
   const setStatus = message => { status.textContent = message; };
   const dateLabel = value => {

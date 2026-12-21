@@ -21,7 +21,7 @@ updateDate();
 extra.appendChild(slogan);extra.appendChild(date);header.appendChild(extra);
 
 var toggle=document.createElement('button');
-toggle.type='button';toggle.className='afs-sidebar-toggle';toggle.textContent='☰';toggle.setAttribute('aria-label','فتح القائمة');
+toggle.type='button';toggle.className='afs-sidebar-toggle';toggle.textContent='';toggle.setAttribute('aria-label','فتح القائمة');
 header.appendChild(toggle);
 
 var groups=[
@@ -134,9 +134,9 @@ groups.forEach(function(group,index){
  heading.setAttribute('aria-expanded',group.open?'true':'false');
  heading.setAttribute('aria-controls',listId);
  heading.setAttribute('data-branch-toggle','');
- var icon=document.createElement('span');icon.className='afs-sidebar-icon';icon.textContent=group.icon;
+ var icon=document.createElement('span');icon.className='afs-sidebar-icon';icon.textContent=group.title.trim().charAt(0);
  var label=document.createElement('span');label.className='afs-sidebar-group-label';label.textContent=group.title;
- var chevron=document.createElement('span');chevron.className='afs-sidebar-chevron';chevron.setAttribute('aria-hidden','true');chevron.textContent='⌄';
+ var chevron=document.createElement('span');chevron.className='afs-sidebar-chevron';chevron.setAttribute('aria-hidden','true');chevron.textContent='';
  heading.appendChild(icon);heading.appendChild(label);heading.appendChild(chevron);
  var list=document.createElement('nav');list.className='afs-sidebar-nav afs-sidebar-children';list.id=listId;
  list.setAttribute('aria-label',group.title);
@@ -147,7 +147,7 @@ groups.forEach(function(group,index){
   if(item[1])button.dataset.href=item[1];else{button.disabled=true;button.setAttribute('aria-disabled','true');button.classList.add('is-unavailable')}
   button.dataset.navname=item[0];button.dataset.status=itemStatus;
   button.title=item[0]+' — '+statusMeta[itemStatus].title+(item[1]?'':' — لا توجد صفحة تشغيلية لهذا العنصر');
-  var itemIcon=document.createElement('span');itemIcon.className='afs-sidebar-icon';itemIcon.textContent=item[2];
+  var itemIcon=document.createElement('span');itemIcon.className='afs-sidebar-icon';itemIcon.textContent=item[0].trim().charAt(0);
   var itemLabel=document.createElement('span');itemLabel.className='afs-sidebar-item-label';itemLabel.textContent=item[0];
   var statusLabel=document.createElement('span');statusLabel.className='afs-nav-status is-'+itemStatus;statusLabel.textContent=statusMeta[itemStatus].label;
   button.appendChild(itemIcon);button.appendChild(itemLabel);button.appendChild(statusLabel);list.appendChild(button);
@@ -218,15 +218,18 @@ function showCloudPanel(doc){
 function openCloudSettings(){
  document.body.classList.remove('afs-mobile-menu-open');
  var active=api.active();
- var doc=active&&active.frame?active.frame.contentDocument:document;
- if(showCloudPanel(doc))return;
+ var activeDoc=active&&active.frame?active.frame.contentDocument:document;
+ if(showCloudPanel(activeDoc))return;
  var url=new URL('index.html',location.href).href;
- api.open(url);
- var opened=api.active();
- if(opened&&opened.frame){
+ var opened=api.open(url)||api.active();
+ if(!opened)return;
+ if(opened.root){showCloudPanel(document);return;}
+ if(opened.frame){
   var frame=opened.frame;
   var tryOpen=function(){
-   try{if(showCloudPanel(frame.contentDocument))frame.removeEventListener('load',tryOpen)}catch(_){}
+   try{
+    if(showCloudPanel(frame.contentDocument))frame.removeEventListener('load',tryOpen);
+   }catch(_){}
   };
   frame.addEventListener('load',tryOpen);
   tryOpen();
@@ -234,9 +237,9 @@ function openCloudSettings(){
 }
 var footer=document.createElement('div');footer.className='afs-sidebar-footer';
 var cloudSettings=document.createElement('button');cloudSettings.type='button';
-cloudSettings.textContent='⚙  إعدادات المزامنة';
+cloudSettings.textContent='إعدادات المزامنة';
 cloudSettings.addEventListener('click',openCloudSettings);
-var guide=document.createElement('button');guide.type='button';guide.textContent='؟  المساعدة ودليل التشغيل';
+var guide=document.createElement('button');guide.type='button';guide.textContent='المساعدة ودليل التشغيل';
 guide.addEventListener('click',function(){api.open(new URL('guide.html',location.href).href);document.body.classList.remove('afs-mobile-menu-open')});
 var status=document.createElement('div');status.className='afs-sidebar-status';status.textContent='نسخة تشغيل الويب';
 footer.appendChild(cloudSettings);footer.appendChild(guide);footer.appendChild(status);sidebar.appendChild(footer);
@@ -273,6 +276,21 @@ function markActive(tab,expandBranch){
  });
  markActive(api.active(),true);
 
+function syncApplicationShellHeight(){
+ var height=Math.ceil(nav.getBoundingClientRect().height);
+ if(!height)return;
+ document.documentElement.style.setProperty('--afs-header-height',height+'px');
+ document.documentElement.style.scrollPaddingTop=(height+10)+'px';
+}
+syncApplicationShellHeight();
+window.addEventListener('resize',syncApplicationShellHeight,{passive:true});
+if(typeof ResizeObserver==='function'){
+ var shellResizeObserver=new ResizeObserver(syncApplicationShellHeight);
+ shellResizeObserver.observe(nav);
+}
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(syncApplicationShellHeight).catch(function(){});
+
+
  /* Add live dashboard visuals using the posted accounting ledger, not sample figures. */
 var home=document.getElementById('home');
 if(home){
@@ -285,10 +303,10 @@ if(home){
   '<div class="afs-assistant-message">أهلاً بك في الفتح سمارت 👋<br>اكتب اسم القسم أو العملية التي تريد الوصول إليها.</div>'+
   '<form class="afs-assistant-form"><input type="text" placeholder="مثال: فاتورة بيع، عميل، المخزون..." aria-label="بحث سريع"><button type="submit" aria-label="بحث">➜</button></form>'+
   '<div class="afs-assistant-shortcuts">'+
-   '<button type="button" data-quick="operations.html#doc">＋ فاتورة جديدة</button>'+
-   '<button type="button" data-quick="operations.html#parties">♙ بحث عن عميل</button>'+
-   '<button type="button" data-quick="operations.html#products">▣ حالة المخزون</button>'+
-   '<button type="button" data-quick="accounting.html#balance">▥ عرض التقارير</button>'+
+   '<button type="button" data-quick="operations.html#doc">فاتورة جديدة</button>'+
+   '<button type="button" data-quick="operations.html#parties">بحث عن عميل</button>'+
+   '<button type="button" data-quick="operations.html#products">حالة المخزون</button>'+
+   '<button type="button" data-quick="accounting.html#balance">عرض التقارير</button>'+
   '</div>';
  grid.appendChild(chart);grid.appendChild(assistant);
  var metricGrid=home.querySelector('.grid');

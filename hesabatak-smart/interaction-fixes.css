@@ -1,0 +1,64 @@
+/* Al-Fath Smart — functional/UI regression fixes */
+html.afs-tab-embedded .mizan-sticky-nav{
+ position:relative!important;top:auto!important;right:auto!important;left:auto!important;
+ width:100%!important;z-index:20!important;display:block!important;
+ box-shadow:none!important;margin:0 0 12px!important;
+}
+html.afs-tab-embedded .mizan-sticky-nav>.mizan-menu,
+html.afs-tab-embedded .mizan-sticky-nav>.mizan-toolbar{display:none!important}
+html.afs-tab-embedded .mizan-sticky-nav>.afs-app-header{position:relative!important}
+html.afs-tab-embedded{scroll-padding-top:12px!important}
+html.afs-tab-embedded #hsmModuleHistoryPanel{margin:12px 14px!important;max-width:none!important}
+#hsmModuleHistoryPanel>h3{font-size:16px!important;line-height:1.5!important;margin:0 0 10px!important}
+.afs-tab-pane{position:relative!important;isolation:isolate}
+.afs-tab-loading{
+ position:absolute;inset:0;z-index:4;display:flex;align-items:center;justify-content:center;
+ flex-direction:column;gap:14px;min-height:360px;background:#f4f8fc;color:#244a70;
+ font:600 15px "IBM Plex Sans Arabic",Tahoma,Arial,sans-serif;text-align:center;
+}
+.afs-tab-loading:before{
+ content:"";width:34px;height:34px;border:4px solid #cfe0ef;border-top-color:#1769aa;
+ border-radius:50%;animation:afs-tab-spin .8s linear infinite
+}
+.afs-tab-loading.is-error{color:#9b3030;background:#fff8f7}
+.afs-tab-loading.is-error:before{display:none}
+@keyframes afs-tab-spin{to{transform:rotate(360deg)}}
+button.primary:hover,button.primary:focus-visible,
+.btn.primary:hover,.btn.primary:focus-visible,
+.primary:hover,.primary:focus-visible,
+.nav button.active:hover,.nav button.active:focus-visible{
+ background:linear-gradient(110deg,#10355c,#174f83)!important;
+ color:#fff!important;border-color:#10355c!important;
+}
+button:not(:disabled):not(.primary):not(.danger):hover,
+button:not(:disabled):not(.primary):not(.danger):focus-visible,
+.btn:not(.primary):not(:disabled):hover,.btn:not(.primary):not(:disabled):focus-visible{
+ background:#e7f0f8!important;color:#173a5a!important;border-color:#a9c2d9!important;
+}
+button.danger:hover,button.danger:focus-visible{
+ background:#f4d8d5!important;color:#852a24!important;border-color:#d99a94!important;
+}
+.afs-sidebar-link:hover,.afs-sidebar-link:focus-visible,
+.afs-sidebar-link.active:hover{background:#174e83!important;color:#fff!important}
+.mizan-toolbar span{display:none!important}
+.mizan-toolbar a{min-width:auto!important}
+.afs-sidebar-icon{
+ font-family:"IBM Plex Sans Arabic",system-ui,Tahoma,Arial,sans-serif!important;
+ font-weight:800!important;font-size:12px!important;line-height:1!important;
+}
+.afs-sidebar-toggle:before,.afs-sidebar-toggle:after{
+ content:"";display:block;width:15px;height:2px;background:currentColor;border-radius:2px;
+}
+.afs-sidebar-toggle:before{box-shadow:0 5px currentColor;transform:translateY(-3px)}
+.afs-sidebar-toggle:after{display:none}
+.afs-sidebar-chevron{
+ width:7px;height:7px;border-left:2px solid currentColor;border-bottom:2px solid currentColor;
+ transform:rotate(-45deg);margin-inline-start:auto!important
+}
+.afs-sidebar-group.is-open>.afs-sidebar-group-toggle .afs-sidebar-chevron{transform:rotate(135deg)!important}
+.afs-sidebar-footer button{font-family:"IBM Plex Sans Arabic",Tahoma,Arial,sans-serif!important;font-size:11px!important}
+@media(max-width:850px){
+ .afs-sidebar-footer button:first-child:before{content:"م"!important;font:800 13px "IBM Plex Sans Arabic",Tahoma,Arial!important}
+ .afs-sidebar-footer button:nth-child(2):before{content:"د"!important;font:800 13px "IBM Plex Sans Arabic",Tahoma,Arial!important}
+}
+@media(prefers-reduced-motion:reduce){.afs-tab-loading:before{animation:none}}

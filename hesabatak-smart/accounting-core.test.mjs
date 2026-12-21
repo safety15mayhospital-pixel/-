@@ -126,3 +126,26 @@ test("financial summary keeps period profit separate from cumulative balance-she
   assert.equal(summary.equityMinor,100000);
   assert.equal(summary.balanceCheckMinor,0);
 });
+
+test("trial balance puts the 4110 sales revenue balance in the credit column", () => {
+  const l = createLedger();
+  addAccount(l, {code:"1110",name:"الصندوق",type:"asset"});
+  addAccount(l, {code:"4110",name:"إيرادات المبيعات",type:"revenue"});
+  postJournalEntry(l, {
+    date: "2026-12-21",
+    description: "بيع نقدي",
+    lines: [
+      { accountCode: "1110", debitMinor: 250000 },
+      { accountCode: "4110", creditMinor: 250000 }
+    ]
+  });
+  const tb = trialBalance(l);
+  const cash = tb.find(row => row.accountCode === "1110");
+  const revenue = tb.find(row => row.accountCode === "4110");
+  assert.equal(cash.debitMinor, 250000);
+  assert.equal(cash.creditMinor, 0);
+  assert.equal(revenue.debitMinor, 0);
+  assert.equal(revenue.creditMinor, 250000);
+  assert.equal(tb.reduce((sum, row) => sum + row.debitMinor, 0), 250000);
+  assert.equal(tb.reduce((sum, row) => sum + row.creditMinor, 0), 250000);
+});

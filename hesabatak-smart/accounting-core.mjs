@@ -82,7 +82,8 @@ export function trialBalance(ledger, { from, to } = {}) {
   }
   return rows.map(r => {
     const balanceMinor = NORMAL[r.type] === "debit" ? r.debitMinor - r.creditMinor : r.creditMinor - r.debitMinor;
-    return { ...r, debitMinor: Math.max(balanceMinor, 0), creditMinor: Math.max(-balanceMinor, 0), balanceMinor };
+    const debitNormal = NORMAL[r.type] === 'debit';
+    return { ...r, debitMinor: debitNormal ? Math.max(balanceMinor, 0) : Math.max(-balanceMinor, 0), creditMinor: debitNormal ? Math.max(-balanceMinor, 0) : Math.max(balanceMinor, 0), balanceMinor };
   }).filter(r => r.balanceMinor !== 0);
 }
 

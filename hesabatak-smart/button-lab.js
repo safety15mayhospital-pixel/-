@@ -94,9 +94,9 @@
 
   var style = document.createElement('style');
   style.textContent = [
-    ':host{all:initial;color:#172536;font-family:Tahoma,Arial,sans-serif}',
+    ':host{all:initial;color:#172536;font-family:"IBM Plex Sans Arabic",system-ui,Tahoma,Arial,sans-serif}',
     '*{box-sizing:border-box}',
-    '.toggle{border:0;border-radius:999px;background:#153b59;color:#fff;padding:10px 14px;font:700 13px Tahoma,Arial;box-shadow:0 5px 18px #0003;cursor:pointer}',
+    '.toggle{border:0;border-radius:999px;background:#153b59;color:#fff;padding:10px 14px;font:700 13px "IBM Plex Sans Arabic",Tahoma,Arial;box-shadow:0 5px 18px #0003;cursor:pointer}',
     '.panel{width:min(365px,calc(100vw - 28px));max-height:min(72vh,620px);overflow:auto;background:#fff;border:1px solid #c7d5e2;border-radius:14px;box-shadow:0 12px 36px #0004;margin-bottom:9px;padding:12px;color:#172536}',
     '.panel[hidden]{display:none}',
     '.head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}',
@@ -106,7 +106,7 @@
     '.warning{font-size:11px;line-height:1.7;color:#7b4e08;background:#fff6df;border:1px solid #f0d99d;padding:8px;border-radius:8px;margin-bottom:9px}',
     '.status{font-size:12px;font-weight:700;margin:7px 0;color:#31516b}',
     '.actions{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px}',
-    '.actions button,.download{border:1px solid #c6d3df;background:#f1f5f8;color:#203c54;border-radius:8px;padding:7px 9px;font:700 12px Tahoma,Arial;cursor:pointer;text-decoration:none}',
+    '.actions button,.download{border:1px solid #c6d3df;background:#f1f5f8;color:#203c54;border-radius:8px;padding:7px 9px;font:700 12px "IBM Plex Sans Arabic",Tahoma,Arial;cursor:pointer;text-decoration:none}',
     '.actions .start{background:#1769aa;color:#fff;border-color:#1769aa}',
     '.actions button:disabled{opacity:.45;cursor:not-allowed}',
     '.summary{display:flex;gap:8px;flex-wrap:wrap;font-size:11px;color:#536779;margin:4px 0 8px}',
@@ -125,7 +125,7 @@
   var toggle = document.createElement('button');
   toggle.className = 'toggle';
   toggle.type = 'button';
-  toggle.textContent = '🧪 فاحص الأزرار';
+  toggle.textContent = 'فاحص الأزرار';
   toggle.setAttribute('aria-expanded', 'false');
   root.appendChild(toggle);
 

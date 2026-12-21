@@ -155,6 +155,11 @@ function openTab(href){
  pane.hidden=true;
  pane.setAttribute('role','tabpanel');
  pane.dataset.tabId=String(id);
+ var loading=document.createElement('div');
+ loading.className='afs-tab-loading';
+ loading.setAttribute('role','status');
+ loading.textContent='جارٍ فتح الصفحة...';
+ pane.appendChild(loading);
  var frame=document.createElement('iframe');
  frame.className='afs-tab-frame';
  frame.title=pageName(url.pathname);
@@ -164,8 +169,11 @@ function openTab(href){
  target.searchParams.set(EMBED_PARAM,'1');
  var tab={id:id,key:key,url:url.href,title:pageName(url.pathname),root:false,pane:pane,frame:frame,loaded:false,pendingHash:''};
  frame.addEventListener('load',function(){
+  try{if(frame.contentWindow.location.href==='about:blank')return;}catch(_){}
   tab.loaded=true;
   pane.dataset.loaded='true';
+  var loadingState=pane.querySelector('.afs-tab-loading');
+  if(loadingState)loadingState.remove();
   if(tab.pendingHash){
    var pending=tab.pendingHash;
    tab.pendingHash='';
@@ -175,6 +183,8 @@ function openTab(href){
  });
  frame.addEventListener('error',function(){
   pane.dataset.loadError='true';
+  var loadingState=pane.querySelector('.afs-tab-loading');
+  if(loadingState){loadingState.classList.add('is-error');loadingState.textContent='تعذر فتح الصفحة. تحقق من الاتصال ثم أعد المحاولة.';}
   notifyTabs('error',tab);
  });
  pane.appendChild(frame);

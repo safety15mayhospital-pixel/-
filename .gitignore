@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local LAN server secrets and persistent database
+hesabatak-smart/cloud/.dev.vars
+hesabatak-smart/local-server/data/
+hesabatak-smart/local-server/backups/

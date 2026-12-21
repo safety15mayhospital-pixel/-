@@ -198,6 +198,52 @@ test('unused parties can be permanently deleted without leaving a stale master r
   assert.equal(store.deleteParty('عميل غير مستخدم'),true);
   assert.equal(store.listParties().length,0);
 });
+
+test('sales notebook review groups sales in insertion order by ten and checks the exact notebook total',()=>{
+  const context={};
+  runInNewContext(read('sales-review-core.js'),context);
+  const api=context.HesabatakSalesReview;
+  const documents=[];
+  for(let i=1;i<=21;i++){
+    documents.push({type:'بيع',ref:'SALE-'+String(i).padStart(2,'0'),date:'2026-12-'+String(22-i).padStart(2,'0'),totalMinor:i*100});
+    if(i===4)documents.push({type:'شراء',ref:'PUR-1',totalMinor:90000});
+  }
+  const groups=api.buildGroups(documents,10,'MAIN');
+  assert.deepEqual(Array.from(groups,group=>group.count),[10,10,1]);
+  assert.equal(groups[0].rows[0].ref,'SALE-01','review must preserve insertion order, not date order');
+  assert.equal(groups[0].rows[9].ref,'SALE-10');
+  assert.equal(groups[1].rows[0].ref,'SALE-11');
+  assert.equal(groups[0].totalMinor,5500);
+  assert.equal(groups[0].complete,true);
+  assert.equal(groups[2].complete,false);
+  assert.equal(api.parseMoneyToMinor('١٬٢٣٤٫٥٠'),123450);
+  assert.equal(api.parseMoneyToMinor('1,234.50'),123450);
+  assert.equal(api.parseMoneyToMinor('1.234,50'),123450);
+  assert.equal(api.parseMoneyToMinor('12.345'),null);
+  assert.equal(api.isMatched(groups[0]),false);
+  groups[0].rows.forEach(row=>{
+    row.salesNotebookReview={
+      signature:groups[0].signature,programTotalMinor:groups[0].totalMinor,
+      notebookTotalMinor:groups[0].totalMinor,branchCode:'MAIN',
+      reviewedAt:'2026-12-21T10:00:00.000Z'
+    };
+  });
+  assert.equal(api.isMatched(groups[0]),true);
+  const altered=documents.map(row=>row.ref==='SALE-10'?{...row,totalMinor:999}:row);
+  assert.equal(api.isMatched(api.buildGroups(altered,10,'MAIN')[0]),false,
+    'editing an invoice must invalidate its earlier notebook match');
+});
+
+test('operations page exposes the ten-sale notebook review and saves its match through the guarded sync path',()=>{
+  const html=read('operations.html');
+  assert.match(html,/sales-review-core\\.js\\?v=20261221-sales-review-1/);
+  assert.match(html,/المراجعة الذكية لدفتر المبيعات/);
+  assert.match(html,/renderSalesNotebookReview\\(branchDocuments\\)/);
+  assert.match(html,/buildGroups\\(branchDocuments, 10, branchCode\\)/);
+  assert.match(html,/parseMoneyToMinor/);
+  assert.match(html,/await syncCloudMutation\\(before, db\\)/);
+});
+
 test('legacy stock quantities are carried into the main warehouse when warehouseQty is empty',()=>{
   const values=new Map([['hesabatak_double_entry_v1',JSON.stringify({
     accounts:[],entries:[],next:1,

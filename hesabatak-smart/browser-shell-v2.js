@@ -24,6 +24,15 @@ var toggle=document.createElement('button');
 toggle.type='button';toggle.className='afs-sidebar-toggle';toggle.textContent='';toggle.setAttribute('aria-label','فتح القائمة');
 header.appendChild(toggle);
 
+
+function assistantSvgIcon(name){
+ var paths={
+  sparkles:'<path d="m12 3 1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6L12 3z"/><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/>',
+  search:'<circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/>'
+ };
+ return '<svg class="afs-ui-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(paths[name]||paths.search)+'</svg>';
+}
+
 var groups=[
  {title:'الرئيسية والإدارة اليومية',icon:'⌂',open:true,items:[
   ['لوحة الرئيسية','index.html','⌂','ok'],
@@ -246,6 +255,7 @@ footer.appendChild(cloudSettings);footer.appendChild(guide);footer.appendChild(s
 var overlay=document.createElement('div');overlay.className='afs-sidebar-overlay';
 overlay.addEventListener('click',function(){document.body.classList.remove('afs-mobile-menu-open')});
 document.body.appendChild(overlay);document.body.appendChild(sidebar);
+document.documentElement.classList.add('afs-has-sidebar');
 toggle.addEventListener('click',function(){document.body.classList.toggle('afs-mobile-menu-open')});
 sidebar.addEventListener('click',function(event){
  var item=event.target.closest('[data-href]');if(!item)return;
@@ -299,9 +309,9 @@ if(home){
  chart.innerHTML='<h2>أداء المبيعات خلال آخر 12 شهر</h2><div class="afs-panel-subtitle">من القيود المحاسبية المرحلة فقط</div><div class="afs-sales-chart" id="afsSalesChart"></div>';
  var assistant=document.createElement('div');assistant.className='afs-dashboard-panel afs-assistant-panel';
  assistant.innerHTML=
-  '<div class="afs-assistant-heading"><div class="afs-assistant-orb">✧</div><div><h2>المساعد الذكي</h2><small>وصول سريع لأقسام وبيانات البرنامج</small></div></div>'+
+  '<div class="afs-assistant-heading"><div class="afs-assistant-orb" aria-hidden="true">'+assistantSvgIcon('sparkles')+'</div><div><h2>المساعد الذكي</h2><small>وصول سريع لأقسام وبيانات البرنامج</small></div></div>'+
   '<div class="afs-assistant-message">أهلاً بك في الفتح سمارت 👋<br>اكتب اسم القسم أو العملية التي تريد الوصول إليها.</div>'+
-  '<form class="afs-assistant-form"><input type="text" placeholder="مثال: فاتورة بيع، عميل، المخزون..." aria-label="بحث سريع"><button type="submit" aria-label="بحث">➜</button></form>'+
+  '<form class="afs-assistant-form"><input type="text" placeholder="مثال: فاتورة بيع، عميل، المخزون..." aria-label="بحث سريع"><button type="submit" aria-label="بحث">'+assistantSvgIcon('search')+'</button></form>'+
   '<div class="afs-assistant-shortcuts">'+
    '<button type="button" data-quick="operations.html#doc">فاتورة جديدة</button>'+
    '<button type="button" data-quick="operations.html#parties">بحث عن عميل</button>'+

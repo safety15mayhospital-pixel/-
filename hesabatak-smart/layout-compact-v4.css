@@ -245,3 +245,9 @@ body{padding-top:0!important}
  .afs-mobile-menu-open .afs-sidebar-children .afs-nav-status:before{display:inline-block!important}
  .afs-mobile-menu-open .afs-sidebar-children .afs-sidebar-item-label{display:block!important}
 }
+
+/* Only reserve a right-side rail when browser-shell-v2 actually mounted it. */
+html:not(.afs-has-sidebar) .afs-tabs-stage{margin-right:0!important}
+html:not(.afs-has-sidebar) .mizan-sticky-nav{right:0!important}
+html.afs-has-sidebar .afs-tabs-stage{margin-right:var(--afs-shell-width)!important}
+html.afs-has-sidebar .mizan-sticky-nav{right:var(--afs-shell-width)!important}

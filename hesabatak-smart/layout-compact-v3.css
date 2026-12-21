@@ -119,3 +119,9 @@ body{padding-top:0!important}
  .mizan-sticky-nav>.afs-browser-controls .afs-browser-control{width:26px!important;height:26px!important;font-size:14px!important}
 }
 @media(prefers-reduced-motion:reduce){.afs-app-sidebar{transition:none!important}}
+
+/* Only reserve a right-side rail when browser-shell-v2 actually mounted it. */
+html:not(.afs-has-sidebar) .afs-tabs-stage{margin-right:0!important}
+html:not(.afs-has-sidebar) .mizan-sticky-nav{right:0!important}
+html.afs-has-sidebar .afs-tabs-stage{margin-right:var(--afs-shell-width)!important}
+html.afs-has-sidebar .mizan-sticky-nav{right:var(--afs-shell-width)!important}

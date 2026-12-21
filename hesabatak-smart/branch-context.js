@@ -138,6 +138,7 @@ async function refresh(){
    const status=document.getElementById('afsBranchStatus');
    if(status)status.textContent='وضع محلي؛ الفرع النشط محفوظ على هذا الجهاز.';
    paintSelector();
+   emitChange();
    refreshPromise=null;
    return {ok:false,reason:'offline'};
   }
@@ -158,6 +159,7 @@ async function refresh(){
    return {ok:true,branches:clone(branches),activeCode};
   }catch(error){
    paintSelector();
+   emitChange();
    const status=document.getElementById('afsBranchStatus');
    if(status)status.textContent=error.status===404?'إدارة الفروع غير مفعّلة على الخادم بعد؛ استخدم الفروع المحفوظة على هذا الجهاز.':'تعذر تحديث الفروع؛ تم استخدام آخر قائمة محفوظة.';
    return {ok:false,reason:'unavailable',error};

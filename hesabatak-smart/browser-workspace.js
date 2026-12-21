@@ -9,6 +9,29 @@ var header=nav.querySelector('.afs-app-header')||nav.querySelector('header.top')
 var strip=nav.querySelector('.afs-tabs-strip');
 if(!header||!strip)return;
 
+
+function svgIcon(name){
+ const shapes={
+  back:'<path d="M15 18l-6-6 6-6"/>',
+  forward:'<path d="M9 18l6-6-6-6"/>',
+  reload:'<path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.4-3"/>',
+  home:'<path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5M9.5 21v-7h5v7"/>',
+  lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+  search:'<circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/>',
+  star:'<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9L12 3z"/>',
+  history:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  fullscreen:'<path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/>',
+  users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  sparkles:'<path d="m12 3 1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6L12 3z"/><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/>',
+  grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'
+ };
+ return '<svg class="afs-ui-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(shapes[name]||shapes.grid)+'</svg>';
+}
+function routeIconName(glyph){
+ const icons={'⌂':'home','♙':'users','✧':'sparkles','▣':'grid','▦':'grid','▤':'grid','▧':'grid','↶':'history','⇄':'reload'};
+ return icons[glyph]||'grid';
+}
+
 var ROUTES=[
  {title:'الرئيسية',href:'index.html',icon:'⌂',words:'الرئيسية الصفحة الرئيسية البداية لوحة التحكم dashboard home'},
  {title:'كل أقسام البرنامج',href:'modules.html',icon:'▦',words:'كل الاقسام الاقسام القوائم الوحدات modules'},
@@ -70,22 +93,22 @@ bar.className='afs-browser-controls';
 bar.setAttribute('aria-label','شريط التصفح الذكي');
 bar.innerHTML=
  '<div class="afs-browser-navigation">'+
-  '<button class="afs-browser-control" type="button" data-afs-action="back" title="رجوع" aria-label="رجوع">‹</button>'+
-  '<button class="afs-browser-control" type="button" data-afs-action="forward" title="تقدم" aria-label="تقدم">›</button>'+
-  '<button class="afs-browser-control" type="button" data-afs-action="reload" title="تحديث الصفحة" aria-label="تحديث">↻</button>'+
-  '<button class="afs-browser-control" type="button" data-afs-action="home" title="الرئيسية" aria-label="الرئيسية">⌂</button>'+
+  '<button class="afs-browser-control" type="button" data-afs-action="back" title="رجوع" aria-label="رجوع">'+svgIcon('back')+'</button>'+
+  '<button class="afs-browser-control" type="button" data-afs-action="forward" title="تقدم" aria-label="تقدم">'+svgIcon('forward')+'</button>'+
+  '<button class="afs-browser-control" type="button" data-afs-action="reload" title="تحديث الصفحة" aria-label="تحديث">'+svgIcon('reload')+'</button>'+
+  '<button class="afs-browser-control" type="button" data-afs-action="home" title="الرئيسية" aria-label="الرئيسية">'+svgIcon('home')+'</button>'+
  '</div>'+
  '<form class="afs-smart-omnibox" role="search" autocomplete="off">'+
-  '<span class="afs-omnibox-lock" aria-hidden="true">◆</span>'+
+  '<span class="afs-omnibox-lock" aria-hidden="true">'+svgIcon('lock')+'</span>'+
   '<input type="text" aria-label="البحث الذكي داخل الفتح سمارت" placeholder="ابحث عن عميل أو فاتورة أو مخزون أو تقرير..." spellcheck="false">'+
-  '<button class="afs-omnibox-submit" type="submit" aria-label="بحث">⌕</button>'+
+  '<button class="afs-omnibox-submit" type="submit" aria-label="بحث">'+svgIcon('search')+'</button>'+
   '<div class="afs-smart-suggestions" role="listbox" hidden></div>'+
  '</form>'+
  '<div class="afs-browser-tools">'+
-  '<button class="afs-browser-control" type="button" data-afs-action="bookmark" title="إضافة أو إزالة من المفضلة" aria-label="إضافة للمفضلة">☆</button>'+
-  '<button class="afs-browser-control" type="button" data-afs-action="bookmarks" title="المفضلة" aria-label="المفضلة">★</button>'+
-  '<button class="afs-browser-control" type="button" data-afs-action="history" title="آخر الصفحات" aria-label="آخر الصفحات">◷</button>'+
-  '<button class="afs-browser-control" type="button" data-afs-action="fullscreen" title="ملء الشاشة" aria-label="ملء الشاشة">⛶</button>'+
+  '<button class="afs-browser-control" type="button" data-afs-action="bookmark" title="إضافة أو إزالة من المفضلة" aria-label="إضافة للمفضلة">'+svgIcon('star')+'</button>'+
+  '<button class="afs-browser-control" type="button" data-afs-action="bookmarks" title="المفضلة" aria-label="المفضلة">'+svgIcon('star')+'</button>'+
+  '<button class="afs-browser-control" type="button" data-afs-action="history" title="آخر الصفحات" aria-label="آخر الصفحات">'+svgIcon('history')+'</button>'+
+  '<button class="afs-browser-control" type="button" data-afs-action="fullscreen" title="ملء الشاشة" aria-label="ملء الشاشة">'+svgIcon('fullscreen')+'</button>'+
  '</div>';
 nav.insertBefore(strip,header.nextSibling);
 nav.insertBefore(bar,strip.nextSibling);
@@ -137,7 +160,7 @@ function updateAddress(){
  if(document.activeElement!==input)input.value='';
  var found=bookmarks.some(function(item){return cleanUrl(item.url)===url});
  var star=bar.querySelector('[data-afs-action="bookmark"]');
- star.textContent=found?'★':'☆';
+ star.innerHTML=svgIcon('star');
  star.setAttribute('aria-pressed',found?'true':'false');
 }
 function hideSuggestions(){suggestions.hidden=true}
@@ -158,7 +181,7 @@ function renderSuggestions(query){
   matches.forEach(function(route){
    var button=document.createElement('button');button.type='button';button.className='afs-suggestion';
    button.setAttribute('role','option');button.dataset.url=routeUrl(route);
-   var icon=document.createElement('span');icon.className='afs-suggestion-icon';icon.textContent=route.icon;
+   var icon=document.createElement('span');icon.className='afs-suggestion-icon';icon.innerHTML=svgIcon(routeIconName(route.icon));
    var copy=document.createElement('span');copy.className='afs-suggestion-copy';
    var title=document.createElement('span');title.className='afs-suggestion-title';title.textContent=route.title;
    var note=document.createElement('span');note.className='afs-suggestion-note';note.textContent='فتح داخل تبويب جديد أو التبويب المفتوح';

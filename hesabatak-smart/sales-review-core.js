@@ -74,8 +74,10 @@
         const whole = input.slice(0, separator).replace(/[.,]/g, '');
         const fraction = input.slice(separator + 1).replace(/[.,]/g, '');
         input = whole + '.' + fraction;
-      } else {
+      } else if (fractionLength === 3) {
         input = input.replace(/[.,]/g, '');
+      } else {
+        return null;
       }
     }
 

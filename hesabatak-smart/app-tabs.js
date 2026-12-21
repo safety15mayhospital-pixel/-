@@ -119,27 +119,35 @@ function activate(tab){
  tab.button.scrollIntoView({block:'nearest',inline:'nearest'});
  notifyTabs('activate',tab);
 }
+function applyFrameHash(tab,hash){
+ if(!tab||!tab.frame||!hash)return;
+ if(!tab.loaded){tab.pendingHash=hash;return;}
+ try{
+  var frameUrl=new URL(tab.frame.contentWindow.location.href);
+  if(frameUrl.protocol==='about:'){tab.pendingHash=hash;return;}
+  if(frameUrl.hash!==hash)tab.frame.contentWindow.location.hash=hash;
+ }catch(_){tab.pendingHash=hash}
+}
 function openTab(href){
  var url;
- try{url=new URL(href,location.href)}catch(_){return}
- if(!pageUrl(url))return;
+ try{url=new URL(href,location.href)}catch(_){return null}
+ if(!pageUrl(url))return null;
  var key=normalize(url);
  var current=normalize(new URL(location.href));
  if(key===current){
   if(url.hash)location.hash=url.hash;
   var same=tabs.find(function(t){return t.key===key});
   if(same)activate(same);
-  return;
+  return same||null;
  }
  var existing=tabs.find(function(t){return t.key===key});
  if(existing){
   activate(existing);
+  existing.url=url.href;
   if(url.hash&&existing.root){location.hash=url.hash}
-  else if(url.hash&&existing.frame){
-   try{existing.frame.contentWindow.location.hash=url.hash}
-   catch(_){var existingUrl=new URL(existing.url);existingUrl.hash=url.hash;existingUrl.searchParams.set(EMBED_PARAM,'1');existing.frame.src=existingUrl.href}
-  }
-  return;
+  else if(url.hash&&existing.frame)applyFrameHash(existing,url.hash);
+  notifyTabs('navigate',existing);
+  return existing;
  }
  var id=nextId++;
  var pane=document.createElement('section');
@@ -154,14 +162,29 @@ function openTab(href){
  frame.referrerPolicy='strict-origin-when-cross-origin';
  var target=new URL(url.href);
  target.searchParams.set(EMBED_PARAM,'1');
+ var tab={id:id,key:key,url:url.href,title:pageName(url.pathname),root:false,pane:pane,frame:frame,loaded:false,pendingHash:''};
+ frame.addEventListener('load',function(){
+  tab.loaded=true;
+  pane.dataset.loaded='true';
+  if(tab.pendingHash){
+   var pending=tab.pendingHash;
+   tab.pendingHash='';
+   applyFrameHash(tab,pending);
+  }
+  notifyTabs('load',tab);
+ });
+ frame.addEventListener('error',function(){
+  pane.dataset.loadError='true';
+  notifyTabs('error',tab);
+ });
  frame.src=target.href;
  pane.appendChild(frame);
  stage.appendChild(pane);
- var tab={id:id,key:key,url:url.href,title:pageName(url.pathname),root:false,pane:pane,frame:frame};
  tabs.push(tab);
  makeTabButton(tab);
  activate(tab);
  notifyTabs('open',tab);
+ return tab;
 }
 function closeTab(id){
  var idx=tabs.findIndex(function(t){return t.id===id});

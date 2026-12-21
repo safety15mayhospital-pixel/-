@@ -903,7 +903,7 @@ test('in-app tabs open linked screens independently and can be selected or close
   const pages = ['index.html', 'accounting.html', 'operations.html', 'pos.html', 'production.html', 'team.html', 'modules.html', 'guide.html'];
   for (const page of pages) {
     const html = read(page);
-    assert.match(html, /<script src="app-tabs\\.js(?:\\?[^"]*)?><\\/script>/, `missing internal tab manager in ${page}`);
+    assert.ok(html.includes('<script src="app-tabs.js"></script>') || html.includes('<script src="app-tabs.js?v=20261221-sidebar-persist-2"></script>'), `missing internal tab manager in ${page}`);
   }
   const source = read('app-tabs.js');
   assert.doesNotThrow(() => new Function(source), 'tab manager script must parse');

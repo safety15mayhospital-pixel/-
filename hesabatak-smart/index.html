@@ -193,7 +193,7 @@ renderAccountingDashboard();
 window.addEventListener('storage',event=>{if(event.key===ACCOUNTING_KEY)renderAccountingDashboard()});
 window.addEventListener('hesabatak:cloud-snapshot-updated',renderAccountingDashboard);
 window.addEventListener('afs-branch-change',renderAccountingDashboard);
-</script><script src="module-cloud.js"></script><script src="cloud-sync.js"></script><script type="module" src="module-initialize.mjs"></script></div><script id="mizan-menu-navigation">
+</script><script src="module-cloud.js"></script><script src="cloud-device.js"></script><script src="cloud-sync.js"></script><script type="module" src="module-initialize.mjs"></script></div><script id="mizan-menu-navigation">
 (function(){
  function openHashView(){
   var id=decodeURIComponent(location.hash.slice(1));if(!id)return;

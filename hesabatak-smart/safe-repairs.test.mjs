@@ -55,6 +55,8 @@ test('operations page retains the smart review while exposing barcode and separa
  const page=read('operations.html');
  assert.match(page,/id="pbarcode"/);
  assert.match(page,/normalizedBarcode/);
+ assert.match(page,/normalizeCode\(x\.sku\)===normalizedSku\|\|normalizeCode\(x\.barcode\)===normalizedSku/);
+ assert.match(page,/previousParty/);
  assert.match(page,/productSaveStatus/);
  assert.match(page,/renderSalesNotebookReview\(branchDocuments\)/);
  assert.match(page,/renderSalesNotebookLedger\(branchDocuments\)/);

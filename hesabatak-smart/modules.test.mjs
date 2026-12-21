@@ -940,6 +940,7 @@ test('open navigation menus close on any click except a menu title, on every pag
 test('sidebar shell assets are cache-busted when sidebar behavior changes', () => {
   const html = read('index.html');
   assert.ok(html.includes('browser-shell-v2.js?v=20261221-menu-status-2'), 'new sidebar behavior must bypass a previously cached shell script');
+  assert.ok(html.includes('layout-compact-v4.css?v=20261221-menu-labels-full-1'), 'complete menu labels must load without a stale stylesheet');
   assert.ok(html.includes('app-tabs.js?v=20261221-sidebar-persist-3'), 'tab navigation should load the current version with the updated shell');
   assert.ok(html.includes('browser-workspace.js?v=20261221-sidebar-persist-3'), 'workspace navigation should load the current version');
 });
@@ -983,7 +984,11 @@ test('sidebar lists all operating pages in workflow order with explicit availabi
 test('sidebar availability labels and asset versions are refreshed on the home shell', () => {
   const html = read('index.html');
   assert.ok(html.includes('browser-shell-v2.js?v=20261221-menu-status-2'));
-  assert.ok(html.includes('layout-compact-v4.css?v=20261221-menu-status-1'));
+  assert.ok(html.includes('layout-compact-v4.css?v=20261221-menu-labels-full-1'));
+  const css = read('layout-compact-v4.css');
+  assert.ok(css.includes('white-space:normal!important') && css.includes('text-overflow:clip!important'), 'menu names must wrap instead of being shortened');
+  assert.ok(!css.includes('text-overflow:ellipsis!important'), 'menu names must not be cut off with an ellipsis');
+  assert.ok(!css.includes('.afs-sidebar-children .afs-sidebar-item-label{display:none!important}'), 'tablet layouts must not hide page names');
 });
 
 test('sidebar branches stay open until another branch is opened', () => {

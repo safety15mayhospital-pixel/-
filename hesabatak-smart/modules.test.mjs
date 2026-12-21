@@ -4084,7 +4084,7 @@ test('branch cost migration documents the historical average-cost limitation and
 
 test('POS and production pages expose the server-filtered employee download flow', () => {
   for (const page of ['pos.html', 'production.html']) {
-    assert.ok(read(page).includes('<script type="module" src="module-history.mjs"></script>'), page + ' must expose the safe data download action');
+    assert.match(read(page), /<script type="module" src="module-history\\.mjs(?:\\?[^\"]*)?\"><\\/script>/, page + ' must expose the safe data download action');
   }
   const history = read('module-history.mjs');
   assert.ok(history.includes('if (error?.status !== 404 && error?.status !== 403) throw error'));

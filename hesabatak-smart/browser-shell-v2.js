@@ -96,7 +96,8 @@ var groups=[
  ]},
  {title:'الموظفون والفروع',icon:'♙',items:[
   ['إدارة الموظفين','team.html#employees','♙','ok'],
-  ['مصفوفة الأدوار والصلاحيات','team.html#matrix','🔐','off'],
+  ['مصفوفة الأدوار المقترحة','team.html#matrix','🔐','ok'],
+  ['تطبيق الصلاحيات كحاجز أمني','','🔒','off'],
   ['سجل تعديلات الموظفين','team.html#audit','◷','ok'],
   ['حسابات الموظفين السحابية','team.html#cloudStaffPanel','☁','dev'],
   ['إدارة فروع الشركة','team.html#cloudBranches','🏢','dev'],

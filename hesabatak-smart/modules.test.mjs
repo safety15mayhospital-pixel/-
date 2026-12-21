@@ -1261,6 +1261,20 @@ test('cloud Worker allows preflight only for the production app origin without t
   assert.match(response.headers.get('Access-Control-Allow-Headers') || '', /Authorization/);
 });
 
+test('cloud Worker allows private LAN app origins for local shared-server access', async () => {
+  const env = { DB: {}, SESSION_SECRET: 'local-session-secret' };
+  const local = await worker.fetch(new Request('http://192.168.1.20:8787/api/health', {
+    headers: { Origin: 'http://192.168.1.20:8080' },
+  }), env);
+  assert.equal(local.status, 200);
+  assert.equal(local.headers.get('Access-Control-Allow-Origin'), 'http://192.168.1.20:8080');
+  const publicOrigin = await worker.fetch(new Request('http://192.168.1.20:8787/api/health', {
+    headers: { Origin: 'http://203.0.113.20:8080' },
+  }), env);
+  assert.equal(publicOrigin.status, 403);
+  assert.equal(publicOrigin.headers.get('Access-Control-Allow-Origin'), null);
+});
+
 test('cloud Worker rejects browser requests from untrusted origins before database access', async () => {
   const env = { DB: { prepare() { throw new Error('database must not be queried for a blocked origin'); } }, SESSION_SECRET: 'test-secret' };
   const response = await worker.fetch(new Request('https://cloud.example/api/data', {

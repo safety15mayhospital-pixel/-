@@ -76,8 +76,16 @@ groups.forEach(function(group,index){
   button.appendChild(itemIcon);button.appendChild(itemLabel);list.appendChild(button);
  });
  heading.addEventListener('click',function(){
-  var isOpen=section.classList.toggle('is-open');
-  heading.setAttribute('aria-expanded',isOpen?'true':'false');
+  var isOpen=!section.classList.contains('is-open');
+  sidebar.querySelectorAll('.afs-sidebar-group').forEach(function(otherGroup){
+   otherGroup.classList.remove('is-open');
+   var otherToggle=otherGroup.querySelector('[data-branch-toggle]');
+   if(otherToggle)otherToggle.setAttribute('aria-expanded','false');
+  });
+  if(isOpen){
+   section.classList.add('is-open');
+   heading.setAttribute('aria-expanded','true');
+  }
  });
  section.appendChild(heading);section.appendChild(list);sidebar.appendChild(section);
 });

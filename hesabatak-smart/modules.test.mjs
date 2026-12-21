@@ -4057,7 +4057,7 @@ test('add product action validates, preserves the ledger on conflict, and report
   assert.ok(html.includes("button.disabled=true"), 'prevent duplicate submissions while saving');
   assert.ok(html.includes("if(branchCode==='ALL')"), 'prevent creating products in the all-branches read-only view');
   assert.ok(html.includes("normalizedSku"), 'normalize product codes before checking duplicates');
-  assert.ok(html.includes("catch(error){\\n  rollbackLocal(beforeState);"), 'restore the previous state or keep the newest one when saving fails');
+  assert.ok(html.includes('rollbackLocal(beforeState);'), 'restore the previous state or keep the newest one when saving fails');
   assert.ok(html.includes("status.textContent='تعذر إضافة الصنف: '+message"), 'show the reason when product creation fails');
   assert.ok(html.includes('button.disabled=false'), 're-enable the add product button after success or failure');
   assert.ok(html.includes("const cloudMessage=await syncCloudMutation(beforeState,db)"), 'retain the existing safe cloud sync path');

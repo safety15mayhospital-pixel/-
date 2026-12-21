@@ -28,8 +28,9 @@ var groups=[
  {title:'الرئيسية',icon:'⌂',open:true,items:[['الرئيسية','index.html','⌂']]},
  {title:'المبيعات والعملاء',icon:'▤',items:[
   ['العملاء','operations.html#parties','♙'],['الموردون','operations.html#parties','♧'],
-  ['فواتير البيع','operations.html#doc','▤'],['عروض الأسعار والطلبات','operations.html#quotations','▧'],
-  ['خدمة العملاء CRM','operations.html#crm','♡']
+  ['فواتير البيع','operations.html#doc','▤'],['عروض الأسعار وأوامر البيع','operations.html#quotations','▧'],
+  ['سجل المستندات','operations.html#history','◷'],['المرتجعات','operations.html#returns','↶'],
+  ['كشف حساب عميل / مورد','operations.html#statement','▥'],['خدمة العملاء CRM','operations.html#crm','♡']
  ]},
  {title:'المشتريات والمخزون',icon:'▣',items:[
   ['أوامر الشراء والاستلام','operations.html#purchases','🛒'],['الأصناف وأرصدة المخزون','operations.html#products','▣'],
@@ -77,11 +78,7 @@ groups.forEach(function(group,index){
  });
  heading.addEventListener('click',function(){
   var isOpen=!section.classList.contains('is-open');
-  sidebar.querySelectorAll('.afs-sidebar-group').forEach(function(otherGroup){
-   otherGroup.classList.remove('is-open');
-   var otherToggle=otherGroup.querySelector('[data-branch-toggle]');
-   if(otherToggle)otherToggle.setAttribute('aria-expanded','false');
-  });
+  closeSidebarBranches();
   if(isOpen){
    section.classList.add('is-open');
    heading.setAttribute('aria-expanded','true');
@@ -89,6 +86,13 @@ groups.forEach(function(group,index){
  });
  section.appendChild(heading);section.appendChild(list);sidebar.appendChild(section);
 });
+function closeSidebarBranches(){
+ sidebar.querySelectorAll('.afs-sidebar-group').forEach(function(group){
+  group.classList.remove('is-open');
+  var button=group.querySelector('[data-branch-toggle]');
+  if(button)button.setAttribute('aria-expanded','false');
+ });
+}
 function closeCloudPanel(doc){
  var panel=doc&&doc.getElementById('hesabatakCloudPanel');
  var overlay=doc&&doc.getElementById('afs-cloud-modal-overlay');
@@ -168,33 +172,38 @@ document.body.appendChild(overlay);document.body.appendChild(sidebar);
 toggle.addEventListener('click',function(){document.body.classList.toggle('afs-mobile-menu-open')});
 sidebar.addEventListener('click',function(event){
  var item=event.target.closest('[data-href]');if(!item)return;
+ closeSidebarBranches();
  api.open(new URL(item.dataset.href,location.href).href);
  document.body.classList.remove('afs-mobile-menu-open');
 });
-function markActive(tab){
- if(!tab)return;
- var u;try{u=new URL(tab.url,location.href)}catch(_){return}
- sidebar.querySelectorAll('[data-href]').forEach(function(button){
-  var target=new URL(button.dataset.href,location.href);
-  var active=target.pathname===u.pathname && (!target.hash||target.hash===u.hash);
-  button.classList.toggle('active',active);
-  if(active){
-   var branch=button.closest('.afs-sidebar-group');
-   if(branch){
-    branch.classList.add('is-open');
-    var branchToggle=branch.querySelector('[data-branch-toggle]');
-    if(branchToggle)branchToggle.setAttribute('aria-expanded','true');
+document.addEventListener('click',function(event){
+ if(!sidebar.contains(event.target))closeSidebarBranches();
+},true);
+function markActive(tab,expandBranch){
+  if(!tab)return;
+  var u;try{u=new URL(tab.url,location.href)}catch(_){return}
+  sidebar.querySelectorAll('[data-href]').forEach(function(button){
+   var target=new URL(button.dataset.href,location.href);
+   var active=target.pathname===u.pathname && (!target.hash||target.hash===u.hash);
+   button.classList.toggle('active',active);
+   if(active&&expandBranch){
+    var branch=button.closest('.afs-sidebar-group');
+    if(branch){
+     closeSidebarBranches();
+     branch.classList.add('is-open');
+     var branchToggle=branch.querySelector('[data-branch-toggle]');
+     if(branchToggle)branchToggle.setAttribute('aria-expanded','true');
+    }
    }
-  }
+  });
+ }
+ window.addEventListener('afs-tabs-change',function(event){
+  var tab=event.detail&&event.detail.tab;
+  if(tab)markActive(tab,false);
  });
-}
-window.addEventListener('afs-tabs-change',function(event){
- var tab=event.detail&&event.detail.tab;
- if(tab)markActive(tab);
-});
-markActive(api.active());
+ markActive(api.active(),true);
 
-/* Add live dashboard visuals using the posted accounting ledger, not sample figures. */
+ /* Add live dashboard visuals using the posted accounting ledger, not sample figures. */
 var home=document.getElementById('home');
 if(home){
  var grid=document.createElement('section');grid.className='afs-dashboard-grid';

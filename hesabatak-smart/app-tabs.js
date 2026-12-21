@@ -177,9 +177,10 @@ function openTab(href){
   pane.dataset.loadError='true';
   notifyTabs('error',tab);
  });
- frame.src=target.href;
  pane.appendChild(frame);
  stage.appendChild(pane);
+/* Start navigation only after the frame is attached to the tab workspace. */
+ frame.src=target.href;
  tabs.push(tab);
  makeTabButton(tab);
  activate(tab);

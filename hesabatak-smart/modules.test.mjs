@@ -746,7 +746,37 @@ test('branch registry migration seeds one main branch and creates one for new te
   assert.ok(assignments.includes('CREATE TABLE IF NOT EXISTS tenant_user_branches'));
   assert.ok(pythonTests.includes('"0009_user_branch_assignments.sql"'));
   assert.ok(pythonTests.includes('test_existing_and_new_users_receive_a_main_branch_assignment'));
+  const devices = read('cloud/migrations/0010_registered_devices.sql');
+  assert.ok(devices.includes('CREATE TABLE IF NOT EXISTS tenant_devices'));
+  assert.ok(devices.includes("CHECK (status IN ('pending', 'active', 'blocked'))"));
+  assert.ok(devices.includes('trg_tenant_devices_same_tenant_insert'));
+  assert.ok(pythonTests.includes('"0010_registered_devices.sql"'));
+  assert.ok(pythonTests.includes('test_registered_devices_are_company_scoped_and_owner_approval_status_is_enforced'));
 });
+test('device access is bound to a registered active device and owner controls company devices', () => {
+  const workerSource = read('cloud/src/worker.js');
+  const page = read('team.html');
+  const helper = read('cloud-device.js');
+  assert.ok(workerSource.includes('claims.device'), 'sessions must carry the registered device identity');
+  assert.ok(workerSource.includes('WHERE id=? AND tenant_id=? AND user_id=?'), 'device authorization must scope by device, company and user');
+  assert.ok(workerSource.includes('device.status!=="active"'), 'inactive devices must lose API access');
+  assert.ok(workerSource.includes('if(req.method==="GET"&&path==="/api/devices")'));
+  assert.ok(workerSource.includes('if(req.method==="PATCH"&&deviceIdMatch)'));
+  assert.ok(workerSource.includes('لا يمكن إيقاف الجهاز الذي تستخدمه حاليًا'));
+  for (const id of ['cloudDevicesPanel','cloudDevicesStatus','cloudDeviceRows']) {
+    assert.ok(page.includes('id="'+id+'"'), 'missing device management UI element '+id);
+  }
+  assert.ok(page.includes("'/api/devices'"));
+  assert.ok(page.includes("'/api/devices/'+encodeURIComponent(device.id)"));
+  assert.ok(page.includes('الموافقة والربط'));
+  assert.ok(helper.includes('hesabatak_device_id_v1'));
+  assert.ok(helper.includes('deviceId:currentId()'));
+  for (const pageName of ['index.html','operations.html','accounting.html','pos.html','production.html']) {
+    const html=read(pageName);
+    assert.ok(html.includes('<script src="cloud-device.js"></script>'), pageName+' must load device identity before cloud sign-in');
+  }
+});
+
 
 test('team page provides owner cloud branch management and explains current limits', () => {
   const page = read('team.html');
@@ -3770,7 +3800,7 @@ test('registration endpoint throttles repeated account creation by Cloudflare cl
  const makeRequest=()=>new Request('https://cloud.example/api/register',{
   method:'POST',
   headers:{'Content-Type':'application/json','CF-Connecting-IP':'198.51.100.20'},
-  body:JSON.stringify({companyName:'شركة اختبار',email:'owner@example.test',password:'A-long-safe-password-2026'})
+  body:JSON.stringify({companyName:'شركة اختبار',email:'owner@example.test',password:'A-long-safe-password-2026',deviceId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',deviceName:'جهاز اختبار',devicePlatform:'Windows',userAgent:'test-agent'})
  });
  for(let i=0;i<10;i++){
   const response=await worker.fetch(makeRequest(),env);

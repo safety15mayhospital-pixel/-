@@ -87,7 +87,36 @@ function refresh(){const products=db.products.map(p=>({value:p.sku,label:p.name+
 function addLine(sku='',qty='1'){const wrap=document.getElementById('recipeLines'),row=document.createElement('div');row.className='line';row.innerHTML='<select class="component">'+db.products.map(p=>'<option value="'+esc(p.sku)+'">'+esc(p.name)+' ('+esc(p.sku)+')</option>').join('')+'</select><input class="componentQty" type="number" min=".0001" step=".0001" value="'+esc(qty)+'" placeholder="كمية الخام للوحدة"><button type="button">حذف</button>';if(sku)row.querySelector('.component').value=sku;row.querySelector('button').onclick=()=>{row.remove();preview()};row.querySelectorAll('input,select').forEach(x=>x.onchange=preview);wrap.appendChild(row)}
 function recipeInputs(){return [...document.querySelectorAll('#recipeLines .line')].map(r=>({sku:r.querySelector('.component').value,qty:Number(r.querySelector('.componentQty').value)}))}
 function getRecipe(){return db.recipes.find(r=>r.finishedSku===document.getElementById('productionProduct').value)}
-function calculate(){const finishedSku=document.getElementById('productionProduct').value,qty=Number(document.getElementById('productionQty').value),waste=Number(document.getElementById('wastePercent').value),warehouseId=document.getElementById('productionWarehouse').value,r=getRecipe();if(!r)return {error:'لا توجد وصفة محفوظة لهذا المنتج.'};if(!(qty>0)||!Number.isFinite(qty)||!Number.isFinite(waste)||waste<0||waste>100)return {error:'أدخل كمية إنتاج ونسبة هالك صحيحتين.'};const lines=[];let totalMinor=0;for(const c of r.components){const p=product(c.sku),need=c.qty*qty*(1+waste/100);if(!p||p.sku===finishedSku)return {error:'الوصفة تحتوي على خامة غير صالحة.'};const unitCostMinor=window.HesabatakBranchContext.getWarehouseCostMinor(p,db,warehouseId);if(!Number.isSafeInteger(unitCostMinor)||unitCostMinor<=0)return {error:'لا توجد تكلفة موجبة ومعتمدة للخامة '+(p?.name||c.sku)+' في هذا الفرع؛ سجّل تكلفة أو مشتريات الفرع أولًا.'};if(!Number.isFinite(need)||need<=0)return {error:'كمية خامة غير صالحة: '+(p?.name||c.sku)};if(need>whQty(p,warehouseId)+1e-8)return {error:'الرصيد غير كافٍ من '+(p?.name||c.sku)+' في المخزن المحدد.'};const cost=Math.round(need*unitCostMinor);if(!Number.isSafeInteger(cost)||cost<0)return {error:'تكلفة خامة غير صالحة: '+p.name};totalMinor+=cost;if(!Number.isSafeInteger(totalMinor))return {error:'إجمالي تكلفة الإنتاج تجاوز النطاق المحاسبي المسموح.'};lines.push({sku:p.sku,name:p.name,qty:need,costMinor:cost,unitCostMinor})}if(!lines.length||totalMinor<=0)return {error:'لا يمكن إنتاج صنف دون تكلفة مخزون موجبة.'};const unitCostMinor=Math.round(totalMinor/qty);if(!Number.isSafeInteger(unitCostMinor)||unitCostMinor<=0)return {error:'تعذر حساب تكلفة وحدة إنتاج صالحة.'};return {finishedSku,qty,waste,warehouseId,recipe:r,lines,totalMinor,unitCostMinor}}
+function calculate(){
+ const finishedSku=document.getElementById('productionProduct').value,qty=Number(document.getElementById('productionQty').value),waste=Number(document.getElementById('wastePercent').value),warehouseId=document.getElementById('productionWarehouse').value,r=getRecipe();
+ if(!r)return {error:'لا توجد وصفة محفوظة لهذا المنتج.'};
+ if(!(qty>0)||!Number.isFinite(qty)||!Number.isFinite(waste)||waste<0||waste>100)return {error:'أدخل كمية إنتاج ونسبة هالك صحيحتين.'};
+ const required=new Map();
+ for(const component of r.components){
+  const p=product(component.sku),need=Number(component.qty)*qty*(1+waste/100);
+  if(!p||p.sku===finishedSku)return {error:'الوصفة تحتوي على خامة غير صالحة.'};
+  if(!Number.isFinite(need)||need<=0)return {error:'كمية خامة غير صالحة: '+(p?.name||component.sku)};
+  const current=required.get(p.sku)||{product:p,qty:0};
+  current.qty+=need;
+  if(!Number.isFinite(current.qty))return {error:'إجمالي كمية خامة غير صالح: '+p.name};
+  required.set(p.sku,current);
+ }
+ const lines=[];let totalMinor=0;
+ for(const {product:p,qty:need} of required.values()){
+  if(need>whQty(p,warehouseId)+1e-8)return {error:'الرصيد غير كافٍ من '+p.name+' في المخزن المحدد.'};
+  let costMinor;
+  try{costMinor=window.HesabatakBranchContext.getWarehouseCostForQuantityMinor(p,db,warehouseId,need)}
+  catch(error){return {error:error?.message||'تعذر حساب قيمة الخام بالقرش: '+p.name}}
+  if(!Number.isSafeInteger(costMinor)||costMinor<=0)return {error:'لا توجد تكلفة موجبة وصالحة للخامة '+p.name+' في هذا الفرع؛ سجّل تكلفة أو مشتريات الفرع أولًا.'};
+  totalMinor+=costMinor;
+  if(!Number.isSafeInteger(totalMinor))return {error:'إجمالي تكلفة الإنتاج تجاوز النطاق المحاسبي المسموح.'};
+  lines.push({sku:p.sku,name:p.name,qty:need,costMinor,unitCostMinor:Math.round(costMinor/need)});
+ }
+ if(!lines.length||totalMinor<=0)return {error:'لا يمكن إنتاج صنف دون تكلفة مخزون موجبة.'};
+ const unitCostMinor=Math.round(totalMinor/qty);
+ if(!Number.isSafeInteger(unitCostMinor)||unitCostMinor<=0)return {error:'تعذر حساب تكلفة وحدة إنتاج صالحة.'};
+ return {finishedSku,qty,waste,warehouseId,recipe:r,lines,totalMinor,unitCostMinor};
+}
 function preview(){const box=document.getElementById('productionPreview'),x=calculate();if(x.error){box.textContent=x.error;return}box.innerHTML='<b>الخامات المطلوبة:</b><ul>'+x.lines.map(l=>'<li>'+esc(l.name)+': '+fmt(l.qty)+' — تكلفة '+fmt(l.costMinor/100)+'</li>').join('')+'</ul><b>إجمالي تكلفة الإنتاج: '+fmt(x.totalMinor/100)+' | تكلفة الوحدة: '+fmt(x.unitCostMinor/100)+'</b>'}
 function validProductionDate(value){if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;const parsed=new Date(value+'T00:00:00Z');return Number.isFinite(parsed.getTime())&&parsed.toISOString().slice(0,10)===value}
 function journalPost(date,description,lines){const debit=lines.reduce((s,l)=>s+l.debitMinor,0),credit=lines.reduce((s,l)=>s+l.creditMinor,0);if(!validProductionDate(date)||!description||!Array.isArray(lines)||lines.length<2||!Number.isSafeInteger(debit)||!Number.isSafeInteger(credit)||debit<=0||debit!==credit||lines.some(l=>!Number.isSafeInteger(l.debitMinor)||l.debitMinor<0||!Number.isSafeInteger(l.creditMinor)||l.creditMinor<0||(l.debitMinor>0)===(l.creditMinor>0))||lines.some(l=>!(db.accounts||[]).some(a=>a.code===l.accountCode&&a.active!==false)))throw Error('تعذر إنشاء القيد؛ راجع التاريخ والحسابات وتوازن القيد والمبالغ.');const id=window.HesabatakBranchContext.nextScopedRecordId('JE',db.entries,6);if(db.entries.some(e=>e.id===id))throw Error('رقم القيد مستخدم بالفعل؛ راجع تسلسل القيود.');db.next=(db.next||1)+1;const entry={id,date,description,lines,status:'posted',branchCode:window.HesabatakBranchContext.getActiveCode()};db.entries.push(entry);return entry}

@@ -62,3 +62,74 @@ button.danger:hover,button.danger:focus-visible{
  .afs-sidebar-footer button:nth-child(2):before{content:"د"!important;font:800 13px "IBM Plex Sans Arabic",Tahoma,Arial!important}
 }
 @media(prefers-reduced-motion:reduce){.afs-tab-loading:before{animation:none}}
+
+/* Gentle, accessible interaction states across the Arabic workspace. */
+.afs-tab,
+.afs-sidebar-link,
+.afs-sidebar-group-toggle,
+.afs-browser-control,
+.afs-quick-add-trigger,
+button.primary,
+.btn.primary,
+.card,
+.panel{
+ transition:background-color .14s ease,border-color .14s ease,box-shadow .14s ease,transform .14s ease,opacity .14s ease;
+}
+.afs-tab-pane,
+.view.active,
+.section.active{
+ animation:afs-soft-enter .16s ease-out both;
+}
+@keyframes afs-soft-enter{
+ from{opacity:.94;transform:translateY(3px)}
+ to{opacity:1;transform:translateY(0)}
+}
+#hsmModuleHistoryPanel{
+ max-width:1100px!important;
+ padding:12px!important;
+}
+#hsmModuleHistoryPanel>h3{margin:0 0 7px!important}
+#hsmModuleHistoryPanel>p{margin:0 0 8px!important;line-height:1.55!important}
+#hsmModuleHistoryPanel .row{
+ display:flex!important;
+ flex-wrap:wrap!important;
+ align-items:center!important;
+ gap:7px!important;
+ min-width:0!important;
+}
+#hsmModuleHistoryPanel .row select{
+ flex:1 1 175px!important;
+ min-width:145px!important;
+ max-width:250px!important;
+}
+#hsmModuleHistoryPanel .row button{
+ flex:0 0 auto!important;
+ min-height:38px!important;
+ white-space:nowrap!important;
+}
+#hsmModuleHistoryPanel .row #hsmModuleHistoryStatus,
+#hsmModuleHistoryPanel .row #hsmCompanyDownloadStatus{
+ flex:1 1 100%!important;
+ min-width:0!important;
+ display:block!important;
+ white-space:normal!important;
+ overflow-wrap:anywhere!important;
+ line-height:1.6!important;
+ padding:2px 0!important;
+}
+.report-filters>.field{margin-bottom:0!important;min-width:0!important}
+.report-filters>button,
+.report-filters>.btn{
+ align-self:end!important;
+ min-height:40px!important;
+ margin:0!important;
+ white-space:nowrap!important;
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{
+  scroll-behavior:auto!important;
+  animation-duration:.01ms!important;
+  animation-iteration-count:1!important;
+  transition-duration:.01ms!important;
+ }
+}

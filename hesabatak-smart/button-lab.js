@@ -11,7 +11,7 @@
   var host = document.createElement('div');
   host.id = 'afs-button-lab-host';
   host.setAttribute('aria-label', 'فاحص أزرار الفتح سمارت');
-  host.style.cssText = 'all:initial;position:fixed;left:14px;bottom:14px;z-index:2147483000;direction:rtl;max-width:calc(100vw - 28px);';
+  host.style.cssText = 'all:initial;position:relative;display:block;width:fit-content;max-width:calc(100% - 28px);margin:18px 14px 12px auto;z-index:10;direction:rtl;';
   var root = host.attachShadow({ mode: 'open' });
 
   function loadState() {
@@ -97,7 +97,7 @@
     ':host{all:initial;color:#172536;font-family:"IBM Plex Sans Arabic",system-ui,Tahoma,Arial,sans-serif}',
     '*{box-sizing:border-box}',
     '.toggle{min-height:36px;border:0;border-radius:999px;background:#153b59;color:#fff;padding:8px 11px;font:700 11px "IBM Plex Sans Arabic",Tahoma,Arial;box-shadow:0 5px 18px #0003;cursor:pointer;white-space:nowrap}',
-    '.panel{position:absolute;left:0;bottom:46px;width:min(365px,calc(100vw - 28px));max-height:min(58vh,500px);overflow:auto;background:#fff;border:1px solid #c7d5e2;border-radius:14px;box-shadow:0 12px 36px #0004;margin:0;padding:12px;color:#172536}',
+    '.panel{position:static;width:min(365px,calc(100vw - 28px));max-height:min(58vh,500px);overflow:auto;background:#fff;border:1px solid #c7d5e2;border-radius:14px;box-shadow:0 12px 36px #0004;margin:0 0 9px;padding:12px;color:#172536}',
     '.panel[hidden]{display:none}',
     '.head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}',
     '.title{font-size:15px;font-weight:800}',
@@ -118,7 +118,7 @@
     '.item .good{color:#16633c}.item .bad{color:#a52828}.item .review{color:#94620a}',
     '.empty{font-size:12px;color:#7a8997;text-align:center;padding:15px 5px}',
     '.download{display:inline-block;margin:0 0 8px;background:#eef6ff}',
-    '@media(max-width:480px){.panel{width:min(340px,calc(100vw - 28px));max-height:52vh;left:0}.toggle{font-size:10px;padding:7px 9px}}',
+    '@media(max-width:480px){.panel{width:min(340px,calc(100vw - 28px));max-height:52vh}.toggle{font-size:10px;padding:7px 9px}}',
     '@media(prefers-reduced-motion:reduce){.panel,.toggle{transition:none!important}}',
     '.download[hidden]{display:none}',
     '@media(max-width:480px){.panel{max-height:65vh}}'

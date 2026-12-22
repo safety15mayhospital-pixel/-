@@ -87,3 +87,59 @@ test('quick movements are searchable and editable in place without generating a 
  assert.match(page,/state\.entries\.unshift\(\{id:crypto\.randomUUID\(\),\.\.\.payload\}\)/);
  assert.match(page,/entriesSearch.*addEventListener\('input',render\)/);
 });
+
+test('inventory exact-value engine is used by sales, cashier and stock-count journals',()=>{
+ const branch=read('branch-context.js');
+ const operations=read('operations.html');
+ const pos=read('pos.html');
+ assert.match(branch,/function getWarehouseCostForQuantityMinor\(/);
+ assert.match(branch,/function estimateWarehouseCostForQuantityMinor\(/);
+ assert.match(branch,/function setWarehouseQty\(/);
+ assert.match(operations,/getWarehouseCostForQuantityMinor\(x\.product,db,warehouseId,x\.qty\)/);
+ assert.match(operations,/estimateWarehouseCostForQuantityMinor\(p,db,warehouseId,Math\.abs\(diff\)\)/);
+ assert.match(pos,/getWarehouseCostForQuantityMinor\(p,db,warehouseId,qty\)/);
+ assert.match(pos,/line\.cogsMinor=nextCost-cost\.allocatedMinor/);
+});
+
+test('sidebar navigation uses semantic SVG icons instead of repeated first letters',()=>{
+ const shell=read('browser-shell-v2.js');
+ assert.match(shell,/function sidebarSvgIcon\(label\)/);
+ assert.match(shell,/icon\.innerHTML=sidebarSvgIcon\(group\.title\)/);
+ assert.match(shell,/itemIcon\.innerHTML=sidebarSvgIcon\(item\[0\]\)/);
+ assert.doesNotMatch(shell,/group\.title\.trim\(\)\.charAt\(0\)|item\[0\]\.trim\(\)\.charAt\(0\)/);
+ assert.match(shell,/section\.classList\.remove\('is-open'\)/);
+});
+
+test('button tester is in normal document flow and detects aria-expanded menu toggles',()=>{
+ const lab=read('button-lab.js');
+ assert.match(lab,/position:relative;display:block;width:fit-content/);
+ assert.match(lab,/\.panel\{position:static/);
+ assert.match(lab,/beforeExpanded: control\.getAttribute\('aria-expanded'\)/);
+ assert.match(lab,/control\.getAttribute\('aria-expanded'\) !== item\.beforeExpanded/);
+ assert.match(lab,/close\.innerHTML = '<svg/);
+});
+
+test('RTL selectors and cloud-history controls stay aligned without overlapping',()=>{
+ const quick=read('quick-add.js');
+ const history=read('module-history.mjs');
+ const layout=read('layout-compact-v4.css');
+ const interaction=read('interaction-fixes.css');
+ assert.match(quick,/flex-flow:row nowrap!important/);
+ assert.match(quick,/flex:0 0 40px!important/);
+ assert.match(history,/hsmModuleHistoryStatus/);
+ assert.match(history,/white-space:normal;overflow-wrap:anywhere/);
+ assert.match(layout,/flex-wrap:nowrap!important/);
+ assert.match(layout,/border-inline-start:0!important/);
+ assert.match(interaction,/\.report-filters>\.field\{margin-bottom:0!important/);
+ assert.match(interaction,/@media\(prefers-reduced-motion:reduce\)/);
+});
+
+test('dashboard dates and counts use consistent Arabic locale formatting',()=>{
+ const page=read('index.html');
+ assert.match(page,/function formatArabicCount\(value\)/);
+ assert.match(page,/function displayArabicDate\(value\)/);
+ assert.match(page,/formatArabicCount\(entries\.length\)/);
+ assert.match(page,/displayArabicDate\(from\)/);
+ assert.match(page,/displayArabicDate\(entry\.date\)/);
+ assert.match(page,/formatArabicCount\(state\.entries\.length\)/);
+});

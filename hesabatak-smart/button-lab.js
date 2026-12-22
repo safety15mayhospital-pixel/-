@@ -121,7 +121,7 @@
     '@media(max-width:480px){.panel{width:min(340px,calc(100vw - 28px));max-height:52vh}.toggle{font-size:10px;padding:7px 9px}}',
     '@media(prefers-reduced-motion:reduce){.panel,.toggle{transition:none!important}}',
     '.download[hidden]{display:none}',
-    '@media(max-width:480px){.panel{max-height:65vh}}'
+    '@media(max-width:480px){.panel{max-height:52vh}}'
   ].join('');
   root.appendChild(style);
 

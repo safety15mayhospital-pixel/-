@@ -292,3 +292,20 @@ html.afs-has-sidebar .mizan-sticky-nav{right:var(--afs-shell-width)!important}
  .afs-tabs-list{overflow-x:auto!important;overscroll-behavior-inline:contain!important}
  .afs-tabs-list>.afs-tab{max-width:none!important}
 }
+
+/* SVG quick-toolbar icons: consistent size and baseline in Arabic RTL. */
+.mizan-toolbar a .afs-toolbar-icon{
+ display:inline-flex!important;
+ align-items:center!important;
+ justify-content:center!important;
+ width:16px!important;
+ height:16px!important;
+ margin-inline-end:4px!important;
+ vertical-align:middle!important;
+ flex:0 0 16px!important;
+}
+.mizan-toolbar a .afs-toolbar-icon svg{
+ display:block!important;
+ width:14px!important;
+ height:14px!important;
+}

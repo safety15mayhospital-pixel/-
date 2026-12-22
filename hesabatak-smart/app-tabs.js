@@ -52,6 +52,15 @@ if(isEmbedded){
 }
 var nav=document.querySelector('.mizan-sticky-nav');
 if(!nav)return;
+function syncChromeHeight(){
+ var height=Math.ceil(nav.getBoundingClientRect().height||0);
+ if(height>0)document.documentElement.style.setProperty('--afs-header-height',height+'px');
+}
+syncChromeHeight();
+if(typeof ResizeObserver==='function'){
+ var chromeObserver=new ResizeObserver(syncChromeHeight);
+ chromeObserver.observe(nav);
+}else window.addEventListener('resize',syncChromeHeight);
 var toolbar=nav.querySelector('.mizan-toolbar');
 var strip=document.createElement('div');
 strip.className='afs-tabs-strip';

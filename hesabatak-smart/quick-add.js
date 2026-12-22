@@ -76,9 +76,9 @@
     const style = el('style');
     style.id = STYLE_ID;
     style.textContent = [
-      '.afs-quick-add-wrap{display:flex!important;align-items:stretch!important;gap:6px!important;width:100%!important;min-width:0!important}',
+      '.afs-quick-add-wrap{display:flex!important;flex-flow:row nowrap!important;align-items:center!important;gap:6px!important;width:100%!important;min-width:0!important;direction:rtl!important;}',
       '.afs-quick-add-wrap>select{flex:1 1 auto!important;min-width:0!important;width:100%!important}',
-      '.afs-quick-add-trigger{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:4px!important;flex:0 0 auto!important;min-width:39px!important;height:auto!important;padding:6px 10px!important;border:1px solid #9cc8e8!important;border-radius:9px!important;background:#eaf5ff!important;color:#1268a8!important;font-size:17px!important;font-weight:800!important;line-height:1!important;cursor:pointer!important;white-space:nowrap!important}',
+      '.afs-quick-add-trigger{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:4px!important;flex:0 0 40px!important;width:40px!important;min-width:40px!important;height:40px!important;min-height:40px!important;align-self:center!important;padding:6px!important;border:1px solid #9cc8e8!important;border-radius:9px!important;background:#eaf5ff!important;color:#1268a8!important;font-size:17px!important;font-weight:800!important;line-height:1!important;cursor:pointer!important;white-space:nowrap!important}',
       '.afs-quick-add-trigger:hover{background:#d9edff!important;border-color:#70addc!important}',
       '.afs-quick-add-trigger:focus-visible{outline:3px solid #8dc6f2!important;outline-offset:2px!important}',
       '.afs-quick-add-backdrop{position:fixed!important;inset:0!important;z-index:1000000!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:14px!important;background:rgba(12,28,48,.55)!important;backdrop-filter:blur(3px)!important}',

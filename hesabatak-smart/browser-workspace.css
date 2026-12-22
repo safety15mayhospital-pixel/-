@@ -1,4 +1,9 @@
 
+.afs-ui-icon{display:inline-block;width:18px;height:18px;flex:0 0 auto;vertical-align:middle}
+.afs-suggestion-icon .afs-ui-icon{width:19px;height:19px}
+.afs-browser-control .afs-ui-icon{width:18px;height:18px}
+.afs-assistant-orb .afs-ui-icon{width:24px;height:24px}
+
 /* Al-Fateh Smart — interactive browser workspace */
 .mizan-sticky-nav .afs-tabs-strip{
   display:flex;align-items:center;gap:8px;min-height:44px;padding:5px 12px 6px;

@@ -31,8 +31,8 @@ table{width:100%;border-collapse:collapse;margin:10px 0}th,td{border:1px solid #
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="brand-identity-v2.css">
 <link rel="stylesheet" href="brand-identity-v3.css">
-<link rel="stylesheet" href="layout-compact-v2.css"><link rel="stylesheet" href="layout-compact-v3.css"><link rel="stylesheet" href="layout-compact-v4.css">
-<link rel="stylesheet" href="interaction-fixes.css?v=20261221-repair-2">
+<link rel="stylesheet" href="layout-compact-v2.css"><link rel="stylesheet" href="layout-compact-v3.css?v=20261221-layout-sidebar-1"><link rel="stylesheet" href="layout-compact-v4.css?v=20261222-rtl-layout-3">
+<link rel="stylesheet" href="interaction-fixes.css?v=20261222-interaction-1">
 <script>if(new URLSearchParams(location.search).has("afs-embedded"))document.documentElement.classList.add("afs-tab-embedded");</script>
 </head>
 <body>
@@ -50,7 +50,7 @@ table{width:100%;border-collapse:collapse;margin:10px 0}th,td{border:1px solid #
   <details><summary>مساعدة</summary><div class="mizan-drop"><a href="guide.html">دليل التشغيل والعمل على البرنامج</a><a href="modules.html">دليل الأقسام</a></div></details>
 </div>
 <div class="mizan-toolbar" aria-label="شريط الأدوات السريع">
-  <a href="index.html"><span>⌂</span> الرئيسية</a><a href="operations.html#products"><span>▦</span> صنف جديد</a><a href="accounting.html#journal"><span>▤</span> قيد يومية</a><a href="operations.html#doc"><span>▣</span> فاتورة بيع/شراء</a><a href="operations.html#vouchers"><span>⇄</span> قبض/صرف</a><a href="accounting.html#balance"><span>▥</span> التقارير</a><a href="guide.html"><span>؟</span> دليل التشغيل</a>
+  <a href="index.html"><span class="afs-toolbar-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7"/><path d="M5 9v12h14V9M9 21v-7h6v7"/></svg></span> الرئيسية</a><a href="operations.html#products"><span class="afs-toolbar-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span> صنف جديد</a><a href="accounting.html#journal"><span class="afs-toolbar-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span> قيد يومية</a><a href="operations.html#doc"><span class="afs-toolbar-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></span> فاتورة بيع/شراء</a><a href="operations.html#vouchers"><span class="afs-toolbar-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h15m-4-4 4 4-4 4M20 17H5m4 4-4-4 4-4"/></svg></span> قبض/صرف</a><a href="accounting.html#balance"><span class="afs-toolbar-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V4M4 20h17"/><path d="M7 16v-4h3v4M13 16V8h3v8M19 16v-6h2v6"/></svg></span> التقارير</a><a href="guide.html"><span class="afs-toolbar-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 1 1 4.2 2c-1.2.9-1.7 1.3-1.7 2.5M12 17h.01"/></svg></span> دليل التشغيل</a>
 </div></div>
 
 <main>
@@ -234,8 +234,8 @@ document.querySelectorAll('.mizan-menu details').forEach(item=>item.addEventList
  },true);
 })();
 </script>
-<script src="app-tabs.js?v=20261221-ui-repair-1"></script>
+<script src="app-tabs.js?v=20261221-ui-repair-2"></script>
 <script src="form-defaults.js?v=20261221-smart-inputs-1"></script>
-<script src="quick-add.js?v=20261221-context-quick-add-2"></script>
-<script src="button-lab.js?v=20261221-click-test-2"></script>
+<script src="quick-add.js?v=20261222-quick-add-nowrap-1"></script>
+<script src="button-lab.js?v=20261222-button-lab-dock-2"></script>
 </body></html>

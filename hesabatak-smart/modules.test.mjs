@@ -65,7 +65,7 @@ test('home dashboard reads the posted accounting ledger and respects the active 
   for (const id of ['accountingRecent', 'accountingSummary', 'incomeTotal', 'expenseTotal', 'netTotal', 'entryCount']) {
     assert.ok(html.includes('id="' + id + '"'), 'missing accounting dashboard element: ' + id);
   }
-  assert.ok(html.includes('src="branch-context.js"'), 'home page must load the branch context');
+  assert.ok(html.includes('src="branch-context.js?v=20261222-inventory-value-2"'), 'home page must load the branch context');
 });
 
 test('branch-scoped treasury balances exclude entries from other branches', () => {
@@ -969,10 +969,10 @@ test('open navigation menus close on any click except a menu title, on every pag
 
 test('sidebar shell assets are cache-busted when sidebar behavior changes', () => {
   const html = read('index.html');
-  assert.ok(html.includes('browser-shell-v2.js?v=20261221-shell-repair-1'), 'new sidebar behavior must bypass a previously cached shell script');
-  assert.ok(html.includes('layout-compact-v4.css?v=20261221-menu-labels-full-1'), 'complete menu labels must load without a stale stylesheet');
-  assert.ok(html.includes('app-tabs.js?v=20261221-ui-repair-1'), 'tab navigation should load the current version with the updated shell');
-  assert.ok(html.includes('browser-workspace.js?v=20261221-sidebar-persist-3'), 'workspace navigation should load the current version');
+  assert.ok(html.includes('browser-shell-v2.js?v=20261222-sidebar-svg-2'), 'new sidebar behavior must bypass a previously cached shell script');
+  assert.ok(html.includes('layout-compact-v4.css?v=20261222-rtl-layout-3'), 'complete menu labels must load without a stale stylesheet');
+  assert.ok(html.includes('app-tabs.js?v=20261221-ui-repair-2'), 'tab navigation should load the current version with the updated shell');
+  assert.ok(html.includes('browser-workspace.js?v=20261221-svg-icons-1'), 'workspace navigation should load the current version');
 });
 
 test('sidebar lists all operating pages in workflow order with explicit availability colors', () => {
@@ -1013,20 +1013,22 @@ test('sidebar lists all operating pages in workflow order with explicit availabi
 
 test('sidebar availability labels and asset versions are refreshed on the home shell', () => {
   const html = read('index.html');
-  assert.ok(html.includes('browser-shell-v2.js?v=20261221-shell-repair-1'));
-  assert.ok(html.includes('layout-compact-v4.css?v=20261221-menu-labels-full-1'));
+  assert.ok(html.includes('browser-shell-v2.js?v=20261222-sidebar-svg-2'));
+  assert.ok(html.includes('layout-compact-v4.css?v=20261222-rtl-layout-3'));
   const css = read('layout-compact-v4.css');
   assert.ok(css.includes('white-space:normal!important') && css.includes('text-overflow:clip!important'), 'menu names must wrap instead of being shortened');
   assert.ok(!css.includes('text-overflow:ellipsis!important'), 'menu names must not be cut off with an ellipsis');
   assert.ok(!css.includes('.afs-sidebar-children .afs-sidebar-item-label{display:none!important}'), 'tablet layouts must not hide page names');
 });
 
-test('sidebar branches stay open until another branch is opened', () => {
+test('sidebar branches can be collapsed and opening another closes the previous branch', () => {
   const shell = read('browser-shell-v2.js');
   const tabs = read('app-tabs.js');
   assert.ok(!tabs.includes("type:'afs-close-sidebar-branches'"), 'embedded-page clicks must not signal the sidebar to collapse');
   assert.ok(shell.includes('function closeSidebarBranches()'), 'sidebar needs a shared close-all helper');
-  assert.ok(shell.includes("if(section.classList.contains('is-open'))return;"), 'clicking the open branch must leave it open');
+  assert.ok(shell.includes("if(section.classList.contains('is-open')){"), 'clicking an open group should enter its collapse branch');
+  assert.ok(shell.includes("section.classList.remove('is-open')"), 'clicking the open group must collapse it');
+  assert.ok(shell.includes("heading.setAttribute('aria-expanded','false')"), 'the collapsed group must update its accessible expanded state');
   assert.ok(shell.includes('closeSidebarBranches();'), 'opening another branch must close the previous branch');
   assert.ok(!shell.includes('if(!sidebar.contains(event.target))closeSidebarBranches()'), 'outside clicks must not collapse the open branch');
   const sidebarClick = shell.indexOf("sidebar.addEventListener('click'");
@@ -1119,7 +1121,8 @@ test('sales and purchase returns validate quantities against the original invoic
 
 test('purchase returns reverse the original invoice price and post weighted-cost differences separately', () => {
   const html = read('operations.html');
-  assert.ok(html.includes("amountMinor=Math.round(qty*(item.netUnitPrice??item.unitPrice)*100)"), 'supplier balance reversal must use the original net invoice price');
+  assert.ok(html.includes('const sourceNetMinor=Number.isSafeInteger(item.netLineMinor)?item.netLineMinor:'), 'purchase return must start from the original net invoice line value');
+  assert.ok(html.includes('const amountMinor=Math.round(sourceNetMinor*(returned+qty)/Number(item.qty))-returnedAmountMinor'), 'partial returns must cumulatively reverse the original net invoice value without penny drift');
   assert.ok(html.includes("const varianceMinor=stockCostMinor-amountMinor"), 'inventory is removed at current weighted-average cost');
   assert.ok(html.includes("accountCode:'5290'"), 'the difference must be posted to the purchase-return cost variance account');
   assert.ok(html.includes("['5290','فروق تكلفة مرتجعات المشتريات','expense']"), 'the variance account must be available in the ledger');
@@ -1162,9 +1165,9 @@ test('failed cloud restore rolls back both local stores after a partial LocalSto
 
 test('failed sales or purchase return processing restores the pre-return local ledger snapshot', () => {
   const html = read('operations.html');
-  assert.ok(html.includes("async function saveReturn(){if(returnSaving)return;returnSaving=true;const submitButton=document.getElementById('saveReturn');submitButton.disabled=true;const before=JSON.stringify(db);try{"), 'return processing must snapshot the database before posting');
+  assert.match(html,/async function saveReturn\(\)\{\s*if\(returnSaving\)return;\s*returnSaving=true;[\s\S]*?const before=JSON\.stringify\(db\);\s*try\{/,'return processing must snapshot the database before posting');
   assert.ok(html.includes('rollbackLocal(before);') && html.includes('ledgerGuard.rollback(snapshot)'), 'a failed return must restore safely without overwriting a newer tab snapshot');
-  assert.ok(html.includes("render();returnOptions();alert(e.message)}finally{returnSaving=false;submitButton.disabled=false}}"), 'the page must refresh after rollback');
+  assert.match(html,/catch\(error\)\{\s*rollbackLocal\(before\);render\(\);returnOptions\(\);alert\(error\.message\);\s*\}finally\{\s*returnSaving=false;submitButton\.disabled=false;\s*\}/,'the page must refresh after rollback and always release the return lock');
 });
 
 test('cloud auto-sync polling starts after login and stops on logout or expired session', () => {
@@ -1207,8 +1210,8 @@ test('failed production and factory-cost postings restore inventory and ledger s
 
 test('failed POS checkout restores inventory, shift totals, and ledger snapshot', () => {
   const html = read('pos.html');
-  assert.ok(html.includes("async function checkout(){if(checkoutSaving)return;checkoutSaving=true;const submitButton=document.getElementById('checkout');submitButton.disabled=true;const beforeState=JSON.stringify(db);try{"), 'POS checkout must snapshot shared data before posting');
-  assert.ok(html.includes("}catch(e){rollbackLocal(beforeState);fill();msg(e.message)}finally{checkoutSaving=false;submitButton.disabled=false}}\nfunction printReceipt"), 'failed POS checkout must restore persisted and in-memory data');
+  assert.match(html,/async function checkout\(\)\{\s*if\(checkoutSaving\)return;\s*checkoutSaving=true;[\s\S]*?const beforeState=JSON\.stringify\(db\);\s*try\{/,'POS checkout must snapshot shared data before posting');
+  assert.match(html,/catch\(error\)\{\s*rollbackLocal\(beforeState\);fill\(\);msg\(error\.message\);\s*\}\s*finally\{\s*checkoutSaving=false;submitButton\.disabled=false;\s*\}\s*\}\s*function printReceipt/,'failed POS checkout must restore persisted and in-memory data');
 });
 
 test('failed voucher and treasury transfer postings restore the shared ledger snapshot', () => {
@@ -2489,15 +2492,16 @@ test('inventory valuation uses branch-specific average cost throughout operation
   assert.ok(branchContext.includes('function transferInventory('));
   assert.ok(branchContext.includes('function addBranchCostValue('));
 
-  assert.ok(operations.includes('getWarehouseCostMinor(x.product,db,warehouseId)'), 'sales COGS must use the invoice warehouse branch cost');
+  assert.ok(operations.includes('getWarehouseCostForQuantityMinor(x.product,db,warehouseId,x.qty)'), 'sales COGS must use the exact branch inventory value for the requested quantity');
   assert.ok(operations.includes('receiveInventory(product,db,order.warehouseId,line.qty,line.totalMinor)'), 'purchase receipts must update only their branch weighted average');
   assert.ok(operations.includes('transferInventory(p,db,from,to,qty)'), 'cross-branch transfers must move source cost into the destination average');
-  assert.ok(operations.includes('getWarehouseCostMinor(p,db,warehouseId)'), 'stock count valuation must use warehouse branch cost');
+  assert.ok(operations.includes('estimateWarehouseCostForQuantityMinor(p,db,warehouseId,Math.abs(diff))'), 'stock count journals must use the same exact value that will be added or removed from inventory');
 
-  assert.ok(pos.includes('getWarehouseCostMinor(p,db,warehouseId)'), 'POS cart cost snapshot must use the selected warehouse branch');
-  assert.ok(pos.includes('unitCostMinor:window.HesabatakBranchContext.getWarehouseCostMinor(product(x.sku),db,warehouseId)'), 'POS invoice must preserve historical branch unit cost');
+  assert.ok(pos.includes('getWarehouseCostForQuantityMinor(p,db,warehouseId,qty)'), 'POS COGS must use the exact selected-warehouse inventory value');
+  assert.ok(pos.includes('unitCostMinor:Math.round(item.cogsMinor/item.qty)'), 'POS invoice must preserve its pre-sale unit cost derived from allocated exact COGS');
 
-  assert.ok(production.includes('getWarehouseCostMinor(p,db,warehouseId)'), 'raw material costs must come from the production branch');
+  assert.ok(production.includes('getWarehouseCostForQuantityMinor(p,db,warehouseId,need)'), 'raw material costs must use the exact production-warehouse inventory value');
+  assert.ok(production.includes('setWhQty=(p,id,n)=>window.HesabatakBranchContext.setWarehouseQty(p,db,id,n)'), 'production consumption must decrement the exact branch inventory value');
   assert.ok(production.includes('receiveInventory(finished,db,x.warehouseId,x.qty,x.totalMinor)'), 'finished goods must receive their branch manufacturing cost');
   assert.ok(production.includes('addBranchCostValue(p,db,window.HesabatakBranchContext.codeForWarehouse(db,order.warehouseId),cost.amountMinor)'), 'factory cost allocation must update only the production branch');
 });
@@ -3284,7 +3288,7 @@ test('document references are normalized and duplicate invoice references are re
   assert.equal(helper('بيع', 'INV-101', rows), false);
   assert.ok(html.includes('if(invoiceSaving)return;invoiceSaving=true;'));
   assert.ok(html.includes('finally{invoiceSaving=false;submitButton.disabled=false}'));
-  assert.ok(html.includes('if(returnSaving)return;returnSaving=true;'));
+  assert.match(html,/if\(returnSaving\)return;\s*returnSaving=true;/);
   assert.ok(html.includes('if(voucherSaving)return;voucherSaving=true;'));
 });
 
@@ -3303,8 +3307,8 @@ test('POS checkout locks against repeated submit and generates branch-specific r
   assert.equal(nextReference([{ pos: true, ref: 'POS-SOUTH-000001' }], 'NORTH'), 'POS-NORTH-000001');
   assert.ok(html.includes("nextPOSReference(db.documents,window.HesabatakBranchContext.getActiveCode())"));
   assert.ok(html.includes("nextScopedRecordId('SHIFT',db.posSessions,5)"));
-  assert.ok(html.includes('if(checkoutSaving)return;checkoutSaving=true;'));
-  assert.ok(html.includes('finally{checkoutSaving=false;submitButton.disabled=false}'));
+  assert.match(html,/if\(checkoutSaving\)return;\s*checkoutSaving=true;/);
+  assert.match(html,/finally\{\s*checkoutSaving=false;submitButton\.disabled=false;\s*\}/);
 });
 
 
@@ -3376,7 +3380,8 @@ test('CRM, sales and purchasing record lookups remain within the active branch',
 
 test('returns and purchase receipts cannot modify inventory in another branch warehouse', () => {
   const operations = read('operations.html');
-  assert.ok(operations.includes("const branchWarehouses=window.HesabatakBranchContext.visibleWarehouseList(db),warehouseId=doc.warehouseId||branchWarehouses[0]?.id"));
+  assert.ok(operations.includes('const branchWarehouses=window.HesabatakBranchContext.visibleWarehouseList(db);'));
+  assert.ok(operations.includes('const warehouseId=doc.warehouseId||branchWarehouses[0]?.id;'));
   assert.ok(operations.includes("!branchWarehouses.some(warehouse=>warehouse.id===warehouseId)"));
   assert.ok(operations.includes("!window.HesabatakBranchContext.visibleWarehouseList(db).some(warehouse=>warehouse.id===order.warehouseId)"));
 });
@@ -4161,7 +4166,7 @@ test('contextual quick-add buttons are attached to entity selectors across the a
   const pages = ['index.html', 'operations.html', 'accounting.html', 'pos.html', 'production.html', 'team.html', 'modules.html', 'guide.html'];
   for (const page of pages) {
     const html = read(page);
-    assert.ok(html.includes('quick-add.js?v=20261221-context-quick-add-2'), page + ' must load contextual quick add');
+    assert.ok(html.includes('quick-add.js?v=20261222-quick-add-nowrap-1'), page + ' must load contextual quick add');
   }
   const helper = read('quick-add.js');
   for (const id of [

@@ -54,6 +54,48 @@
     return groups;
   }
 
+  function filterGroups(groups, filters = {}) {
+    const query = String(filters.query ?? '').normalize('NFKC').toLocaleLowerCase().trim();
+    const fromDate = String(filters.fromDate ?? '').trim();
+    const toDate = String(filters.toDate ?? '').trim();
+
+    return (Array.isArray(groups) ? groups : []).map(group => {
+      const rows = Array.isArray(group?.rows) ? group.rows : [];
+      const matchedRows = rows.filter(row => {
+        const itemText = Array.isArray(row?.items)
+          ? row.items.map(item => [item?.name, item?.sku, item?.barcode].filter(Boolean).join(' ')).join(' ')
+          : '';
+        const haystack = [row?.ref, row?.entryId, row?.party, row?.productName, itemText, row?.date]
+          .filter(Boolean).join(' ').normalize('NFKC').toLocaleLowerCase();
+        const date = String(row?.date ?? '');
+        if (query && !haystack.includes(query)) return false;
+        if (fromDate && (!date || date < fromDate)) return false;
+        if (toDate && (!date || date > toDate)) return false;
+        return true;
+      });
+
+      let matchedTotalMinor = 0;
+      let matchedValid = true;
+      for (const row of matchedRows) {
+        const amount = Number(row?.totalMinor);
+        if (!Number.isSafeInteger(amount) || amount < 0) {
+          matchedValid = false;
+          continue;
+        }
+        matchedTotalMinor += amount;
+        if (!Number.isSafeInteger(matchedTotalMinor)) matchedValid = false;
+      }
+
+      return {
+        ...group,
+        matchedRows,
+        matchedCount: matchedRows.length,
+        matchedValid,
+        matchedTotalMinor: matchedValid ? matchedTotalMinor : null
+      };
+    });
+  }
+
   function parseMoneyToMinor(value) {
     let input = String(value ?? '').trim();
     if (!input) return null;
@@ -104,6 +146,7 @@
 
   globalThis.HesabatakSalesReview = Object.freeze({
     buildGroups,
+    filterGroups,
     parseMoneyToMinor,
     isMatched
   });

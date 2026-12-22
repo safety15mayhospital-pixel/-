@@ -8,7 +8,7 @@
 <style id="afs-modern-font">html,body,button,input,select,textarea,table{font-family:"IBM Plex Sans Arabic",Tahoma,Arial,sans-serif!important}button,input,select,textarea{font-weight:500}h1,h2,h3,h4,strong,th{font-weight:600}</style>
 
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#14213e"><title>الفتح سمارت | نظام الإدارة والحسابات</title><meta name="description" content="الفتح سمارت من شركة الفتح للأنظمة الذكية: نظام إدارة الحسابات والمبيعات والمشتريات والمخازن والكاشير والتصنيع."><script src="local-ledger-guard.js"></script><script src="branch-context.js"></script><script src="ledger-store.js?v=20261221-ledger-store-4"></script>
+<meta name="theme-color" content="#14213e"><title>الفتح سمارت | نظام الإدارة والحسابات</title><meta name="description" content="الفتح سمارت من شركة الفتح للأنظمة الذكية: نظام إدارة الحسابات والمبيعات والمشتريات والمخازن والكاشير والتصنيع."><script src="local-ledger-guard.js"></script><script src="branch-context.js?v=20261222-inventory-value-2"></script><script src="ledger-store.js?v=20261221-ledger-store-4"></script>
 <style>
 :root{font-family:Tahoma,Arial,sans-serif;color:#172536;background:#f4f7fb}*{box-sizing:border-box}body{margin:0}.top{background:#102b46;color:#fff;padding:22px 5vw;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.brand{font-size:24px;font-weight:800}.sub{opacity:.8;font-size:13px;margin-top:5px}.wrap{max-width:1180px;margin:24px auto;padding:0 16px}.nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}.nav button,.btn{border:0;border-radius:10px;padding:11px 15px;background:#e4ebf3;color:#18324b;cursor:pointer;font-weight:700}.nav button.active,.primary{background:#1769aa;color:#fff}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.card,.panel{background:#fff;border:1px solid #e3eaf1;border-radius:15px;padding:17px;box-shadow:0 3px 12px #16324b0a}.metric{font-size:25px;font-weight:800;margin-top:10px}.muted{color:#68798a;font-size:13px}.cols{display:grid;grid-template-columns:1.2fr .8fr;gap:14px;margin-top:14px}.panel h2{font-size:17px;margin:0 0 15px}.form{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.field{display:flex;flex-direction:column;gap:6px}.field.full{grid-column:1/-1}input,select{width:100%;padding:11px;border:1px solid #ccd7e2;border-radius:9px;background:#fff;font:inherit}label{font-size:13px;color:#536779}table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:right;padding:11px 7px;border-bottom:1px solid #edf1f5}th{color:#617487;font-weight:700}.positive{color:#13804b}.negative{color:#bd4b3d}.hidden{display:none}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.notice{background:#fff7e5;border:1px solid #f2d99d;color:#765719;padding:12px;border-radius:10px;font-size:13px;margin-bottom:15px}.empty{text-align:center;padding:24px;color:#718196}.section{display:none}.section.active{display:block}.pill{padding:4px 8px;border-radius:20px;background:#edf4fa;font-size:11px}@media(max-width:800px){.grid{grid-template-columns:repeat(2,1fr)}.cols{grid-template-columns:1fr}}@media(max-width:460px){.grid{grid-template-columns:1fr 1fr}.form{grid-template-columns:1fr}.field.full{grid-column:auto}.metric{font-size:20px}}
 </style><style id="hesabatak-mizan-theme">
@@ -50,8 +50,8 @@ td,th{border-color:#eadcb7!important}
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="brand-identity-v2.css">
 <link rel="stylesheet" href="brand-identity-v3.css"><link rel="stylesheet" href="browser-workspace.css"><link rel="stylesheet" href="browser-shell.css">
-<link rel="stylesheet" href="layout-compact-v2.css"><link rel="stylesheet" href="layout-compact-v3.css"><link rel="stylesheet" href="layout-compact-v4.css?v=20261221-menu-labels-full-1">
-<link rel="stylesheet" href="interaction-fixes.css?v=20261221-repair-2">
+<link rel="stylesheet" href="layout-compact-v2.css"><link rel="stylesheet" href="layout-compact-v3.css?v=20261221-layout-sidebar-1"><link rel="stylesheet" href="layout-compact-v4.css?v=20261222-rtl-layout-3">
+<link rel="stylesheet" href="interaction-fixes.css?v=20261222-interaction-1">
 <script>if(new URLSearchParams(location.search).has("afs-embedded"))document.documentElement.classList.add("afs-tab-embedded");</script>
 </head>
 <body><div class="mizan-sticky-nav"><header class="top afs-app-header"><div class="afs-branding"><img class="afs-logo" src="brand-mark.svg" alt="شعار الفتح سمارت"><div><strong class="afs-title">الفتح سمارت</strong><div class="sub">نظام الإدارة والحسابات الذكي</div><div class="afs-company">من شركة الفتح للأنظمة الذكية</div></div></div></header><div class="mizan-menu" aria-label="القوائم الرئيسية">
@@ -68,7 +68,7 @@ td,th{border-color:#eadcb7!important}
   <details><summary>مساعدة</summary><div class="mizan-drop"><a href="guide.html">دليل التشغيل والعمل على البرنامج</a><a href="modules.html">دليل الأقسام</a></div></details>
 </div>
 <div class="mizan-toolbar" aria-label="شريط الأدوات السريع">
-  <a href="index.html"><span>⌂</span> الرئيسية</a><a href="operations.html#products"><span>▦</span> صنف جديد</a><a href="accounting.html#journal"><span>▤</span> قيد يومية</a><a href="operations.html#doc"><span>▣</span> فاتورة بيع/شراء</a><a href="operations.html#vouchers"><span>⇄</span> قبض/صرف</a><a href="accounting.html#balance"><span>▥</span> التقارير</a><a href="guide.html"><span>؟</span> دليل التشغيل</a>
+  <a href="index.html"><span class="afs-toolbar-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7"/><path d="M5 9v12h14V9M9 21v-7h6v7"/></svg></span> الرئيسية</a><a href="operations.html#products"><span class="afs-toolbar-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span> صنف جديد</a><a href="accounting.html#journal"><span class="afs-toolbar-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span> قيد يومية</a><a href="operations.html#doc"><span class="afs-toolbar-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></span> فاتورة بيع/شراء</a><a href="operations.html#vouchers"><span class="afs-toolbar-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h15m-4-4 4 4-4 4M20 17H5m4 4-4-4 4-4"/></svg></span> قبض/صرف</a><a href="accounting.html#balance"><span class="afs-toolbar-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V4M4 20h17"/><path d="M7 16v-4h3v4M13 16V8h3v8M19 16v-6h2v6"/></svg></span> التقارير</a><a href="guide.html"><span class="afs-toolbar-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 1 1 4.2 2c-1.2.9-1.7 1.3-1.7 2.5M12 17h.01"/></svg></span> دليل التشغيل</a>
 </div></div><div class="erp-main">
 
 <main class="wrap">
@@ -94,8 +94,8 @@ td,th{border-color:#eadcb7!important}
 <div class="field"><label>المبلغ</label><input id="amount" type="number" min="0.01" step="0.01" required></div>
 <div class="field"><label>التصنيف</label><select id="category"><option>مبيعات</option><option>مشتريات</option><option>رواتب</option><option>إيجار</option><option>مرافق</option><option>خدمات</option><option>أخرى</option></select></div>
 <div class="field"><label>العميل أو المورد (اختياري)</label><input id="party" placeholder="اسم العميل أو المورد"></div>
-<div class="field full"><button class="btn primary" type="submit">حفظ الحركة</button></div></form></div>
-<div class="panel" style="margin-top:14px"><h2>سجل الحركات</h2><div id="entriesTable"></div><div class="actions"><button class="btn" id="export">تصدير CSV</button></div></div>
+<div class="field full"><button class="btn primary" type="submit">حفظ الحركة</button><button class="btn" type="button" id="cancelEntryEdit" hidden>إلغاء التعديل</button></div></form></div>
+<div class="panel" style="margin-top:14px"><h2>سجل الحركات</h2><div class="field"><label for="entriesSearch">بحث في البيان والتاريخ والتصنيف والعميل أو المورد والنوع</label><input id="entriesSearch" type="search" placeholder="اكتب كلمة للبحث في سجل الحركات"></div><div id="entriesTable"></div><div class="actions"><button class="btn" id="export">تصدير CSV</button></div></div>
 </section>
 <section id="parties" class="section"><div class="panel"><h2>العملاء والموردون</h2><form id="partyForm" class="form"><input id="partyOriginalName" type="hidden"><div class="field"><label>الاسم</label><input id="partyName" required></div><div class="field"><label>النوع</label><select id="partyType"><option>عميل</option><option>مورد</option><option>عميل ومورد</option></select></div><div class="field"><label>رقم الهاتف</label><input id="partyPhone"></div><div class="field"><label>ملاحظات</label><input id="partyNote"></div><div class="field full"><button class="btn primary" id="partySubmit">إضافة طرف</button></div></form><div id="partyTable" style="margin-top:18px"></div></div></section>
 <section id="reports" class="section"><div class="panel"><h2>تقرير الحركات السريعة للفترة</h2><div class="form"><div class="field"><label>من</label><input type="date" id="from"></div><div class="field"><label>إلى</label><input type="date" id="to"></div></div><div class="actions"><button class="btn primary" id="runReport">عرض التقرير</button></div><div id="reportResult" style="margin-top:15px"></div></div></section>
@@ -126,8 +126,70 @@ function localISODate(date = new Date()) {
  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
  return local.toISOString().slice(0, 10);
 }
+function formatArabicCount(value) {
+ return new Intl.NumberFormat('ar-EG',{maximumFractionDigits:0}).format(Number(value)||0);
+}
+function displayArabicDate(value) {
+ const match=String(value||'').match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+ if(!match)return String(value||'—');
+ const date=new Date(Number(match[1]),Number(match[2])-1,Number(match[3]));
+ if(Number.isNaN(date.getTime()))return String(value);
+ return new Intl.DateTimeFormat('ar-EG',{day:'numeric',month:'long',year:'numeric'}).format(date);
+}
+
 document.getElementById('date').value=localISODate();
-document.getElementById('entryForm').onsubmit=e=>{e.preventDefault();const amount=Number(document.getElementById('amount').value);if(!(amount>0))return;state.entries.unshift({id:crypto.randomUUID(),type:document.getElementById('type').value,date:document.getElementById('date').value,description:document.getElementById('description').value.trim(),amount,category:document.getElementById('category').value,party:document.getElementById('party').value.trim()});if(!save())return;e.target.reset();document.getElementById('date').value=localISODate();};
+let editingEntryId=null;
+function cancelEntryEdit(){
+ editingEntryId=null;
+ const form=document.getElementById('entryForm');
+ form.reset();
+ document.getElementById('date').value=localISODate();
+ const submit=form.querySelector('button[type="submit"]');
+ if(submit)submit.textContent='حفظ الحركة';
+ document.getElementById('cancelEntryEdit').hidden=true;
+ render();
+}
+function beginEntryEdit(id){
+ const entry=state.entries.find(row=>String(row.id)===String(id));
+ if(!entry)return;
+ editingEntryId=entry.id;
+ document.getElementById('type').value=entry.type||'expense';
+ document.getElementById('date').value=entry.date||localISODate();
+ document.getElementById('description').value=entry.description||'';
+ document.getElementById('amount').value=entry.amount??'';
+ document.getElementById('category').value=entry.category||'أخرى';
+ document.getElementById('party').value=entry.party||'';
+ const form=document.getElementById('entryForm');
+ const submit=form.querySelector('button[type="submit"]');
+ if(submit)submit.textContent='حفظ تعديل الحركة';
+ document.getElementById('cancelEntryEdit').hidden=false;
+ document.getElementById('description').focus();
+}
+
+document.getElementById('entryForm').onsubmit=e=>{
+ e.preventDefault();
+ const amount=Number(document.getElementById('amount').value);
+ const payload={type:document.getElementById('type').value,date:document.getElementById('date').value,description:document.getElementById('description').value.trim(),amount,category:document.getElementById('category').value,party:document.getElementById('party').value.trim()};
+ if(!(amount>0)||!Number.isFinite(amount)||!payload.description||!/^\d{4}-\d{2}-\d{2}$/.test(payload.date)){alert('راجع نوع الحركة والتاريخ والبيان والمبلغ.');return;}
+ if(editingEntryId!==null){
+  const existing=state.entries.find(row=>String(row.id)===String(editingEntryId));
+  if(!existing){alert('الحركة لم تعد موجودة. حدّث السجل ثم حاول مرة أخرى.');cancelEntryEdit();return;}
+  Object.assign(existing,payload);
+  if(!save())return;
+ }else{
+  state.entries.unshift({id:crypto.randomUUID(),...payload});
+  if(!save())return;
+ }
+ editingEntryId=null;
+ e.target.reset();
+ document.getElementById('date').value=localISODate();
+ const submit=e.target.querySelector('button[type="submit"]');
+ if(submit)submit.textContent='حفظ الحركة';
+ document.getElementById('cancelEntryEdit').hidden=true;
+ render();
+};
+document.getElementById('cancelEntryEdit').onclick=cancelEntryEdit;
+document.getElementById('entriesSearch').addEventListener('input',render);
 document.getElementById('partyForm').onsubmit=e=>{
  e.preventDefault();
  const payload={name:document.getElementById('partyName').value.trim(),kind:document.getElementById('partyType').value,phone:document.getElementById('partyPhone').value.trim(),note:document.getElementById('partyNote').value.trim()};
@@ -176,12 +238,15 @@ function table(rows,heads){if(!rows.length)return '<div class="empty">لا تو�
 function render(){
  const inc=state.entries.filter(x=>x.type==='income').reduce((s,x)=>s+x.amount,0);
  const out=state.entries.filter(x=>x.type==='expense').reduce((s,x)=>s+x.amount,0);
- const rows=state.entries.slice(0,8).map(x=>'<tr><td>'+esc(x.date)+'</td><td>'+esc(x.description)+'</td><td class="'+(x.type==='income'?'positive':'negative')+'">'+(x.type==='income'?'إيراد':'مصروف')+'</td><td>'+money(x.amount)+'</td></tr>');
+ const rows=state.entries.slice(0,8).map(x=>'<tr><td>'+esc(displayArabicDate(x.date))+'</td><td>'+esc(x.description)+'</td><td class="'+(x.type==='income'?'positive':'negative')+'">'+(x.type==='income'?'إيراد':'مصروف')+'</td><td>'+money(x.amount)+'</td></tr>');
  document.getElementById('quickRecent').innerHTML=table(rows,['التاريخ','البيان','النوع','المبلغ']);
- document.getElementById('quickSummary').innerHTML='<p>الإيرادات السريعة: <b class="positive">'+money(inc)+'</b></p><p>المصروفات السريعة: <b class="negative">'+money(out)+'</b></p><p>عدد الحركات: <b>'+state.entries.length+'</b></p><hr><p>الصافي: <b>'+money(inc-out)+'</b></p>';
- document.getElementById('entriesTable').innerHTML=table(state.entries.map(x=>'<tr><td>'+esc(x.date)+'</td><td>'+esc(x.description)+'</td><td>'+esc(x.category)+'</td><td>'+esc(x.party)+'</td><td class="'+(x.type==='income'?'positive':'negative')+'">'+money(x.amount)+'</td><td><button class="btn" data-del="'+x.id+'">حذف</button></td></tr>'),['التاريخ','البيان','التصنيف','العميل / المورد','المبلغ','إجراء']);
+ document.getElementById('quickSummary').innerHTML='<p>الإيرادات السريعة: <b class="positive">'+money(inc)+'</b></p><p>المصروفات السريعة: <b class="negative">'+money(out)+'</b></p><p>عدد الحركات: <b>'+formatArabicCount(state.entries.length)+'</b></p><hr><p>الصافي: <b>'+money(inc-out)+'</b></p>';
+ const query=String(document.getElementById('entriesSearch')?.value||'').normalize('NFKC').toLocaleLowerCase().trim();
+ const visibleEntries=state.entries.filter(x=>!query||[x.description,x.date,x.category,x.party,x.type,x.type==='income'?'إيراد':'مصروف'].some(v=>String(v??'').normalize('NFKC').toLocaleLowerCase().includes(query)));
+ document.getElementById('entriesTable').innerHTML=table(visibleEntries.map(x=>'<tr><td>'+esc(displayArabicDate(x.date))+'</td><td>'+esc(x.description)+'</td><td>'+esc(x.category)+'</td><td>'+esc(x.party)+'</td><td class="'+(x.type==='income'?'positive':'negative')+'">'+money(x.amount)+'</td><td><button class="btn" data-edit-entry="'+esc(x.id)+'">تعديل</button> <button class="btn" data-del="'+esc(x.id)+'">حذف</button></td></tr>'),['التاريخ','البيان','التصنيف','العميل / المورد','المبلغ','إجراء']);
  renderPartyDirectory();
- document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('حذف الحركة المحددة؟')){state.entries=state.entries.filter(x=>x.id!==b.dataset.del);save()}});
+ document.querySelectorAll('[data-edit-entry]').forEach(b=>b.onclick=()=>beginEntryEdit(b.dataset.editEntry));
+ document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('حذف الحركة المحددة؟')){if(String(editingEntryId)===String(b.dataset.del))editingEntryId=null;state.entries=state.entries.filter(x=>x.id!==b.dataset.del);save()}});
 }
 const ACCOUNTING_KEY='hesabatak_double_entry_v1';
 function renderAccountingDashboard(){
@@ -190,7 +255,7 @@ function renderAccountingDashboard(){
  const recentHost=document.getElementById('accountingRecent'),summaryHost=document.getElementById('accountingSummary');
  const valid=ledger&&Array.isArray(ledger.accounts)&&Array.isArray(ledger.entries);
  if(!valid){
-  ['incomeTotal','expenseTotal','netTotal','entryCount'].forEach(id=>document.getElementById(id).textContent=id==='entryCount'?'0':'0.00');
+  ['incomeTotal','expenseTotal','netTotal','entryCount'].forEach(id=>document.getElementById(id).textContent=id==='entryCount'?formatArabicCount(0):'٠٫٠٠');
   recentHost.innerHTML='<div class="empty">لا توجد بيانات دفتر محاسبي صالحة على هذا الجهاز حتى الآن.</div>';
   summaryHost.innerHTML='<p>ابدأ بإضافة قيد يومية أو فاتورة من أقسام البرنامج.</p>';
   return;
@@ -212,15 +277,15 @@ function renderAccountingDashboard(){
  document.getElementById('incomeTotal').textContent=money(revenue/100);
  document.getElementById('expenseTotal').textContent=money(expense/100);
  document.getElementById('netTotal').textContent=money(net/100);
- document.getElementById('entryCount').textContent=entries.length;
- const rows=entries.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(b.id||'').localeCompare(String(a.id||''))).slice(0,8).map(entry=>'<tr><td>'+esc(entry.date||'')+'</td><td>'+esc(entry.id||'')+'</td><td>'+esc(entry.description||'')+'</td></tr>');
+ document.getElementById('entryCount').textContent=formatArabicCount(entries.length);
+ const rows=entries.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(b.id||'').localeCompare(String(a.id||''))).slice(0,8).map(entry=>'<tr><td>'+esc(displayArabicDate(entry.date))+'</td><td>'+esc(entry.id||'')+'</td><td>'+esc(entry.description||'')+'</td></tr>');
  recentHost.innerHTML=table(rows,['التاريخ','رقم القيد','البيان']);
  const branch=window.HesabatakBranchContext?.getActive?.();
  const branchName=branch?.name||(window.HesabatakBranchContext?.getActiveCode?.()==='ALL'?'كل الفروع':'الفرع الرئيسي');
- summaryHost.innerHTML='<p>الفترة: <b>'+from+'</b> إلى <b>'+today+'</b></p><p>الفرع: <b>'+esc(branchName)+'</b></p><p>إجمالي الإيرادات: <b class="positive">'+money(revenue/100)+'</b></p><p>إجمالي المصروفات: <b class="negative">'+money(expense/100)+'</b></p><p>صافي النتيجة: <b>'+money(net/100)+'</b></p>';
+ summaryHost.innerHTML='<p>الفترة: <b>'+displayArabicDate(from)+'</b> إلى <b>'+displayArabicDate(today)+'</b></p><p>الفرع: <b>'+esc(branchName)+'</b></p><p>إجمالي الإيرادات: <b class="positive">'+money(revenue/100)+'</b></p><p>إجمالي المصروفات: <b class="negative">'+money(expense/100)+'</b></p><p>صافي النتيجة: <b>'+money(net/100)+'</b></p>';
 }
 
-document.getElementById('runReport').onclick=()=>{const a=document.getElementById('from').value,b=document.getElementById('to').value;const list=state.entries.filter(x=>(!a||x.date>=a)&&(!b||x.date<=b));const inc=list.filter(x=>x.type==='income').reduce((s,x)=>s+x.amount,0),out=list.filter(x=>x.type==='expense').reduce((s,x)=>s+x.amount,0);document.getElementById('reportResult').innerHTML='<h3>نتيجة الفترة</h3><p>عدد الحركات: '+list.length+'</p><p>الإيرادات: '+money(inc)+'</p><p>المصروفات: '+money(out)+'</p><p><b>الصافي: '+money(inc-out)+'</b></p>';};
+document.getElementById('runReport').onclick=()=>{const a=document.getElementById('from').value,b=document.getElementById('to').value;const list=state.entries.filter(x=>(!a||x.date>=a)&&(!b||x.date<=b));const inc=list.filter(x=>x.type==='income').reduce((s,x)=>s+x.amount,0),out=list.filter(x=>x.type==='expense').reduce((s,x)=>s+x.amount,0);document.getElementById('reportResult').innerHTML='<h3>نتيجة الفترة</h3><p>عدد الحركات: '+formatArabicCount(list.length)+'</p><p>الإيرادات: '+money(inc)+'</p><p>المصروفات: '+money(out)+'</p><p><b>الصافي: '+money(inc-out)+'</b></p>';};
 document.getElementById('export').onclick=()=>{const lines=[['التاريخ','النوع','البيان','التصنيف','العميل / المورد','المبلغ'],...state.entries.map(x=>[x.date,x.type,x.description,x.category,x.party,x.amount])];const csv='\ufeff'+lines.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='hesabatak-smart.csv';a.click();URL.revokeObjectURL(url);};
 window.addEventListener('storage',event=>{
  if(event.key==='hesabatak_double_entry_v1'){renderPartyDirectory();return;}
@@ -265,8 +330,8 @@ window.addEventListener('afs-branch-change',renderAccountingDashboard);
  },true);
 })();
 </script>
-<script src="app-tabs.js?v=20261221-ui-repair-1"></script><script src="browser-workspace.js?v=20261221-sidebar-persist-3"></script><script src="browser-shell-v2.js?v=20261221-shell-repair-1"></script>
+<script src="app-tabs.js?v=20261221-ui-repair-2"></script><script src="browser-workspace.js?v=20261221-svg-icons-1"></script><script src="browser-shell-v2.js?v=20261222-sidebar-svg-2"></script>
 <script src="form-defaults.js?v=20261221-smart-inputs-1"></script>
-<script src="quick-add.js?v=20261221-context-quick-add-2"></script>
-<script src="button-lab.js?v=20261221-click-test-2"></script>
+<script src="quick-add.js?v=20261222-quick-add-nowrap-1"></script>
+<script src="button-lab.js?v=20261222-button-lab-dock-2"></script>
 </body></html>

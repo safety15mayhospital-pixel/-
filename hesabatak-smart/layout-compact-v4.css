@@ -245,3 +245,74 @@ body{padding-top:0!important}
  .afs-mobile-menu-open .afs-sidebar-children .afs-nav-status:before{display:inline-block!important}
  .afs-mobile-menu-open .afs-sidebar-children .afs-sidebar-item-label{display:block!important}
 }
+
+/* Only reserve a right-side rail when browser-shell-v2 actually mounted it. */
+html:not(.afs-has-sidebar) .afs-tabs-stage{margin-right:0!important}
+html:not(.afs-has-sidebar) .mizan-sticky-nav{right:0!important}
+html.afs-has-sidebar .afs-tabs-stage{margin-right:var(--afs-shell-width)!important}
+html.afs-has-sidebar .mizan-sticky-nav{right:var(--afs-shell-width)!important}
+
+/* Refined Arabic RTL workspace spacing and non-wrapping primary tabs. */
+.mizan-sticky-nav>.afs-tabs-strip{
+ flex-wrap:nowrap!important;
+ white-space:nowrap!important;
+ min-width:0!important;
+}
+.afs-tabs-list{
+ flex-wrap:nowrap!important;
+ white-space:nowrap!important;
+ min-width:0!important;
+ overflow-x:auto!important;
+ overflow-y:hidden!important;
+}
+.afs-tabs-list>.afs-tab{
+ flex:0 0 auto!important;
+ white-space:nowrap!important;
+}
+.afs-tabs-list>.afs-tab .afs-tab-label{
+ white-space:nowrap!important;
+}
+.afs-sidebar-icon{
+ display:inline-flex!important;
+ align-items:center!important;
+ justify-content:center!important;
+ flex:0 0 20px!important;
+}
+.afs-sidebar-icon svg{
+ display:block!important;
+ width:16px!important;
+ height:16px!important;
+}
+.mizan-sticky-nav>.afs-app-header .afs-hero-extra{
+ border-inline-start:0!important;
+ border-inline-end:0!important;
+}
+@media(max-width:620px){
+ .mizan-sticky-nav>.afs-tabs-strip{overflow:hidden!important}
+ .afs-tabs-list{overflow-x:auto!important;overscroll-behavior-inline:contain!important}
+ .afs-tabs-list>.afs-tab{max-width:none!important}
+}
+
+/* SVG quick-toolbar icons: consistent size and baseline in Arabic RTL. */
+.mizan-toolbar a .afs-toolbar-icon{
+ display:inline-flex!important;
+ align-items:center!important;
+ justify-content:center!important;
+ width:16px!important;
+ height:16px!important;
+ margin-inline-end:4px!important;
+ vertical-align:middle!important;
+ flex:0 0 16px!important;
+}
+.mizan-toolbar a .afs-toolbar-icon svg{
+ display:block!important;
+ width:14px!important;
+ height:14px!important;
+}
+.mizan-sticky-nav>.afs-app-header .afs-hero-extra{
+ border:0!important;
+ margin-inline-start:0!important;
+ padding-inline-start:0!important;
+ box-shadow:none!important;
+}
+.mizan-sticky-nav>.afs-app-header:after{display:none!important;content:none!important}

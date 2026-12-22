@@ -24,6 +24,15 @@ var toggle=document.createElement('button');
 toggle.type='button';toggle.className='afs-sidebar-toggle';toggle.textContent='';toggle.setAttribute('aria-label','فتح القائمة');
 header.appendChild(toggle);
 
+
+function assistantSvgIcon(name){
+ var paths={
+  sparkles:'<path d="m12 3 1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6L12 3z"/><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/>',
+  search:'<circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/>'
+ };
+ return '<svg class="afs-ui-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(paths[name]||paths.search)+'</svg>';
+}
+
 var groups=[
  {title:'الرئيسية والإدارة اليومية',icon:'⌂',open:true,items:[
   ['لوحة الرئيسية','index.html','⌂','ok'],
@@ -111,6 +120,34 @@ var groups=[
   ['دليل التشغيل والعمل','guide.html','؟','ok']
  ]}
 ];
+function sidebarSvgIcon(label){
+ var title=String(label||'');
+ var kind='grid';
+ if(/الرئيسية/.test(title))kind='home';
+ else if(/موظف|الموظفون|الفريق|الفروع|الحضور|الرواتب|عميل|الموردون|CRM|العملاء/.test(title))kind='users';
+ else if(/مخزن|المخازن|المخزون|الجرد|الأصناف|الباركود/.test(title))kind='warehouse';
+ else if(/فاتورة|المبيعات|المشتريات|المرتجعات|عروض الأسعار|أوامر البيع|أوامر الشراء|الاستلام/.test(title))kind='receipt';
+ else if(/قيود|الحسابات|المحاسبة|ميزان|الأستاذ|كشف الحساب|قائمة الدخل|المركز المالي|الأصول الثابتة/.test(title))kind='calculator';
+ else if(/الخزينة|البنوك|القبض|الصرف|الكاشير|نقاط البيع|الوردية/.test(title))kind='wallet';
+ else if(/التصنيع|الإنتاج|الوصفات|الخامات|التكاليف الصناعية/.test(title))kind='factory';
+ else if(/التقارير|المقارنة/.test(title))kind='chart';
+ else if(/الدليل|المساعدة/.test(title))kind='book';
+ else if(/النسخ|الإعدادات|المزامنة|النسخ الاحتياطي/.test(title))kind='settings';
+ var paths={
+  home:'<path d="m3 10 9-7 9 7"/><path d="M5 9v12h14V9M9 21v-7h6v7"/>',
+  users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  warehouse:'<path d="m3 8 9-5 9 5v12H3z"/><path d="M3 8h18M8 12h3v4H8zM14 12h3v4h-3z"/>',
+  receipt:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+  calculator:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 12h2m4 0h2M8 16h2m4 0h2"/>',
+  wallet:'<path d="M4 6.5A2.5 2.5 0 0 1 6.5 4H20v16H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3"/><path d="M3 8h17M15 13h5"/><circle cx="15" cy="13" r=".8"/>',
+  factory:'<path d="M3 21V10l6 3V9l6 4V6h3v15z"/><path d="M7 17h2m3 0h2m3 0h1M15 3h4"/>',
+  chart:'<path d="M4 20V4M4 20h17"/><path d="m7 15 4-4 3 2 5-7"/>',
+  book:'<path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v18H6.5A2.5 2.5 0 0 1 4 17.5z"/><path d="M4 16a3 3 0 0 1 3-3h13M8 6h8M8 9h8"/>',
+  settings:'<circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.8 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.8-1l-1.7.6-1.4-2.4L7 15a8 8 0 0 1 0-2l-1.3-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.8-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.8 1l1.7-.6 1.4 2.4L19 13a8 8 0 0 1 .4 2z"/>',
+  grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'
+ };
+ return '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+paths[kind]+'</svg>';
+}
 var sidebar=document.createElement('aside');sidebar.className='afs-app-sidebar';sidebar.setAttribute('aria-label','القائمة الرئيسية');
 var brand=document.createElement('div');brand.className='afs-sidebar-brand';
 var logo=document.createElement('img');logo.src='brand-mark.svg';logo.alt='شعار الفتح سمارت';
@@ -134,7 +171,7 @@ groups.forEach(function(group,index){
  heading.setAttribute('aria-expanded',group.open?'true':'false');
  heading.setAttribute('aria-controls',listId);
  heading.setAttribute('data-branch-toggle','');
- var icon=document.createElement('span');icon.className='afs-sidebar-icon';icon.textContent=group.title.trim().charAt(0);
+ var icon=document.createElement('span');icon.className='afs-sidebar-icon';icon.setAttribute('aria-hidden','true');icon.innerHTML=sidebarSvgIcon(group.title);
  var label=document.createElement('span');label.className='afs-sidebar-group-label';label.textContent=group.title;
  var chevron=document.createElement('span');chevron.className='afs-sidebar-chevron';chevron.setAttribute('aria-hidden','true');chevron.textContent='';
  heading.appendChild(icon);heading.appendChild(label);heading.appendChild(chevron);
@@ -147,13 +184,17 @@ groups.forEach(function(group,index){
   if(item[1])button.dataset.href=item[1];else{button.disabled=true;button.setAttribute('aria-disabled','true');button.classList.add('is-unavailable')}
   button.dataset.navname=item[0];button.dataset.status=itemStatus;
   button.title=item[0]+' — '+statusMeta[itemStatus].title+(item[1]?'':' — لا توجد صفحة تشغيلية لهذا العنصر');
-  var itemIcon=document.createElement('span');itemIcon.className='afs-sidebar-icon';itemIcon.textContent=item[0].trim().charAt(0);
+  var itemIcon=document.createElement('span');itemIcon.className='afs-sidebar-icon';itemIcon.setAttribute('aria-hidden','true');itemIcon.innerHTML=sidebarSvgIcon(item[0]);
   var itemLabel=document.createElement('span');itemLabel.className='afs-sidebar-item-label';itemLabel.textContent=item[0];
   var statusLabel=document.createElement('span');statusLabel.className='afs-nav-status is-'+itemStatus;statusLabel.textContent=statusMeta[itemStatus].label;
   button.appendChild(itemIcon);button.appendChild(itemLabel);button.appendChild(statusLabel);list.appendChild(button);
  });
  heading.addEventListener('click',function(){
-  if(section.classList.contains('is-open'))return;
+  if(section.classList.contains('is-open')){
+   section.classList.remove('is-open');
+   heading.setAttribute('aria-expanded','false');
+   return;
+  }
   closeSidebarBranches();
   section.classList.add('is-open');
   heading.setAttribute('aria-expanded','true');
@@ -246,6 +287,7 @@ footer.appendChild(cloudSettings);footer.appendChild(guide);footer.appendChild(s
 var overlay=document.createElement('div');overlay.className='afs-sidebar-overlay';
 overlay.addEventListener('click',function(){document.body.classList.remove('afs-mobile-menu-open')});
 document.body.appendChild(overlay);document.body.appendChild(sidebar);
+document.documentElement.classList.add('afs-has-sidebar');
 toggle.addEventListener('click',function(){document.body.classList.toggle('afs-mobile-menu-open')});
 sidebar.addEventListener('click',function(event){
  var item=event.target.closest('[data-href]');if(!item)return;
@@ -299,9 +341,9 @@ if(home){
  chart.innerHTML='<h2>أداء المبيعات خلال آخر 12 شهر</h2><div class="afs-panel-subtitle">من القيود المحاسبية المرحلة فقط</div><div class="afs-sales-chart" id="afsSalesChart"></div>';
  var assistant=document.createElement('div');assistant.className='afs-dashboard-panel afs-assistant-panel';
  assistant.innerHTML=
-  '<div class="afs-assistant-heading"><div class="afs-assistant-orb">✧</div><div><h2>المساعد الذكي</h2><small>وصول سريع لأقسام وبيانات البرنامج</small></div></div>'+
+  '<div class="afs-assistant-heading"><div class="afs-assistant-orb" aria-hidden="true">'+assistantSvgIcon('sparkles')+'</div><div><h2>المساعد الذكي</h2><small>وصول سريع لأقسام وبيانات البرنامج</small></div></div>'+
   '<div class="afs-assistant-message">أهلاً بك في الفتح سمارت 👋<br>اكتب اسم القسم أو العملية التي تريد الوصول إليها.</div>'+
-  '<form class="afs-assistant-form"><input type="text" placeholder="مثال: فاتورة بيع، عميل، المخزون..." aria-label="بحث سريع"><button type="submit" aria-label="بحث">➜</button></form>'+
+  '<form class="afs-assistant-form"><input type="text" placeholder="مثال: فاتورة بيع، عميل، المخزون..." aria-label="بحث سريع"><button type="submit" aria-label="بحث">'+assistantSvgIcon('search')+'</button></form>'+
   '<div class="afs-assistant-shortcuts">'+
    '<button type="button" data-quick="operations.html#doc">فاتورة جديدة</button>'+
    '<button type="button" data-quick="operations.html#parties">بحث عن عميل</button>'+

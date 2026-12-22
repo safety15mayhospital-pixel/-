@@ -143,3 +143,12 @@ test('dashboard dates and counts use consistent Arabic locale formatting',()=>{
  assert.match(page,/displayArabicDate\(entry\.date\)/);
  assert.match(page,/formatArabicCount\(state\.entries\.length\)/);
 });
+
+test('production valuation consumes unique raw materials using exact branch inventory cents',()=>{
+ const page=read('production.html');
+ assert.match(page,/const required=new Map\(\)/);
+ assert.match(page,/current\.qty\+=need/);
+ assert.match(page,/getWarehouseCostForQuantityMinor\(p,db,warehouseId,need\)/);
+ assert.match(page,/setWhQty\(p,x\.warehouseId,whQty\(p,x\.warehouseId\)-l\.qty\)/);
+ assert.match(page,/validProductionDate\(productionDate\)/);
+});

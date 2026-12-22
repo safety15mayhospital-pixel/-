@@ -210,7 +210,7 @@ async function checkout(){
   }
   const ref=nextPOSReference(db.documents,window.HesabatakBranchContext.getActiveCode());
   const doc={pos:true,type:'بيع',settlement:payment==='bank'?'bank':'cash',paymentMethod:payment,date,party:customer||'عميل نقدي',warehouseId,
-   items:items.map(item=>({...item,unitCostMinor:window.HesabatakBranchContext.getWarehouseCostMinor(product(item.sku),db,warehouseId)})),
+   items:items.map(item=>({...item,unitCostMinor:Math.round(item.cogsMinor/item.qty)})),
    grossMinor:t.gross,discountPercent:pct,discountMinor:t.discount,totalMinor:t.net,qty:items.reduce((sum,item)=>sum+item.qty,0),
    productName:items.map(item=>item.name).join('، '),sku:items.length===1?items[0].sku:null,ref,entryId:entry.id,cogsEntryId:cogsEntry.id,cogsMinor:cogs,posSessionId:shift.id};
   db.documents.push(doc);

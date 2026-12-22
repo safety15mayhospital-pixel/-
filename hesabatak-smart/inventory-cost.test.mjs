@@ -138,3 +138,30 @@ test('التحويل بين فرعين ينقل قيمة المخزون الدق
   assert.equal(api.getInventoryValueMinor(db.products[0], db, 'MAIN'), 28000);
   assert.equal(api.getInventoryValueMinor(db.products[0], db, 'OTHER'), 7000);
 });
+
+test('تسوية الجرد تستخدم نفس قيمة القرش التي يضيفها أو يخصمها المخزون', () => {
+  const api = createContext();
+  const db = cameraLedger();
+  api.bindDatabase(db);
+  const camera = db.products[0];
+
+  api.receiveInventory(camera, db, 'WH-MAIN', 5, 15000);
+  const shortageValue = api.estimateWarehouseCostForQuantityMinor(camera, db, 'WH-MAIN', 3);
+  assert.equal(shortageValue, 7000);
+  api.setWarehouseQty(camera, db, 'WH-MAIN', 12);
+  assert.equal(api.getActiveInventoryValueMinor(camera, db), 28000);
+
+  const surplusValue = api.estimateWarehouseCostForQuantityMinor(camera, db, 'WH-MAIN', 1);
+  assert.equal(surplusValue, 2333);
+  api.setWarehouseQty(camera, db, 'WH-MAIN', 13);
+  assert.equal(api.getActiveInventoryValueMinor(camera, db), 30333);
+});
+
+test('تقدير فرق الجرد يرفض كمية صفرية أو غير صالحة', () => {
+  const api = createContext();
+  const db = cameraLedger();
+  api.bindDatabase(db);
+  const camera = db.products[0];
+  assert.throws(() => api.estimateWarehouseCostForQuantityMinor(camera, db, 'WH-MAIN', 0), /كمية تقدير تكلفة الجرد/);
+  assert.throws(() => api.estimateWarehouseCostForQuantityMinor(camera, db, 'UNKNOWN', 1), /كمية تقدير تكلفة الجرد/);
+});

@@ -20,7 +20,7 @@ const tester = readFileSync(resolve(root, 'button-lab.js'), 'utf8');
 test('button diagnostics script is loaded by every main application page', () => {
   for (const page of pages) {
     const html = readFileSync(resolve(root, page), 'utf8');
-    assert.match(html, /button-lab\.js\?v=20261221-click-test-2/, page + ' must load button diagnostics');
+    assert.match(html, /button-lab\.js\?v=20261222-button-lab-dock-2/, page + ' must load button diagnostics');
   }
 });
 

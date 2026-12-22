@@ -11,7 +11,7 @@
   var host = document.createElement('div');
   host.id = 'afs-button-lab-host';
   host.setAttribute('aria-label', 'فاحص أزرار الفتح سمارت');
-  host.style.cssText = 'all:initial;position:fixed;left:14px;bottom:14px;z-index:2147483000;direction:rtl;';
+  host.style.cssText = 'all:initial;position:fixed;left:14px;bottom:14px;z-index:2147483000;direction:rtl;max-width:calc(100vw - 28px);';
   var root = host.attachShadow({ mode: 'open' });
 
   function loadState() {
@@ -96,14 +96,15 @@
   style.textContent = [
     ':host{all:initial;color:#172536;font-family:"IBM Plex Sans Arabic",system-ui,Tahoma,Arial,sans-serif}',
     '*{box-sizing:border-box}',
-    '.toggle{border:0;border-radius:999px;background:#153b59;color:#fff;padding:10px 14px;font:700 13px "IBM Plex Sans Arabic",Tahoma,Arial;box-shadow:0 5px 18px #0003;cursor:pointer}',
-    '.panel{width:min(365px,calc(100vw - 28px));max-height:min(72vh,620px);overflow:auto;background:#fff;border:1px solid #c7d5e2;border-radius:14px;box-shadow:0 12px 36px #0004;margin-bottom:9px;padding:12px;color:#172536}',
+    '.toggle{min-height:36px;border:0;border-radius:999px;background:#153b59;color:#fff;padding:8px 11px;font:700 11px "IBM Plex Sans Arabic",Tahoma,Arial;box-shadow:0 5px 18px #0003;cursor:pointer;white-space:nowrap}',
+    '.panel{position:absolute;left:0;bottom:46px;width:min(365px,calc(100vw - 28px));max-height:min(58vh,500px);overflow:auto;background:#fff;border:1px solid #c7d5e2;border-radius:14px;box-shadow:0 12px 36px #0004;margin:0;padding:12px;color:#172536}',
     '.panel[hidden]{display:none}',
     '.head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}',
     '.title{font-size:15px;font-weight:800}',
-    '.close{border:0;background:#eef2f6;border-radius:7px;padding:5px 9px;cursor:pointer}',
+    '.close{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;min-width:32px;border:1px solid #dfe7ef;background:#eef2f6;border-radius:50%;padding:0;cursor:pointer;color:#405a73}',
+    '.close svg{width:16px;height:16px;display:block}',
     '.hint{font-size:12px;line-height:1.7;color:#536779;margin:5px 0 9px}',
-    '.warning{font-size:11px;line-height:1.7;color:#7b4e08;background:#fff6df;border:1px solid #f0d99d;padding:8px;border-radius:8px;margin-bottom:9px}',
+    '.warning{font-size:11px;line-height:1.7;color:#7b4e08;background:#fff6df;border:1px solid #f0d99d;padding:8px;border-radius:8px;margin-bottom:9px;overflow-wrap:anywhere}',
     '.status{font-size:12px;font-weight:700;margin:7px 0;color:#31516b}',
     '.actions{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px}',
     '.actions button,.download{border:1px solid #c6d3df;background:#f1f5f8;color:#203c54;border-radius:8px;padding:7px 9px;font:700 12px "IBM Plex Sans Arabic",Tahoma,Arial;cursor:pointer;text-decoration:none}',
@@ -117,6 +118,8 @@
     '.item .good{color:#16633c}.item .bad{color:#a52828}.item .review{color:#94620a}',
     '.empty{font-size:12px;color:#7a8997;text-align:center;padding:15px 5px}',
     '.download{display:inline-block;margin:0 0 8px;background:#eef6ff}',
+    '@media(max-width:480px){.panel{width:min(340px,calc(100vw - 28px));max-height:52vh;left:0}.toggle{font-size:10px;padding:7px 9px}}',
+    '@media(prefers-reduced-motion:reduce){.panel,.toggle{transition:none!important}}',
     '.download[hidden]{display:none}',
     '@media(max-width:480px){.panel{max-height:65vh}}'
   ].join('');
@@ -149,10 +152,13 @@
   var title = document.createElement('div');
   title.className = 'title';
   title.textContent = 'فاحص الأزرار';
-  var close = button('إغلاق', 'close', function () {
+  var close = button('', 'close', function () {
     panel.hidden = true;
     toggle.setAttribute('aria-expanded', 'false');
   });
+  close.setAttribute('aria-label', 'إغلاق');
+  close.title = 'إغلاق';
+  close.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
   head.append(title, close);
 
   var hint = document.createElement('p');
@@ -325,6 +331,7 @@
       beforeUrl: location.href,
       beforeForm: snapshotForm(region),
       beforeText: String(region.innerText || region.textContent || '').slice(0, 500),
+      beforeExpanded: control.getAttribute('aria-expanded'),
       mutations: 0,
       submitted: false,
       prevented: false,
@@ -359,6 +366,10 @@
       }
       if (item.expectedNavigation && newTab) {
         finish(item, 'success', 'تم طلب فتح الرابط في تبويب جديد.');
+        return;
+      }
+      if (item.beforeExpanded !== null && control.getAttribute('aria-expanded') !== item.beforeExpanded) {
+        finish(item, 'success', control.getAttribute('aria-expanded') === 'true' ? 'تم فتح القسم أو القائمة.' : 'تم طي القسم أو القائمة.');
         return;
       }
       var afterForm = snapshotForm(region);

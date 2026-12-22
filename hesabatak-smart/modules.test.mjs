@@ -65,7 +65,7 @@ test('home dashboard reads the posted accounting ledger and respects the active 
   for (const id of ['accountingRecent', 'accountingSummary', 'incomeTotal', 'expenseTotal', 'netTotal', 'entryCount']) {
     assert.ok(html.includes('id="' + id + '"'), 'missing accounting dashboard element: ' + id);
   }
-  assert.ok(html.includes('src="branch-context.js?v=20261221-branch-init-1"'), 'home page must load the branch context');
+  assert.ok(html.includes('src="branch-context.js?v=20261222-inventory-value-2"'), 'home page must load the branch context');
 });
 
 test('branch-scoped treasury balances exclude entries from other branches', () => {
@@ -969,8 +969,8 @@ test('open navigation menus close on any click except a menu title, on every pag
 
 test('sidebar shell assets are cache-busted when sidebar behavior changes', () => {
   const html = read('index.html');
-  assert.ok(html.includes('browser-shell-v2.js?v=20261221-svg-assistant-1'), 'new sidebar behavior must bypass a previously cached shell script');
-  assert.ok(html.includes('layout-compact-v4.css?v=20261221-layout-sidebar-1'), 'complete menu labels must load without a stale stylesheet');
+  assert.ok(html.includes('browser-shell-v2.js?v=20261222-sidebar-svg-2'), 'new sidebar behavior must bypass a previously cached shell script');
+  assert.ok(html.includes('layout-compact-v4.css?v=20261222-rtl-layout-2'), 'complete menu labels must load without a stale stylesheet');
   assert.ok(html.includes('app-tabs.js?v=20261221-ui-repair-2'), 'tab navigation should load the current version with the updated shell');
   assert.ok(html.includes('browser-workspace.js?v=20261221-svg-icons-1'), 'workspace navigation should load the current version');
 });
@@ -1013,8 +1013,8 @@ test('sidebar lists all operating pages in workflow order with explicit availabi
 
 test('sidebar availability labels and asset versions are refreshed on the home shell', () => {
   const html = read('index.html');
-  assert.ok(html.includes('browser-shell-v2.js?v=20261221-svg-assistant-1'));
-  assert.ok(html.includes('layout-compact-v4.css?v=20261221-layout-sidebar-1'));
+  assert.ok(html.includes('browser-shell-v2.js?v=20261222-sidebar-svg-2'));
+  assert.ok(html.includes('layout-compact-v4.css?v=20261222-rtl-layout-2'));
   const css = read('layout-compact-v4.css');
   assert.ok(css.includes('white-space:normal!important') && css.includes('text-overflow:clip!important'), 'menu names must wrap instead of being shortened');
   assert.ok(!css.includes('text-overflow:ellipsis!important'), 'menu names must not be cut off with an ellipsis');
@@ -4161,7 +4161,7 @@ test('contextual quick-add buttons are attached to entity selectors across the a
   const pages = ['index.html', 'operations.html', 'accounting.html', 'pos.html', 'production.html', 'team.html', 'modules.html', 'guide.html'];
   for (const page of pages) {
     const html = read(page);
-    assert.ok(html.includes('quick-add.js?v=20261221-context-quick-add-2'), page + ' must load contextual quick add');
+    assert.ok(html.includes('quick-add.js?v=20261222-quick-add-nowrap-1'), page + ' must load contextual quick add');
   }
   const helper = read('quick-add.js');
   for (const id of [

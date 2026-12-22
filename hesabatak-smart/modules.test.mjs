@@ -2500,7 +2500,8 @@ test('inventory valuation uses branch-specific average cost throughout operation
   assert.ok(pos.includes('getWarehouseCostForQuantityMinor(p,db,warehouseId,qty)'), 'POS COGS must use the exact selected-warehouse inventory value');
   assert.ok(pos.includes('unitCostMinor:Math.round(item.cogsMinor/item.qty)'), 'POS invoice must preserve its pre-sale unit cost derived from allocated exact COGS');
 
-  assert.ok(production.includes('getWarehouseCostMinor(p,db,warehouseId)'), 'raw material costs must come from the production branch');
+  assert.ok(production.includes('getWarehouseCostForQuantityMinor(p,db,warehouseId,need)'), 'raw material costs must use the exact production-warehouse inventory value');
+  assert.ok(production.includes('setWhQty=(p,id,n)=>window.HesabatakBranchContext.setWarehouseQty(p,db,id,n)'), 'production consumption must decrement the exact branch inventory value');
   assert.ok(production.includes('receiveInventory(finished,db,x.warehouseId,x.qty,x.totalMinor)'), 'finished goods must receive their branch manufacturing cost');
   assert.ok(production.includes('addBranchCostValue(p,db,window.HesabatakBranchContext.codeForWarehouse(db,order.warehouseId),cost.amountMinor)'), 'factory cost allocation must update only the production branch');
 });

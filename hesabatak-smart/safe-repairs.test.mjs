@@ -76,7 +76,7 @@ test('POS searches by SKU or barcode, stores canonical SKU and refreshes stock h
  const page=read('pos.html');
  assert.match(page,/p\.sku,p\.barcode/);
  assert.match(page,/const inputCode=.*p=product\(inputCode\),sku=p\?\.sku\|\|inputCode/);
- assert.match(page,/render\(\);selectProduct\(\);const cloudMessage/);
+ assert.match(page,/render\(\);selectProduct\(\);\s*const cloudMessage/);
 });
 
 test('quick movements are searchable and editable in place without generating a new ID',()=>{

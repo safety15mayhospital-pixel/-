@@ -309,3 +309,10 @@ html.afs-has-sidebar .mizan-sticky-nav{right:var(--afs-shell-width)!important}
  width:14px!important;
  height:14px!important;
 }
+.mizan-sticky-nav>.afs-app-header .afs-hero-extra{
+ border:0!important;
+ margin-inline-start:0!important;
+ padding-inline-start:0!important;
+ box-shadow:none!important;
+}
+.mizan-sticky-nav>.afs-app-header:after{display:none!important;content:none!important}

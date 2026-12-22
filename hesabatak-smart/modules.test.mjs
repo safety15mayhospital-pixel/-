@@ -1211,7 +1211,7 @@ test('failed production and factory-cost postings restore inventory and ledger s
 test('failed POS checkout restores inventory, shift totals, and ledger snapshot', () => {
   const html = read('pos.html');
   assert.match(html,/async function checkout\(\)\{\s*if\(checkoutSaving\)return;\s*checkoutSaving=true;[\s\S]*?const beforeState=JSON\.stringify\(db\);\s*try\{/,'POS checkout must snapshot shared data before posting');
-  assert.match(html,/\}catch\(error\)\{\s*rollbackLocal\(beforeState\);fill\(\);msg\(error\.message\);\s*\}finally\{\s*checkoutSaving=false;submitButton\.disabled=false;\s*\}\s*function printReceipt/,'failed POS checkout must restore persisted and in-memory data');
+  assert.match(html,/catch\(error\)\{\s*rollbackLocal\(beforeState\);fill\(\);msg\(error\.message\);\s*\}\s*finally\{\s*checkoutSaving=false;submitButton\.disabled=false;\s*\}\s*\}\s*function printReceipt/,'failed POS checkout must restore persisted and in-memory data');
 });
 
 test('failed voucher and treasury transfer postings restore the shared ledger snapshot', () => {

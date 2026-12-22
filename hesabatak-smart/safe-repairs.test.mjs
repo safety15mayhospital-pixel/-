@@ -153,3 +153,18 @@ test('production valuation consumes unique raw materials using exact branch inve
  assert.match(page,/validProductionDate\(productionDate\)/);
  assert.match(page,/setWhQty=\(p,id,n\)=>window\.HesabatakBranchContext\.setWarehouseQty\(p,db,id,n\)/);
 });
+
+test('quick navigation toolbars use SVG icons instead of font-dependent glyphs on all main pages',()=>{
+ for(const file of ['index.html','operations.html','pos.html','accounting.html','production.html','team.html','modules.html','guide.html']){
+  const page=read(file);
+  const start=page.indexOf('<div class="mizan-toolbar" aria-label="شريط الأدوات السريع">');
+  assert.notEqual(start,-1,file+' must contain the quick toolbar');
+  const end=page.indexOf('</div>',start);
+  assert.notEqual(end,-1,file+' quick toolbar must close');
+  const toolbar=page.slice(start,end);
+  assert.match(toolbar,/class="afs-toolbar-icon"/,file+' quick toolbar must use SVG icon containers');
+  assert.doesNotMatch(toolbar,/<span>[⌂▦▤▣⇄▥؟]<\/span>/,file+' quick toolbar must not rely on unsupported glyph fonts');
+ }
+ const css=read('layout-compact-v4.css');
+ assert.match(css,/\.mizan-toolbar a \.afs-toolbar-icon svg\{/);
+});

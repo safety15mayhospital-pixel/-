@@ -44,10 +44,11 @@ if (doc?.body && !doc.getElementById('hsmModuleHistoryPanel')) {
   const intro = element(doc, 'p', 'يعرض آخر 20 إصدارًا محفوظًا لكل وحدة. الاستعادة لمالك الشركة فقط. تنزيل البيانات يحفظ نسخة أمان ثم يستبدل اللقطة المحلية بما يسمح به الخادم من وحدات وفروع لهذا الحساب.');
   intro.className = 'muted';
   const controls = element(doc, 'div', undefined, 'row');
-  controls.style.cssText = 'display:flex;gap:8px;align-items:center;flex-wrap:wrap';
+  controls.style.cssText = 'display:flex;gap:7px;align-items:center;flex-wrap:wrap;min-width:0;';
   const select = element(doc, 'select');
   select.id = 'hsmModuleHistorySelect';
   select.setAttribute('aria-label', 'الوحدة السحابية');
+  select.style.cssText = 'flex:1 1 175px;min-width:145px;max-width:250px;';
   for (const [key, label] of MODULES) {
     const option = element(doc, 'option', label);
     option.value = key;
@@ -56,15 +57,18 @@ if (doc?.body && !doc.getElementById('hsmModuleHistoryPanel')) {
   const loadButton = element(doc, 'button', 'عرض الإصدارات');
   loadButton.type = 'button';
   loadButton.className = 'primary';
+  loadButton.style.cssText = 'flex:0 0 auto;min-height:38px;white-space:nowrap;';
   const status = element(doc, 'span', 'اختر الوحدة ثم اعرض إصداراتها.');
   status.id = 'hsmModuleHistoryStatus';
   status.setAttribute('role', 'status');
+  status.style.cssText = 'flex:1 1 100%;min-width:0;display:block;white-space:normal;overflow-wrap:anywhere;line-height:1.6;padding:2px 0;';
   const downloadButton = element(doc, 'button', 'تنزيل بيانات الشركة إلى هذا الجهاز');
   downloadButton.type = 'button';
   downloadButton.className = 'primary';
   const downloadStatus = element(doc, 'span', 'تنزيل البيانات المصرح بها لهذا الحساب والفروع المعيّنة إلى هذا الجهاز بعد حفظ نسخة أمان.');
   downloadStatus.id = 'hsmCompanyDownloadStatus';
   downloadStatus.setAttribute('role', 'status');
+  downloadStatus.style.cssText = 'flex:1 1 100%;min-width:0;display:block;white-space:normal;overflow-wrap:anywhere;line-height:1.6;padding:2px 0;';
   controls.append(downloadButton, select, loadButton, status, downloadStatus);
   const wrap = element(doc, 'div');
   wrap.style.cssText = 'overflow:auto;margin-top:10px';

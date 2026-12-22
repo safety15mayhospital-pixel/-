@@ -168,3 +168,21 @@ test('quick navigation toolbars use SVG icons instead of font-dependent glyphs o
  const css=read('layout-compact-v4.css');
  assert.match(css,/\.mizan-toolbar a \.afs-toolbar-icon svg\{/);
 });
+
+test('cloud staff permissions expose role presets and keep custom server-enforced access',()=>{
+ const ui=read('cloud-permissions.js');
+ const worker=read('cloud/src/worker.js');
+ for(const role of ['admin','accountant','inventory','sales','cashier','viewer']){
+  assert.match(ui,new RegExp('\\\\b'+role+'\\\\s*:'),role+' preset must exist');
+ }
+ assert.match(ui,/modulePermissionPreset/);
+ assert.match(ui,/modulePermissionApply/);
+ assert.match(ui,/تطبيق النموذج على الشاشة فقط/);
+ assert.match(ui,/حفظ الصلاحيات/);
+ assert.match(ui,/can_read,can_write/);
+ assert.match(worker,/async function hasModuleAccess/);
+ assert.match(worker,/tenant_module_permissions WHERE tenant_id=\\? AND user_id=\\? AND module_key=\\?/);
+ assert.match(worker,/employeePermissionsMatch/);
+ assert.match(worker,/can_write=1/);
+ assert.match(worker,/const allowedRoles=\\["admin","accountant","inventory","sales","cashier","viewer"\\]/);
+});

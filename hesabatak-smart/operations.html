@@ -576,6 +576,7 @@ function sourceItems(doc){
  const discountTotal=Math.min(grossTotal,Math.max(0,explicitDiscount));
  const explicitCogs=source.reduce((sum,item)=>sum+(Number.isSafeInteger(item.cogsMinor)&&item.cogsMinor>=0?item.cogsMinor:0),0);
  const hasDocCogs=Number.isSafeInteger(doc.cogsMinor)&&doc.cogsMinor>=explicitCogs;
+ const missingCogsIndexes=source.map((item,index)=>!Number.isSafeInteger(item.cogsMinor)?index:-1).filter(index=>index>=0),lastMissingCogsIndex=missingCogsIndexes.length?missingCogsIndexes[missingCogsIndexes.length-1]:-1;
  const missingCogsQty=source.reduce((sum,item)=>sum+(!Number.isSafeInteger(item.cogsMinor)?Number(item.qty||0):0),0);
  const missingCogsBudget=hasDocCogs?doc.cogsMinor-explicitCogs:0;
  let allocatedCogsQty=0,allocatedCogs=0,allocatedGross=0,allocatedDiscount=0;
@@ -584,7 +585,7 @@ function sourceItems(doc){
   let cogsMinor=Number.isSafeInteger(item.cogsMinor)&&item.cogsMinor>=0?item.cogsMinor:0;
   if(!Number.isSafeInteger(item.cogsMinor)&&missingCogsQty>0&&hasDocCogs){
    allocatedCogsQty+=qty;
-   const next=index===source.length-1?missingCogsBudget:Math.round(missingCogsBudget*allocatedCogsQty/missingCogsQty);
+   const next=index===lastMissingCogsIndex?missingCogsBudget:Math.round(missingCogsBudget*allocatedCogsQty/missingCogsQty);
    cogsMinor=next-allocatedCogs;allocatedCogs=next;
   }
   allocatedGross+=gross;

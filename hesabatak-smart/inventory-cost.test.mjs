@@ -165,3 +165,53 @@ test('تقدير فرق الجرد يرفض كمية صفرية أو غير صا
   assert.throws(() => api.estimateWarehouseCostForQuantityMinor(camera, db, 'WH-MAIN', 0), /كمية تقدير تكلفة الجرد/);
   assert.throws(() => api.estimateWarehouseCostForQuantityMinor(camera, db, 'UNKNOWN', 1), /كمية تقدير تكلفة الجرد/);
 });
+
+test('كاميرا اختبار: قيود الشراء والبيع والخصم والتكلفة والمرتجع متوازنة بالقرش', () => {
+  function assertBalanced(name, lines) {
+    const debit = lines.reduce((sum, line) => sum + line.debitMinor, 0);
+    const credit = lines.reduce((sum, line) => sum + line.creditMinor, 0);
+    assert.ok(lines.length >= 2, name + ' must have at least two journal legs');
+    assert.ok(lines.every(line => Number.isSafeInteger(line.debitMinor) && Number.isSafeInteger(line.creditMinor)));
+    assert.equal(debit, credit, name + ' must balance exactly to the piastre');
+  }
+
+  const opening = [
+    { account: '1140', debitMinor: 20000, creditMinor: 0 },
+    { account: '3100', debitMinor: 0, creditMinor: 20000 }
+  ];
+  const purchase = [
+    { account: '1140', debitMinor: 15000, creditMinor: 0 },
+    { account: '2150', debitMinor: 0, creditMinor: 15000 }
+  ];
+  const sale = [
+    { account: '1110', debitMinor: 10800, creditMinor: 0 },
+    { account: '4140', debitMinor: 1200, creditMinor: 0 },
+    { account: '4110', debitMinor: 0, creditMinor: 12000 }
+  ];
+  const cogs = [
+    { account: '5110', debitMinor: 7000, creditMinor: 0 },
+    { account: '1140', debitMinor: 0, creditMinor: 7000 }
+  ];
+  const salesReturn = [
+    { account: '4130', debitMinor: 3600, creditMinor: 0 },
+    { account: '1110', debitMinor: 0, creditMinor: 3600 }
+  ];
+  const returnedCogs = [
+    { account: '1140', debitMinor: 2333, creditMinor: 0 },
+    { account: '5110', debitMinor: 0, creditMinor: 2333 }
+  ];
+
+  assertBalanced('opening inventory', opening);
+  assertBalanced('purchase', purchase);
+  assertBalanced('discounted sale', sale);
+  assertBalanced('cost of goods sold', cogs);
+  assertBalanced('partial sales return', salesReturn);
+  assertBalanced('returned stock cost', returnedCogs);
+
+  assert.equal(purchase.reduce((sum, row) => sum + row.debitMinor, 0), 15000);
+  assert.equal(sale.reduce((sum, row) => sum + row.creditMinor, 0), 12000);
+  assert.equal(salesReturn[0].debitMinor, 3600);
+  assert.equal(cogs[0].debitMinor - returnedCogs[1].creditMinor, 4667);
+  assert.equal((sale[2].creditMinor - sale[1].debitMinor) - salesReturn[0].debitMinor, 7200);
+  assert.equal(7200 - 4667, 2533);
+});

@@ -126,6 +126,16 @@ function localISODate(date = new Date()) {
  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
  return local.toISOString().slice(0, 10);
 }
+function formatArabicCount(value) {
+ return new Intl.NumberFormat('ar-EG',{maximumFractionDigits:0}).format(Number(value)||0);
+}
+function displayArabicDate(value) {
+ const match=String(value||'').match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+ if(!match)return String(value||'—');
+ const date=new Date(Number(match[1]),Number(match[2])-1,Number(match[3]));
+ if(Number.isNaN(date.getTime()))return String(value);
+ return new Intl.DateTimeFormat('ar-EG',{day:'numeric',month:'long',year:'numeric'}).format(date);
+}
 
 document.getElementById('date').value=localISODate();
 let editingEntryId=null;
@@ -228,12 +238,12 @@ function table(rows,heads){if(!rows.length)return '<div class="empty">لا تو�
 function render(){
  const inc=state.entries.filter(x=>x.type==='income').reduce((s,x)=>s+x.amount,0);
  const out=state.entries.filter(x=>x.type==='expense').reduce((s,x)=>s+x.amount,0);
- const rows=state.entries.slice(0,8).map(x=>'<tr><td>'+esc(x.date)+'</td><td>'+esc(x.description)+'</td><td class="'+(x.type==='income'?'positive':'negative')+'">'+(x.type==='income'?'إيراد':'مصروف')+'</td><td>'+money(x.amount)+'</td></tr>');
+ const rows=state.entries.slice(0,8).map(x=>'<tr><td>'+esc(displayArabicDate(x.date))+'</td><td>'+esc(x.description)+'</td><td class="'+(x.type==='income'?'positive':'negative')+'">'+(x.type==='income'?'إيراد':'مصروف')+'</td><td>'+money(x.amount)+'</td></tr>');
  document.getElementById('quickRecent').innerHTML=table(rows,['التاريخ','البيان','النوع','المبلغ']);
- document.getElementById('quickSummary').innerHTML='<p>الإيرادات السريعة: <b class="positive">'+money(inc)+'</b></p><p>المصروفات السريعة: <b class="negative">'+money(out)+'</b></p><p>عدد الحركات: <b>'+state.entries.length+'</b></p><hr><p>الصافي: <b>'+money(inc-out)+'</b></p>';
+ document.getElementById('quickSummary').innerHTML='<p>الإيرادات السريعة: <b class="positive">'+money(inc)+'</b></p><p>المصروفات السريعة: <b class="negative">'+money(out)+'</b></p><p>عدد الحركات: <b>'+formatArabicCount(state.entries.length)+'</b></p><hr><p>الصافي: <b>'+money(inc-out)+'</b></p>';
  const query=String(document.getElementById('entriesSearch')?.value||'').normalize('NFKC').toLocaleLowerCase().trim();
  const visibleEntries=state.entries.filter(x=>!query||[x.description,x.date,x.category,x.party,x.type,x.type==='income'?'إيراد':'مصروف'].some(v=>String(v??'').normalize('NFKC').toLocaleLowerCase().includes(query)));
- document.getElementById('entriesTable').innerHTML=table(visibleEntries.map(x=>'<tr><td>'+esc(x.date)+'</td><td>'+esc(x.description)+'</td><td>'+esc(x.category)+'</td><td>'+esc(x.party)+'</td><td class="'+(x.type==='income'?'positive':'negative')+'">'+money(x.amount)+'</td><td><button class="btn" data-edit-entry="'+esc(x.id)+'">تعديل</button> <button class="btn" data-del="'+esc(x.id)+'">حذف</button></td></tr>'),['التاريخ','البيان','التصنيف','العميل / المورد','المبلغ','إجراء']);
+ document.getElementById('entriesTable').innerHTML=table(visibleEntries.map(x=>'<tr><td>'+esc(displayArabicDate(x.date))+'</td><td>'+esc(x.description)+'</td><td>'+esc(x.category)+'</td><td>'+esc(x.party)+'</td><td class="'+(x.type==='income'?'positive':'negative')+'">'+money(x.amount)+'</td><td><button class="btn" data-edit-entry="'+esc(x.id)+'">تعديل</button> <button class="btn" data-del="'+esc(x.id)+'">حذف</button></td></tr>'),['التاريخ','البيان','التصنيف','العميل / المورد','المبلغ','إجراء']);
  renderPartyDirectory();
  document.querySelectorAll('[data-edit-entry]').forEach(b=>b.onclick=()=>beginEntryEdit(b.dataset.editEntry));
  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('حذف الحركة المحددة؟')){if(String(editingEntryId)===String(b.dataset.del))editingEntryId=null;state.entries=state.entries.filter(x=>x.id!==b.dataset.del);save()}});
@@ -245,7 +255,7 @@ function renderAccountingDashboard(){
  const recentHost=document.getElementById('accountingRecent'),summaryHost=document.getElementById('accountingSummary');
  const valid=ledger&&Array.isArray(ledger.accounts)&&Array.isArray(ledger.entries);
  if(!valid){
-  ['incomeTotal','expenseTotal','netTotal','entryCount'].forEach(id=>document.getElementById(id).textContent=id==='entryCount'?'0':'0.00');
+  ['incomeTotal','expenseTotal','netTotal','entryCount'].forEach(id=>document.getElementById(id).textContent=id==='entryCount'?formatArabicCount(0):'٠٫٠٠');
   recentHost.innerHTML='<div class="empty">لا توجد بيانات دفتر محاسبي صالحة على هذا الجهاز حتى الآن.</div>';
   summaryHost.innerHTML='<p>ابدأ بإضافة قيد يومية أو فاتورة من أقسام البرنامج.</p>';
   return;
@@ -267,15 +277,15 @@ function renderAccountingDashboard(){
  document.getElementById('incomeTotal').textContent=money(revenue/100);
  document.getElementById('expenseTotal').textContent=money(expense/100);
  document.getElementById('netTotal').textContent=money(net/100);
- document.getElementById('entryCount').textContent=entries.length;
- const rows=entries.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(b.id||'').localeCompare(String(a.id||''))).slice(0,8).map(entry=>'<tr><td>'+esc(entry.date||'')+'</td><td>'+esc(entry.id||'')+'</td><td>'+esc(entry.description||'')+'</td></tr>');
+ document.getElementById('entryCount').textContent=formatArabicCount(entries.length);
+ const rows=entries.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(b.id||'').localeCompare(String(a.id||''))).slice(0,8).map(entry=>'<tr><td>'+esc(displayArabicDate(entry.date))+'</td><td>'+esc(entry.id||'')+'</td><td>'+esc(entry.description||'')+'</td></tr>');
  recentHost.innerHTML=table(rows,['التاريخ','رقم القيد','البيان']);
  const branch=window.HesabatakBranchContext?.getActive?.();
  const branchName=branch?.name||(window.HesabatakBranchContext?.getActiveCode?.()==='ALL'?'كل الفروع':'الفرع الرئيسي');
- summaryHost.innerHTML='<p>الفترة: <b>'+from+'</b> إلى <b>'+today+'</b></p><p>الفرع: <b>'+esc(branchName)+'</b></p><p>إجمالي الإيرادات: <b class="positive">'+money(revenue/100)+'</b></p><p>إجمالي المصروفات: <b class="negative">'+money(expense/100)+'</b></p><p>صافي النتيجة: <b>'+money(net/100)+'</b></p>';
+ summaryHost.innerHTML='<p>الفترة: <b>'+displayArabicDate(from)+'</b> إلى <b>'+displayArabicDate(today)+'</b></p><p>الفرع: <b>'+esc(branchName)+'</b></p><p>إجمالي الإيرادات: <b class="positive">'+money(revenue/100)+'</b></p><p>إجمالي المصروفات: <b class="negative">'+money(expense/100)+'</b></p><p>صافي النتيجة: <b>'+money(net/100)+'</b></p>';
 }
 
-document.getElementById('runReport').onclick=()=>{const a=document.getElementById('from').value,b=document.getElementById('to').value;const list=state.entries.filter(x=>(!a||x.date>=a)&&(!b||x.date<=b));const inc=list.filter(x=>x.type==='income').reduce((s,x)=>s+x.amount,0),out=list.filter(x=>x.type==='expense').reduce((s,x)=>s+x.amount,0);document.getElementById('reportResult').innerHTML='<h3>نتيجة الفترة</h3><p>عدد الحركات: '+list.length+'</p><p>الإيرادات: '+money(inc)+'</p><p>المصروفات: '+money(out)+'</p><p><b>الصافي: '+money(inc-out)+'</b></p>';};
+document.getElementById('runReport').onclick=()=>{const a=document.getElementById('from').value,b=document.getElementById('to').value;const list=state.entries.filter(x=>(!a||x.date>=a)&&(!b||x.date<=b));const inc=list.filter(x=>x.type==='income').reduce((s,x)=>s+x.amount,0),out=list.filter(x=>x.type==='expense').reduce((s,x)=>s+x.amount,0);document.getElementById('reportResult').innerHTML='<h3>نتيجة الفترة</h3><p>عدد الحركات: '+formatArabicCount(list.length)+'</p><p>الإيرادات: '+money(inc)+'</p><p>المصروفات: '+money(out)+'</p><p><b>الصافي: '+money(inc-out)+'</b></p>';};
 document.getElementById('export').onclick=()=>{const lines=[['التاريخ','النوع','البيان','التصنيف','العميل / المورد','المبلغ'],...state.entries.map(x=>[x.date,x.type,x.description,x.category,x.party,x.amount])];const csv='\ufeff'+lines.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='hesabatak-smart.csv';a.click();URL.revokeObjectURL(url);};
 window.addEventListener('storage',event=>{
  if(event.key==='hesabatak_double_entry_v1'){renderPartyDirectory();return;}

@@ -1211,7 +1211,7 @@ test('failed production and factory-cost postings restore inventory and ledger s
 test('failed POS checkout restores inventory, shift totals, and ledger snapshot', () => {
   const html = read('pos.html');
   assert.match(html,/async function checkout\(\)\{\s*if\(checkoutSaving\)return;\s*checkoutSaving=true;[\s\S]*?const beforeState=JSON\.stringify\(db\);\s*try\{/,'POS checkout must snapshot shared data before posting');
-  assert.ok(html.includes("}catch(e){rollbackLocal(beforeState);fill();msg(e.message)}finally{checkoutSaving=false;submitButton.disabled=false}}\nfunction printReceipt"), 'failed POS checkout must restore persisted and in-memory data');
+  assert.match(html,/\}catch\(error\)\{\s*rollbackLocal\(beforeState\);fill\(\);msg\(error\.message\);\s*\}finally\{\s*checkoutSaving=false;submitButton\.disabled=false;\s*\}\s*function printReceipt/,'failed POS checkout must restore persisted and in-memory data');
 });
 
 test('failed voucher and treasury transfer postings restore the shared ledger snapshot', () => {
@@ -2498,7 +2498,7 @@ test('inventory valuation uses branch-specific average cost throughout operation
   assert.ok(operations.includes('estimateWarehouseCostForQuantityMinor(p,db,warehouseId,Math.abs(diff))'), 'stock count journals must use the same exact value that will be added or removed from inventory');
 
   assert.ok(pos.includes('getWarehouseCostForQuantityMinor(p,db,warehouseId,qty)'), 'POS COGS must use the exact selected-warehouse inventory value');
-  assert.ok(pos.includes('unitCostMinor:window.HesabatakBranchContext.getWarehouseCostMinor(product(x.sku),db,warehouseId)'), 'POS invoice must preserve historical branch unit cost');
+  assert.ok(pos.includes('unitCostMinor:Math.round(item.cogsMinor/item.qty)'), 'POS invoice must preserve its pre-sale unit cost derived from allocated exact COGS');
 
   assert.ok(production.includes('getWarehouseCostMinor(p,db,warehouseId)'), 'raw material costs must come from the production branch');
   assert.ok(production.includes('receiveInventory(finished,db,x.warehouseId,x.qty,x.totalMinor)'), 'finished goods must receive their branch manufacturing cost');
@@ -3307,7 +3307,7 @@ test('POS checkout locks against repeated submit and generates branch-specific r
   assert.ok(html.includes("nextPOSReference(db.documents,window.HesabatakBranchContext.getActiveCode())"));
   assert.ok(html.includes("nextScopedRecordId('SHIFT',db.posSessions,5)"));
   assert.match(html,/if\(checkoutSaving\)return;\s*checkoutSaving=true;/);
-  assert.ok(html.includes('finally{checkoutSaving=false;submitButton.disabled=false}'));
+  assert.match(html,/finally\{\s*checkoutSaving=false;submitButton\.disabled=false;\s*\}/);
 });
 
 

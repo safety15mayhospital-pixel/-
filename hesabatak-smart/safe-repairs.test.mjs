@@ -151,4 +151,5 @@ test('production valuation consumes unique raw materials using exact branch inve
  assert.match(page,/getWarehouseCostForQuantityMinor\(p,db,warehouseId,need\)/);
  assert.match(page,/setWhQty\(p,x\.warehouseId,whQty\(p,x\.warehouseId\)-l\.qty\)/);
  assert.match(page,/validProductionDate\(productionDate\)/);
+ assert.match(page,/setWhQty=\(p,id,n\)=>window\.HesabatakBranchContext\.setWarehouseQty\(p,db,id,n\)/);
 });

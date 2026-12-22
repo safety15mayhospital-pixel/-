@@ -566,16 +566,34 @@ function calc(){const gross=invoiceRows().reduce((sum,r)=>sum+Math.max(0,r.qty)*
 function sourceItems(doc){
  const source=Array.isArray(doc.items)&&doc.items.length?doc.items:[{sku:doc.sku,productName:doc.productName,qty:doc.qty,unitPrice:doc.unitPrice||doc.totalMinor/100/(doc.qty||1),netLineMinor:doc.totalMinor,cogsMinor:doc.cogsMinor,unitCostMinor:0}];
  const totalQty=source.reduce((sum,item)=>sum+Number(item.qty||0),0);
- let allocatedCogs=0,allocatedQty=0;
- return source.map((item,index)=>{
+ const grossByLine=source.map(item=>{
   const qty=Number(item.qty||0);
-  let cogsMinor=Number.isSafeInteger(item.cogsMinor)?item.cogsMinor:0;
-  if(doc.type==='بيع'&&!Number.isSafeInteger(item.cogsMinor)&&Number.isSafeInteger(doc.cogsMinor)&&totalQty>0){
-   const next=index===source.length-1?doc.cogsMinor:Math.round(doc.cogsMinor*(allocatedQty+qty)/totalQty);
-   cogsMinor=next-allocatedCogs;allocatedCogs=next;allocatedQty+=qty;
+  return Number.isSafeInteger(item.totalMinor)&&item.totalMinor>=0?item.totalMinor:Math.max(0,Math.round(Number(item.unitPrice||0)*qty*100));
+ });
+ const grossTotal=grossByLine.reduce((sum,value)=>sum+value,0);
+ const explicitDiscount=Number.isSafeInteger(doc.discountMinor)&&doc.discountMinor>=0?doc.discountMinor:
+  (Number.isFinite(Number(doc.discountPercent))&&Number(doc.discountPercent)>=0?Math.round(grossTotal*Number(doc.discountPercent)/100):Math.max(0,grossTotal-Number(doc.totalMinor||0)));
+ const discountTotal=Math.min(grossTotal,Math.max(0,explicitDiscount));
+ const explicitCogs=source.reduce((sum,item)=>sum+(Number.isSafeInteger(item.cogsMinor)&&item.cogsMinor>=0?item.cogsMinor:0),0);
+ const hasDocCogs=Number.isSafeInteger(doc.cogsMinor)&&doc.cogsMinor>=explicitCogs;
+ const missingCogsQty=source.reduce((sum,item)=>sum+(!Number.isSafeInteger(item.cogsMinor)?Number(item.qty||0):0),0);
+ const missingCogsBudget=hasDocCogs?doc.cogsMinor-explicitCogs:0;
+ let allocatedCogsQty=0,allocatedCogs=0,allocatedGross=0,allocatedDiscount=0;
+ return source.map((item,index)=>{
+  const qty=Number(item.qty||0),gross=grossByLine[index];
+  let cogsMinor=Number.isSafeInteger(item.cogsMinor)&&item.cogsMinor>=0?item.cogsMinor:0;
+  if(!Number.isSafeInteger(item.cogsMinor)&&missingCogsQty>0&&hasDocCogs){
+   allocatedCogsQty+=qty;
+   const next=index===source.length-1?missingCogsBudget:Math.round(missingCogsBudget*allocatedCogsQty/missingCogsQty);
+   cogsMinor=next-allocatedCogs;allocatedCogs=next;
   }
+  allocatedGross+=gross;
+  const discountTarget=index===source.length-1?discountTotal:(grossTotal>0?Math.round(discountTotal*allocatedGross/grossTotal):0);
+  const lineDiscount=discountTarget-allocatedDiscount;
+  allocatedDiscount=discountTarget;
+  const legacyNet=source.length===1&&Number.isSafeInteger(doc.totalMinor)?doc.totalMinor:Math.max(0,gross-lineDiscount);
+  const netLineMinor=Number.isSafeInteger(item.netLineMinor)&&item.netLineMinor>=0?item.netLineMinor:legacyNet;
   const unitCostMinor=Number.isSafeInteger(item.unitCostMinor)?item.unitCostMinor:(qty>0?Math.round(cogsMinor/qty):0);
-  const netLineMinor=Number.isSafeInteger(item.netLineMinor)?item.netLineMinor:(source.length===1&&Number.isSafeInteger(doc.totalMinor)?doc.totalMinor:Math.round(Number(item.unitPrice||0)*qty*100));
   return {...item,cogsMinor,unitCostMinor,netLineMinor};
  });
 }
